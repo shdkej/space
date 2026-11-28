@@ -3584,4 +3584,13 @@ index 0000000..3f3cd47
 +    unittest.main()
 -- 
 2.43.0
-
+diff --git a/collector/manifest.yaml b/collector/manifest.yaml
+--- a/collector/manifest.yaml
++++ b/collector/manifest.yaml
+@@ -50,4 +50,4 @@
+   failures: /home/ubuntu/.openclaw/workspace/system/data/quality-gates/failures.jsonl
+-  evaluation_notes: /home/ubuntu/.openclaw/workspace/system/docs/EVALUATION_NOTES.md
+-  operating_lessons: /home/ubuntu/.openclaw/workspace/system/docs/OPERATING_LESSONS.md
++  evaluation_notes: /home/ubuntu/workspace/knowledge-lab/source/openclaw-system/docs/knowledge/EVALUATION_NOTES.md
++  operating_lessons: /home/ubuntu/workspace/knowledge-lab/source/openclaw-system/docs/knowledge/OPERATING_LESSONS.md
+   act_lag_warn_days: 14   # Check 갱신 대비 Act(운영 교훈) 갱신이 이 일수 이상 뒤처지면 degraded

@@ -16,6 +16,25 @@ before(async () => {
 });
 after(async () => { await server?.close(); });
 
+test('resident execution end renders a return to rest rather than a disappearing departure', () => {
+  const ok = { state: 'ok', observedAt: at(0) };
+  const session = { id: 'ended', agentId: 'main', provider: 'openclaw', floor: 3, state: 'ended', observedAt: at(0), startedAt: at(-60) };
+  const fixture = normalizeSnapshot({ schemaVersion: 1, ...data({ repositories: [], residents: [{ id: 'resident:main', agentId: 'main', name: 'SAM', floor: 3, kind: 'agent', observedAt: at(0) }], sessions: [session], sources: { sessions: ok, residents: ok, openclawSessions: ok } }) });
+  const html = renderToStaticMarkup(createElement(components.OfficeScene, { floor: 3, data: fixture, now, tick: 0, live: true, eventQueue: [{ session, events: [{ id: 'end', sessionId: 'ended', type: 'departed' }] }], thresholds: {}, select() {} }));
+  assert.match(html, /class="actor returning/);
+  assert.doesNotMatch(html, /class="actor departing/);
+  assert.match(html, /실행 종료/);
+  assert.match(html, /data-resident="true"/);
+});
+
+test('ordinary work exposes a short visible state beside the person name without needing an event', () => {
+  const ok = { state: 'ok', observedAt: at(0) };
+  const session = { id: 'working', agentId: 'main', name: 'SAM', floor: 3, state: 'working', observedAt: at(0), startedAt: at(-60) };
+  const fixture = normalizeSnapshot({ schemaVersion: 1, ...data({ repositories: [], sessions: [session], sources: { sessions: ok } }) });
+  const html = renderToStaticMarkup(createElement(components.OfficeScene, { floor: 3, data: fixture, now, tick: 0, live: true, eventQueue: [], thresholds: {}, select() {} }));
+  assert.match(html, /class="actor-state">작업 중<\/small>/);
+});
+
 test('a stale successful tasks source cannot render a confirmed empty decision queue', () => {
   const props = { data: data({ sources: { tasks: { state: 'ok', observedAt: at(-721) } } }), now, thresholds: { crouchAfter: 600, sweatAfter: 2400 }, setThresholds() {} };
   const html = renderToStaticMarkup(createElement(components.Owner, props));

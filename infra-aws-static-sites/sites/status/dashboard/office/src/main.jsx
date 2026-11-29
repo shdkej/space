@@ -3,51 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUpRight, Check, ChevronRight, CircleHelp, Coffee, GitBranch, Layers, RefreshCw } from 'lucide-react';
 import { FLOORS, BUILDING, STAGES, characterAsset, officeActors, actorEvent, normalizeSnapshot, mergeSnapshot, freshness, advanceSnapshot, sessionVisual, waitingVisual, roomIsClosed, metricDisplay, safeLink, elapsed, clockTime, sourceLabel, timestamp, enqueueSessionEvents, advanceSessionEvents, floorOccupancy, runtimeSessionCounts, knownSource, observationState, metricObservation, nextRoomLighting, recentActivity } from './model.js';
 import './styles.css';
-import { officeSnapshot } from './model.js';
+import { useOfficeFeed } from './useOfficeFeed.js';
+import { officeSnapshot, actorPlacement } from './model.js';
 
 const embedded = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('embedded') === '1';
 const ASSET = `${import.meta.env.BASE_URL}assets/`;
 const EMPTY = { residents: [], sessions: [], events: [], questions: [], repositories: [], projects: [], strategy: {}, tasks: [], day: {}, activity: [], sources: {} };
-function useFeed() {
-  const [data, setData] = useState(null);
-  const [connection, setConnection] = useState('loading');
-  const [error, setError] = useState('');
-  const [eventBatch, setEventBatch] = useState({ events: [], sessions: [], reset: false });
-  const ledger = useRef(null);
-  const busy = useRef(false);
-  const mounted = useRef(true);
-  const controller = useRef(null);
-  const refresh = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    controller.current = new AbortController();
-    const timeout = setTimeout(() => controller.current?.abort(), 12_000);
-    try {
-      const response = await fetch('/office-live.json', { cache: 'no-store', signal: controller.current.signal });
-      if (!response.ok) throw new Error(response.status === 404 ? '첫 스냅샷을 기다리고 있어요.' : '스냅샷에 연결하지 못했어요.');
-      const next = officeSnapshot(normalizeSnapshot(await response.json()));
-      if (!next) throw new Error('스냅샷 형식을 확인하고 있어요.');
-      if (!mounted.current) return;
-      const update = advanceSnapshot(ledger.current, next);
-      if (!ledger.current || timestamp(next.observedAt) >= ledger.current.time) {
-        setData(previous => mergeSnapshot(previous, next));
-      }
-      ledger.current = update.ledger;
-      if (update.events.length || update.reset) setEventBatch({ events: update.events, sessions: next.sessions, reset: !!update.reset });
-      setConnection('ok');
-      setError('');
-    } catch (reason) {
-      if (mounted.current) { if (ledger.current) ledger.current = { ...ledger.current, live: false }; setConnection('error'); setError(reason.name === 'AbortError' ? '스냅샷 응답이 늦어지고 있어요.' : reason.message); }
-    } finally { clearTimeout(timeout); busy.current = false; }
-  }, []);
-  useEffect(() => {
-    mounted.current = true;
-    refresh();
-    const timer = setInterval(refresh, 30_000);
-    return () => { mounted.current = false; clearInterval(timer); controller.current?.abort(); };
-  }, [refresh]);
-  return { data, connection, error, eventBatch, refresh };
-}
 function Link({ href, children, className = '' }) {
   const safe = safeLink(href);
   return safe ? <a className={className} href={safe} target="_blank" rel="noreferrer">{children}<ArrowUpRight size={13} /></a> : <span className={className}>{children}</span>;
@@ -70,17 +31,17 @@ function Actor({ session, question, index, data, now, tick, live, event, selecte
   const isOwner = session.kind === 'owner';
   const canMove = !isOwner && live && freshness(data, now, session).live && (!question || knownSource(data, 'tasks', now));
   const visualRef = useRef(null);
-  if (canMove || !visualRef.current) visualRef.current = question && !event ? waitingVisual(question, now, thresholds) : sessionVisual(session, now, tick, event);
+  const placementRef = useRef(null);
+  if (canMove || !visualRef.current) visualRef.current = question && event?.type !== 'reported' ? waitingVisual(question, now, thresholds) : sessionVisual(session, now, tick, event);
+  if (canMove || !placementRef.current) placementRef.current = actorPlacement(session, layout, index, event, question);
   const visual = visualRef.current;
-  const positions = question && layout.queue ? layout.queue : layout.seats;
-  const pos = positions[index % positions.length];
+  const { position: pos, from, motion } = placementRef.current;
   const ActorTag = interactive ? 'button' : 'div';
-  const direction = event?.type === 'arrived' ? 'arriving' : event?.type === 'departed' ? 'departing' : '';
-  return <ActorTag className={`actor ${direction} ${selected ? 'selected' : ''} ${!canMove ? 'is-frozen' : ''}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--travel-x': `${layout.entrance[0] - pos[0]}cqw`, '--travel-y': layout.building ? `${layout.entrance[1] - pos[1]}cqh` : `${(layout.entrance[1] - pos[1]) * 2 / 3}cqw`, '--actor-accent': ['#a4563d', '#60745b', '#7d6a95', '#557c89'][index % 4] }} onClick={interactive ? () => onSelect(session.id) : undefined} data-actor-id={session.id} data-session-id={session.sessionId || undefined} data-resident={session.resident || undefined} aria-label={`${session.name || session.agentId || '세션'}, ${isOwner ? '대표 자리' : canMove ? visual.label : unknownSessionLabel(session)}`}>
+  return <ActorTag className={`actor ${motion} ${selected ? 'selected' : ''} ${!canMove ? 'is-frozen' : ''}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--travel-x': `${from[0] - pos[0]}cqw`, '--travel-y': layout.building ? `${from[1] - pos[1]}cqh` : `${(from[1] - pos[1]) * 2 / 3}cqw`, '--actor-accent': ['#a4563d', '#60745b', '#7d6a95', '#557c89'][index % 4] }} onClick={interactive ? () => onSelect(session.id) : undefined} data-actor-id={session.id} data-session-id={session.sessionId || undefined} data-resident={session.resident || undefined} data-state={session.state} aria-label={`${session.name || session.agentId || '세션'}, ${isOwner ? '대표 자리' : canMove ? visual.label : unknownSessionLabel(session)}`}>
     <span className="sprite" style={{ backgroundImage: `url("${ASSET}${characterAsset(session)}")`, backgroundPosition: `${visual.col * 100 / 3}% ${visual.row * 50}%` }} />
     {visual.sweat && <span className="sweat" aria-label="오래 진행 중">◦</span>}
     {visual.stars && <span key={event?.id} className="stars" aria-label="새 결과 보고">✦ <i>✧</i></span>}
-    <span className="actor-label">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>
+    <span className="actor-label"><span className="actor-name">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>{!isOwner && canMove && <small className="actor-state">{visual.label}</small>}</span>
     {event && <span className="speech">{visual.label}</span>}
     {!canMove && !isOwner && <span className="actor-unknown">{unknownSessionLabel(session)}</span>}
   </ActorTag>;
@@ -239,7 +200,7 @@ function Overview({ data, live, go, now, tick, eventQueue = [], thresholds, proj
   </div>;
 }
 function App() {
-  const { data: feed, connection, error, eventBatch, refresh } = useFeed();
+  const { data: feed, connection, error, eventBatch, refresh } = useOfficeFeed();
   const data = feed || EMPTY;
   const [floor, setFloor] = useState(1);
   const [direction, setDirection] = useState('');
@@ -260,12 +221,12 @@ function App() {
   const occupancy = floorOccupancy(data, eventQueue, floor, now);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   useEffect(() => { if (!live) return; const id = setInterval(() => setTick(t => t + 1), 650); return () => clearInterval(id); }, [live]);
-  useEffect(() => { setEventQueue(previous => enqueueSessionEvents(eventBatch.reset ? [] : previous, eventBatch.events, eventBatch.sessions)); }, [eventBatch]);
+  useEffect(() => { setEventQueue(previous => enqueueSessionEvents(eventBatch.reset ? [] : previous, eventBatch.events, eventBatch.sessions, eventBatch.resetSources)); }, [eventBatch]);
   useEffect(() => { setEventQueue(previous => advanceSessionEvents(previous, data, now, live)); }, [tick]);
   const go = useCallback(next => { setFloor(previous => { setDirection(next > previous ? 'going-up' : next < previous ? 'going-down' : ''); return next; }); setOverview(false); setSelected(null); }, []);
   function railKey(event) { if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 4 : event.key === 'End' ? 1 : Math.min(4, Math.max(1, floor + (event.key === 'ArrowUp' ? 1 : -1))); go(next); document.getElementById(`floor-${next}`)?.focus(); } }
   return <div className={`app-shell ${embedded ? 'embedded' : ''} ${overview ? 'has-overview' : ''}`}>
-    <header className="topbar"><a className="brand" href="/#agents" target="_top" aria-label="Agents 홈"><span className="brand-mark"><i /><i /><i /><i /></span><span>LCML</span></a><p className="brand-tagline">Less complexity,<br /><b>More Life.</b></p><div className="collection-state"><span><Dot live={live} />{connection === 'loading' ? '첫 관측을 불러오는 중' : live ? fresh.partial ? '일부 실행 원천 확인 중' : '10분마다, 지금을 기록해요' : '확인 중 · 새 관측을 기다려요'}</span><small>마지막 수집 {clockTime(feed?.observedAt, data.day.timeZone)} <i>·</i> 10분 주기</small></div><a className="status-home" href="/" target="_top" aria-label="Status로 돌아가기">Status <ArrowUpRight size={15} /></a></header>
+    <header className="topbar"><a className="brand" href="/#agents" target="_top" aria-label="Agents 홈"><span className="brand-mark"><i /><i /><i /><i /></span><span>LCML</span></a><p className="brand-tagline">Less complexity,<br /><b>More Life.</b></p><div className="collection-state"><span><Dot live={live} />{connection === 'loading' ? '첫 관측을 불러오는 중' : live ? fresh.partial ? '일부 실행 원천 확인 중' : '실행 상태' : '확인 중 · 새 관측을 기다려요'}</span><small>마지막 수집 {clockTime(feed?.activityObservedAt || feed?.observedAt, data.day.timeZone)} <i>·</i> 30초 갱신</small></div><a className="status-home" href="/" target="_top" aria-label="Status로 돌아가기">Status <ArrowUpRight size={15} /></a></header>
     <div className={`workspace ${overview ? 'is-overview' : ''}`}>
       <nav className="floor-rail" aria-label="엘리베이터 층 선택" onKeyDown={railKey}><span className="rail-label">FLOORS</span><div className="floor-buttons">{FLOORS.map(f => <button id={`floor-${f.id}`} key={f.id} className={floor === f.id && !overview ? 'active' : ''} aria-pressed={floor === f.id && !overview} aria-label={`${f.id}층 ${f.name}`} onClick={() => go(f.id)}><span>0{f.id}</span><small>{f.name}</small><i /></button>)}</div><button className={`overview-button ${overview ? 'active' : ''}`} onClick={() => { setOverview(true); setSelected(null); }} aria-pressed={overview} aria-label="전체 보기"><Layers size={18} /><small>전체 보기</small></button><span className="rail-bottom">L / M</span></nav>
       <main className="main-room">

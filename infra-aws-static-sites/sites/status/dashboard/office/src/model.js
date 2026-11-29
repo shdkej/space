@@ -65,6 +65,7 @@ export const timestamp = value => typeof value === 'string' ? Date.parse(value) 
 const list = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : [];
 const okay = state => ['ok', 'healthy', 'connected'].includes(state);
 const providerSources = { openclaw: 'openclawSessions', codex: 'codexSessions', hermes: 'hermesSessions' };
+const staleSeconds = record => Number.isFinite(record?.staleAfterSeconds) && record.staleAfterSeconds > 0 ? Math.min(record.staleAfterSeconds, 720) : 720;
 function sessionSource(snapshot, session) {
   const key = providerSources[session?.provider || (session?.resident ? 'openclaw' : '')];
   // Remote evidence must never inherit a successful local collection.
@@ -100,6 +101,7 @@ export function officeSnapshot(snapshot, now = Date.now()) {
     sources.sessions = {
       state: healthy.length && healthy.length === providers.length ? 'ok' : healthy.length ? 'partial' : 'unknown',
       observedAt: healthy.length ? new Date(Math.min(...healthy.map(source => timestamp(source.observedAt)))).toISOString() : null,
+      staleAfterSeconds: Math.min(720, ...healthy.map(staleSeconds)),
       failedSources: providers.length - healthy.length,
     };
   }
@@ -127,6 +129,7 @@ export function freshness(snapshot, now = Date.now(), session) {
   const source = snapshot.sources?.[sessionSource(snapshot, session)];
   const partial = !session && source?.state === 'partial' && Object.values(providerSources).some(key => knownSource(snapshot, key, now));
   if (!okay(source?.state) && !partial) return { live: false, reason: '세션 확인 중' };
+  if (!partial && !okay(observationState(source, now))) return { live: false, reason: '새 관측 대기' };
   if (session?.resident && (!knownSource(snapshot, residentSource(session), now) || observationState({ state: 'ok', observedAt: session.residentObservedAt }, now) !== 'ok')) return { live: false, reason: '명단 확인 중' };
   const times = [snapshot.observedAt, source.observedAt, ...(session ? [session.observedAt] : [])].map(timestamp);
   if (times.some(t => !Number.isFinite(t))) return { live: false, reason: '관측 시각 미확인' };
@@ -136,28 +139,34 @@ export function freshness(snapshot, now = Date.now(), session) {
   return { live: true, partial: !!partial, reason: partial ? '일부 세션 확인 중' : '최근 관측' };
 }
 export function advanceSnapshot(previous, snapshot, now = Date.now()) {
-  const time = timestamp(snapshot?.observedAt);
-  // A partially available collection can update known poses, but cannot prove
-  // an uninterrupted arrival/departure sequence across providers.
-  const continuous = okay(snapshot?.sources?.sessions?.state) && freshness(snapshot, now).live;
+  const time = timestamp(snapshot?.activityObservedAt || snapshot?.observedAt);
+  // Continuity belongs to each provider. A disconnected remote PC must not
+  // suppress verified local work, and its recovery must not replay old events.
+  const continuous = freshness(snapshot, now).live;
   if (!Number.isFinite(time) || (previous && time < previous.time)) return { ledger: previous, events: [] };
-  if (previous && time === previous.time) return { ledger: { ...previous, live: previous.live && continuous }, events: [], reset: !previous.live && continuous };
+  const sources = Object.fromEntries(['sessions', ...Object.values(providerSources)].map(key => [key, knownSource(snapshot, key, now)]));
+  const resetSources = Object.keys(sources).filter(key => previous?.sources && previous.sources[key] !== sources[key]);
+  if (previous && time === previous.time) return { ledger: { ...previous, sources, live: continuous }, events: [], reset: !previous.live && continuous, resetSources };
   const seen = new Set(previous?.seen || []);
   const canAnimate = previous && previous.live && continuous && now - previous.time <= 720_000;
   const events = [];
   for (const event of snapshot.events || []) {
     const eventTime = timestamp(event.occurredAt);
-    if (canAnimate && event.id && !seen.has(event.id) && eventTime > previous.time && eventTime <= time && ['arrived', 'departed', 'reported'].includes(event.type)) events.push(event);
+    const session = snapshot.sessions?.find(item => item.id === event.sessionId);
+    const source = sessionSource(snapshot, session);
+    const sourceContinuous = sources[source] && previous?.sources?.[source];
+    if (canAnimate && sourceContinuous && event.id && !seen.has(event.id) && eventTime >= previous.time && eventTime <= time && ['arrived', 'departed', 'reported'].includes(event.type)) events.push(event);
     if (event.id) seen.add(event.id);
   }
-  return { ledger: { time, live: continuous, seen: [...seen].slice(-2000) }, events, reset: !canAnimate };
+  return { ledger: { time, live: continuous, sources, seen: [...seen].slice(-2000) }, events, reset: !canAnimate, resetSources };
 }
 export function sessionVisual(session, now, tick = 0, event) {
   const pressure = session.state === 'blocked' || (session.state === 'working' && now - timestamp(session.startedAt) > 2_400_000);
   const base = { col: 3, row: 2, sweat: pressure, stars: false, label: '확인 중' };
   if (event?.type === 'reported') return { ...base, col: 2, row: 1, stars: true, label: '결과 보고' };
-  if (event?.type === 'arrived' || event?.type === 'departed') return { ...base, col: tick % 2, row: 1, label: event.type === 'arrived' ? '출근합니다!' : '퇴근합니다!' };
-  if (session.state === 'working' || session.state === 'blocked') return { ...base, col: tick % 4, row: 0, label: session.state === 'blocked' ? '도움 필요' : '작업 중' };
+  if (event?.type === 'arrived' || event?.type === 'departed') return { ...base, col: tick % 2, row: 1, label: event.type === 'arrived' ? '작업 시작' : '실행 종료' };
+  if (session.state === 'blocked') return { ...base, col: 2, row: 2, label: '도움 필요' };
+  if (session.state === 'working') return { ...base, col: tick % 4, row: 0, label: '작업 중' };
   if (session.state === 'waiting') return { ...base, col: tick % 8 < 6 ? 0 : 1, row: 2, label: '대기 중' };
   if (session.state === 'idle') return { ...base, col: session.provider === 'hermes' || tick % 8 < 6 ? 0 : 1, row: 2, label: session.provider === 'hermes' ? '대기 중' : '쉬는 중' };
   if (session.state === 'owner') return { ...base, label: '대표 자리' };
@@ -203,8 +212,9 @@ export function sourceLabel(state) {
 
 // Each session owns its queue. A finished session remains available until its
 // final departure has been shown; the queue never invents a missing session.
-export function enqueueSessionEvents(previous, incoming, sessions) {
-  const queue = previous.map(entry => ({ ...entry, events: [...entry.events] }));
+export function enqueueSessionEvents(previous, incoming, sessions, resetSources = []) {
+  const queue = previous.filter(entry => !resetSources.includes(providerSources[entry.session.provider] || 'sessions'))
+    .map(entry => ({ ...entry, events: [...entry.events] }));
   const order = { arrived: 0, reported: 1, departed: 2 };
   for (const event of [...incoming].sort((a, b) => timestamp(a.occurredAt) - timestamp(b.occurredAt) || order[a.type] - order[b.type])) {
     if (!event.id || !event.sessionId || !(event.type in order)) continue;
@@ -255,8 +265,24 @@ export function officeActors(snapshot, eventQueue = [], now = Date.now()) {
   return [...residents, ...available.filter(s => !bound.has(s.id)).map(s => ({ ...s, sessionId: s.id }))];
 }
 export function actorEvent(actor, eventQueue = []) {
-  const event = eventQueue.find(entry => entry.session.id === (actor.sessionId || actor.id))?.events[0];
-  return actor.resident && event?.type !== 'reported' ? undefined : event;
+  return eventQueue.find(entry => entry.session.id === (actor.sessionId || actor.id))?.events[0];
+}
+// Residents move between their desk and an adjacent rest spot. Run boundaries
+// do not imply that a person has arrived at or left the company for the day.
+export function actorPlacement(actor, layout, index, event, question) {
+  const positions = question && layout.queue ? layout.queue : layout.seats;
+  const desk = positions[index % positions.length];
+  if (question || actor.kind === 'owner') return { position: desk, from: desk, motion: '' };
+  if (!actor.resident) return {
+    position: desk, from: layout.entrance,
+    motion: event?.type === 'arrived' ? 'arriving' : event?.type === 'departed' ? 'departing' : '',
+  };
+  // Keep each desk's horizontal lane in detailed rooms, where adjacent mobile
+  // touch targets would overlap if resting people shifted toward another desk.
+  const rest = [Math.max(8, desk[0] - (layout.building ? 4 : 0)), Math.min((layout.bottom || 98) - 1, desk[1] + (layout.building ? 1.5 : 4))];
+  if (event?.type === 'arrived') return { position: desk, from: rest, motion: 'resuming' };
+  if (event?.type === 'departed') return { position: rest, from: desk, motion: 'returning' };
+  return { position: ['idle', 'ended'].includes(actor.state) && !event ? rest : desk, from: desk, motion: '' };
 }
 export function runtimeSessionCounts(snapshot, now, sessions = snapshot.sessions || []) {
   const candidates = sessions.filter(s => !['idle', 'owner', 'ended'].includes(s.state));
@@ -292,7 +318,7 @@ export function observationState(record, now = Date.now()) {
   if (!record || !okay(record.state)) return record?.state || 'unknown';
   const observed = timestamp(record.observedAt);
   if (!Number.isFinite(observed) || observed > now + 60_000) return 'unknown';
-  return now - observed > 720_000 ? 'stale' : record.state;
+  return now - observed > staleSeconds(record) * 1000 ? 'stale' : record.state;
 }
 export function knownSource(data, source, now = Date.now()) {
   return okay(observationState({ state: 'ok', observedAt: data.observedAt }, now))

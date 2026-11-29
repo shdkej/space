@@ -152,3 +152,14 @@
   .embedded.has-overview .workspace { min-height:0; }
   .embedded.has-overview .topbar { height:48px; }
 }
+
+/* Run transitions stay inside the office; residents never fade out on reply end. */
+.actor.resuming{animation:resume-work 3s ease-in-out both}
+.actor.returning{animation:return-to-rest 3s ease-in-out both}
+.actor.is-frozen{animation-play-state:paused!important}
+@keyframes resume-work{from{translate:var(--travel-x) var(--travel-y)}to{translate:0 0}}
+@keyframes return-to-rest{from{translate:var(--travel-x) var(--travel-y)}to{translate:0 0}}
+.actor-label{flex-direction:column;gap:0}
+.actor-name{display:flex;align-items:center;gap:.35cqw}
+.actor-state{font-size:.9em;font-weight:400;color:var(--secondary)}
+@media(prefers-reduced-motion:reduce){.actor.resuming,.actor.returning{translate:0 0!important;opacity:1}}

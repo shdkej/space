@@ -4,11 +4,17 @@
 
 `https://status.aws.shdkej.com/#agents`는 Status의 **Agents** 메뉴입니다. 네 층의 기존 AI 사무실을 공통 메뉴 안에서 표시하며, 이전 `/#office`·`/office/`·`/office/index.html`·`/office`와 `/agents/` 주소도 이 메뉴로 연결합니다. 소스·데이터 계약·실행·검증·사무실 단독 배포는 [Office README](dashboard/office/README.md)가 소유합니다. 모바일 전체 보기는 네 층과 층 선택 메뉴를 한 화면에 맞추며, 개별 층의 긴 상세는 스크롤합니다. 수집기 복구 패치는 `patches/lcml-office-collector.patch`입니다. 모니터링 전용 수집 제거와 공유 수집 범위는 아래 운영 절차를 따릅니다.
 
+## 근무와 캐릭터 움직임 — 2026-11-29
+
+실제 실행 시작은 휴식 위치에서 책상으로 이동한 뒤 타자로, 종료는 같은 층의 휴식 위치로 돌아오는 동작으로 표시합니다. 상주 인물은 사라지지 않습니다. 막힌 상태는 타자를 멈추고 도움 필요, 대기는 대기 자세로 표시합니다. 이름 아래 현재 상태를 짧게 보여줍니다. 출근 시간표·계획 승인만으로 실행을 만들거나 응답 종료를 업무 완료로 바꾸지 않습니다.
+
+활동 전용 `office-activity.timer`는 기존 전체 수집기와 독립적입니다. 소스는 collector `office_activity.py`·unit이며 기존 복구 패치에 포함합니다. 설치·복구는 collector README, 화면 검증·단독 배포는 Office README를 따릅니다. 자동 정적 배포는 `office-live.json`과 `office-activity.json`을 모두 제외합니다. 새 서버·인증·원격 권한은 추가하지 않습니다.
+
 ## 원격 지니 활동 (2026-11-29)
 
-Agents 제품실은 서버 피오(`genie`)와 원격 지니(`genie-remote`, Hermes)를 별도 인물로 표시합니다. 표시 이름은 사용자 요청에 따라 `지니`이며 이름표·명단·활동 이력에 동일하게 적용합니다. 원격 지니는 청록 후드의 전용 사람 캐릭터를 사용하며, 사용자 요청에 따라 Codex는 사무실 표시·인원/실행 수·활동 목록에서 제외합니다. 기존 10분 collector가 Tailscale SSH의 전용 forced-command 키로 허용된 상태 JSON만 읽습니다. 개인키는 Ubuntu 로컬에만 두며, 새 공개 API·HTTP 서버·전체 수집 주기 변경은 없습니다. 사무실 브라우저의 30초 재조회는 원천 수집 주기와 다릅니다.
+Agents 제품실은 서버 피오(`genie`)와 원격 지니(`genie-remote`, Hermes)를 별도 인물로 표시합니다. 표시 이름은 사용자 요청에 따라 `지니`이며 이름표·명단·활동 이력에 동일하게 적용합니다. 원격 지니는 청록 후드의 전용 사람 캐릭터를 사용하며, 사용자 요청에 따라 Codex는 사무실 표시·인원/실행 수·활동 목록에서 제외합니다. 기존 collector와 활동 전용 30초 수집기가 Tailscale SSH의 전용 forced-command 키로 허용된 상태 JSON만 읽습니다. 개인키는 Ubuntu 로컬에만 두며, 새 공개 API·HTTP 서버·전체 수집 주기 변경은 없습니다. 사무실은 `office-activity.json`을 10초마다 확인하며, 업무 보드·지표는 기존 10분 `office-live.json`의 관측 시각을 유지합니다.
 
-지니의 gateway 대화 시작·활동·응답 종료를 관측하고 최근 24시간 이력 중 최신 8개를 제품실 보드 위에 표시합니다. 응답 종료를 업무 완료로 표시하지 않으며 CLI·cron 및 상세 업무 단계는 현재 gateway adapter 범위 밖입니다. 원격 장애·720초 초과 관측은 지니의 상태 확인 필요로 표시하고 정상 로컬 원천을 유지합니다.
+지니의 gateway 대화 시작·활동·응답 종료를 관측하고 최근 24시간 이력 중 최신 8개를 제품실 보드 위에 표시합니다. 응답 종료를 업무 완료로 표시하지 않으며 CLI·cron 및 상세 업무 단계는 현재 gateway adapter 범위 밖입니다. 원격 장애·90초 초과 수집 관측 또는 720초 초과 개별 실행 활동은 지니의 상태 확인 필요로 표시하고 정상 로컬 원천을 유지합니다.
 
 원격 설치 소스는 collector의 `remote_hermes/{HOOK.yaml,handler.py,README.md}`, 읽기·검증은 `hermes_activity.py`입니다. 이 파일과 테스트·manifest 변경은 기존 `patches/lcml-office-collector.patch`에 증분으로 보관합니다. 복구는 이번 증분 역적용, 이전 Office 정적 파일 게시, 원격 훅 제거/백업 복원 후 다른 활성 작업이 없는 시점의 Gateway 재시작입니다. 전용 SSH 공개키 줄만 제거하며 기존 키·개인 상태 기록·크론은 보존합니다. 구현·실제 검증 기록은 KL `source/openclaw-system/docs/LCML_REMOTE_ACTIVITY.md`가 소유합니다.
 

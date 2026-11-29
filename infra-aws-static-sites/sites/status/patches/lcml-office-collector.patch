@@ -4853,3 +4853,435 @@ index 220db3e..825d6d3 100644
          self.assertEqual(row['observedAt'], at(-5))
          self.assertEqual(row['state'], 'working')
          self.assertEqual(result['source']['observedAt'], at())
+
+From d69e5736aa32dd7fc0e4362be8b1fe4c21e6f243 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Sun, 29 Nov 2026 14:23:31 +0000
+Subject: [PATCH] feat(office): publish lightweight activity every thirty
+ seconds
+
+---
+ README.md                                 |  12 ++
+ collector/install.sh                      |   5 +-
+ collector/office_activity.py              | 152 +++++++++++++++++++
+ collector/systemd/office-activity.service |  13 ++
+ collector/systemd/office-activity.timer   |  11 ++
+ collector/tests/test_office_activity.py   | 171 ++++++++++++++++++++++
+ 6 files changed, 363 insertions(+), 1 deletion(-)
+ create mode 100644 collector/office_activity.py
+ create mode 100644 collector/systemd/office-activity.service
+ create mode 100644 collector/systemd/office-activity.timer
+ create mode 100644 collector/tests/test_office_activity.py
+
+diff --git a/README.md b/README.md
+index 002ca26..1946091 100644
+--- a/README.md
++++ b/README.md
+@@ -2,6 +2,18 @@
+ 
+ OpenClaw 상태를 공개 Status의 System·Agents·Loop와 LCML 사무실에 공급하는 수집기입니다. 기존 비공개 스냅샷·액션 경로도 유지합니다.
+ 
++## 사무실 활동 빠른 수집 — 2026-11-29
++
++`collector/office_activity.py`가 기존 로컬 SQLite 메타데이터와 원격 Hermes 제한 SSH를 재사용합니다. `office-activity.timer`는 30초마다 이 경량 경로만 실행합니다. 수집 객체 `office-activity.json`과 로컬 `~/.local/state/openclaw/office-activity.json`은 별도 소유이며, 기존 10분 `office-live.json`의 업무 보드·지표·전략·저장소를 덮지 않습니다. Codex와 대화·도구 인자·비공개 경로는 활동 피드에 포함하지 않습니다.
++
++- `cadenceSeconds=30`, 수집 원천 만료 90초, 개별 실행의 마지막 활동 유효시간 720초입니다. 수집 성공이 실행 활동 시각을 갱신하지 않습니다.
++- OpenClaw와 Hermes를 독립 처리합니다. 한 원천의 실패는 정상 원천을 막지 않고, 과거 증거를 종료로 바꾸지 않습니다. 원격 캐시는 활동 파일에서만 읽습니다.
++- 실행별 flock, SSH 최대 5초, AWS 게시 10초, unit 전체 25초 제한을 둡니다. 공개 객체는 `no-store`입니다.
++- `collector/install.sh`는 두 기존/활동 timer를 설치합니다. 이미 운영 중이면 새 `office-activity.{service,timer}`만 `~/.config/systemd/user/`에 복사하고 `systemctl --user daemon-reload && systemctl --user enable --now office-activity.timer`로 적용합니다. 기존 collector timer는 재시작하지 않습니다.
++- 수동 확인: `python3 collector/office_activity.py --publish`. `systemctl --user status office-activity.service`와 공개 JSON의 `observedAt`을 두 회차 대조합니다. 테스트: `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`.
++- 소스 배포는 Space `patches/lcml-office-collector.patch`의 마지막 증분입니다. 복구는 이 증분을 역적용하고 `systemctl --user disable --now office-activity.timer` 후 이전 Office 화면을 게시합니다. 현재 화면에서 빠른 피드만 끊으면 상태 확인 중으로 정지하므로 화면도 함께 복구합니다. 기존 10분 수집과 업무 크론은 유지합니다.
++
++
+ - 저장 위치: `/home/ubuntu/workspace/space/infra-aws-static-sites/sites/status/system-dashboard` (수집기 코드·설정·운영 문서)
+ 
+ - 설계: `docs/2026-07-04-system-dashboard-design.md`
+diff --git a/collector/install.sh b/collector/install.sh
+index 64fc830..d53fd70 100755
+--- a/collector/install.sh
++++ b/collector/install.sh
+@@ -5,6 +5,9 @@ UNIT_DIR="$HOME/.config/systemd/user"
+ mkdir -p "$UNIT_DIR"
+ cp "$DIR/systemd/system-dashboard-collector.service" "$UNIT_DIR/"
+ cp "$DIR/systemd/system-dashboard-collector.timer" "$UNIT_DIR/"
++cp "$DIR/systemd/office-activity.service" "$UNIT_DIR/"
++cp "$DIR/systemd/office-activity.timer" "$UNIT_DIR/"
+ systemctl --user daemon-reload
+ systemctl --user enable --now system-dashboard-collector.timer
+-systemctl --user list-timers --no-pager | grep system-dashboard
++systemctl --user enable --now office-activity.timer
++systemctl --user list-timers --no-pager | grep -E 'system-dashboard|office-activity'
+diff --git a/collector/office_activity.py b/collector/office_activity.py
+new file mode 100644
+index 0000000..2548e2d
+--- /dev/null
++++ b/collector/office_activity.py
+@@ -0,0 +1,152 @@
++#!/usr/bin/env python3
++"""Fast, metadata-only Office activity. The ten-minute business feed stays separate."""
++import argparse
++import datetime as dt
++import fcntl
++import json
++from pathlib import Path
++import subprocess
++
++import yaml
++
++import office
++from hermes_activity import collect_hermes_activity
++
++CADENCE = 30
++SOURCE_STALE = 90
++DEFAULT_PATH = Path.home() / '.local/state/openclaw/office-activity.json'
++PUBLIC_KEY = 'office-activity.json'
++LABELS = {'arrived': '실행 시작', 'departed': '실행 종료', 'reported': '결과 보고'}
++
++
++def activity_config(cfg):
++    """Copy configuration so this publisher cannot overwrite the slow feed."""
++    settings = dict(cfg.get('office') or {})
++    fast = cfg.get('office_activity') or {}
++    path = Path(fast.get('local_path') or DEFAULT_PATH).expanduser().resolve()
++    slow = settings.get('local_path')
++    if slow:
++        slow = Path(slow).expanduser().resolve()
++        if path == slow or (path.exists() and slow.exists() and path.samefile(slow)):
++            raise ValueError('activity and business feeds must use different files')
++    settings.update(local_path=str(path), public_key=PUBLIC_KEY)
++    return dict(cfg, office=settings)
++
++
++def source_status(source, now):
++    """Source reachability expires faster than a valid long-running tool call."""
++    result = dict(source, staleAfterSeconds=SOURCE_STALE)
++    observed = office.timestamp(result.get('observedAt'))
++    if result.get('state') in ('ok', 'partial'):
++        if not observed or observed > now + dt.timedelta(seconds=60):
++            result.update(state='unknown', failedSources=max(1, result.get('failedSources', 0)))
++        elif (now - observed).total_seconds() > SOURCE_STALE:
++            result.update(state='stale', failedSources=max(1, result.get('failedSources', 0)))
++    return result
++
++
++def collect_activity(cfg, now=None):
++    now = now or dt.datetime.now(dt.timezone.utc)
++    settings = activity_config(cfg)['office']
++    failure = office.source_status(0, 1, now)
++    result = {'schemaVersion': 1, 'observedAt': office.iso(now), 'cadenceSeconds': CADENCE,
++              'staleAfterSeconds': SOURCE_STALE, 'sessionStaleAfterSeconds': office.STALE,
++              'residents': [], 'sessions': [], 'events': [], 'activity': [], 'sources': {}}
++    try:
++        residents, roster_source = office.collect_residents(settings, now)
++        result['residents'] = [r for r in residents if r.get('agentId') != 'codex' and r.get('provider') != 'codex']
++    except Exception:
++        roster_source = failure
++    result['sources']['residents'] = source_status(roster_source, now)
++    try:
++        sessions, events, local_source = office.collect_sessions(settings, now)
++        result['sessions'] = [s for s in sessions if s.get('agentId') != 'codex' and s.get('provider') != 'codex']
++        by_id = {s['id']: s for s in result['sessions']}
++        result['events'] = [e for e in events if e.get('sessionId') in by_id]
++        result['activity'] = [{'id': e['id'], 'agentId': by_id[e['sessionId']]['agentId'],
++                               'name': by_id[e['sessionId']]['name'], 'label': LABELS[e['type']],
++                               'occurredAt': e['occurredAt'], 'floor': by_id[e['sessionId']]['floor']}
++                              for e in result['events'] if e.get('type') in LABELS]
++    except Exception:
++        result['sessions'], result['events'], result['activity'] = [], [], []
++        local_source = failure
++    result['sources']['openclawSessions'] = source_status(local_source, now)
++
++    # The existing adapter validates and sanitizes wire data and reuses only its
++    # cached public fields. local_path points at the activity feed, not office-live.
++    try:
++        remote = collect_hermes_activity(settings, now)
++    except Exception:
++        remote = None
++        if (settings.get('hermes') or {}).get('ssh_host'):
++            result['sources']['hermesSessions'] = source_status(failure, now)
++    if remote is not None:
++        remote_source = source_status(remote['source'], now)
++        result['sources']['hermesSessions'] = remote_source
++        result['sessions'] += remote['sessions']
++        result['residents'].append(remote['resident'])
++        result['activity'] += remote['activity']
++        if remote_source['state'] == 'ok':
++            result['events'] += remote['events']
++    providers = [result['sources'][name] for name in ('openclawSessions', 'hermesSessions')
++                 if name in result['sources']]
++    result['sources']['sessions'] = source_status(office.source_status(
++        sum(s['state'] in ('ok', 'partial') for s in providers),
++        sum(s['state'] != 'ok' for s in providers), now), now)
++    for name in ('events', 'activity'):
++        result[name].sort(key=lambda row: (row['occurredAt'], row['id']))
++    return result
++
++
++def run_publish(args):
++    """Bound the only publishing subprocess; remote SSH already has its own limit."""
++    result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
++                            stderr=subprocess.DEVNULL, timeout=10, check=False)
++    return result.returncode, ''
++
++
++def run_once(cfg, publish=False, now=None, run=None):
++    configured = activity_config(cfg)
++    path = Path(configured['office']['local_path'])
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with Path(str(path) + '.lock').open('a') as lock:
++        try:
++            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++        except BlockingIOError:
++            return None
++        payload = collect_activity(cfg, now)
++        if publish:
++            if not configured.get('public_publish', {}).get('bucket'):
++                raise ValueError('activity publishing is not configured')
++            office.publish_office(configured, payload, run=run or run_publish)
++        else:
++            office.write_snapshot(path, payload)
++        return payload
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--config', default=str(Path(__file__).with_name('manifest.yaml')))
++    parser.add_argument('--output', help='Override only the activity snapshot path')
++    parser.add_argument('--publish', action='store_true', help='Publish office-activity.json to the existing status bucket')
++    args = parser.parse_args(argv)
++    try:
++        cfg = yaml.safe_load(Path(args.config).read_text())
++        if args.output:
++            cfg = dict(cfg, office_activity=dict(cfg.get('office_activity') or {}, local_path=args.output))
++        payload = run_once(cfg, publish=args.publish)
++        if payload is None:
++            print(json.dumps({'status': 'skipped', 'reason': 'activity publisher already running'}))
++        else:
++            print(json.dumps({'status': 'ok', 'observedAt': payload['observedAt'],
++                              'sessions': len(payload['sessions']),
++                              'sources': {k: v['state'] for k, v in payload['sources'].items()}}))
++        return 0
++    except Exception:
++        # Exception messages may contain host paths or command arguments.
++        print(json.dumps({'status': 'error', 'reason': 'activity collection or publish failed'}))
++        return 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+diff --git a/collector/systemd/office-activity.service b/collector/systemd/office-activity.service
+new file mode 100644
+index 0000000..28c9b5c
+--- /dev/null
++++ b/collector/systemd/office-activity.service
+@@ -0,0 +1,13 @@
++[Unit]
++Description=Office runtime activity (metadata only)
++
++[Service]
++Type=oneshot
++Environment="PATH=/home/ubuntu/.nvm/versions/node/v26.13.0/bin:/usr/local/bin:/usr/bin:/bin"
++WorkingDirectory=/home/ubuntu/workspace/space/infra-aws-static-sites/sites/status/system-dashboard/collector
++ExecStart=/usr/bin/python3 /home/ubuntu/workspace/space/infra-aws-static-sites/sites/status/system-dashboard/collector/office_activity.py --publish
++TimeoutStartSec=25
++KillMode=control-group
++UMask=0077
++Nice=10
++
+diff --git a/collector/systemd/office-activity.timer b/collector/systemd/office-activity.timer
+new file mode 100644
+index 0000000..b6d5884
+--- /dev/null
++++ b/collector/systemd/office-activity.timer
+@@ -0,0 +1,11 @@
++[Unit]
++Description=Read Office runtime activity every 30 seconds
++
++[Timer]
++OnBootSec=10s
++OnUnitActiveSec=30s
++AccuracySec=1s
++
++[Install]
++WantedBy=timers.target
++
+diff --git a/collector/tests/test_office_activity.py b/collector/tests/test_office_activity.py
+new file mode 100644
+index 0000000..74ee917
+--- /dev/null
++++ b/collector/tests/test_office_activity.py
+@@ -0,0 +1,171 @@
++import contextlib
++import datetime as dt
++import fcntl
++import importlib
++import importlib.util
++import io
++import json
++import sqlite3
++import tempfile
++import unittest
++from pathlib import Path
++from unittest import mock
++
++import hermes_activity
++import office
++
++NOW = dt.datetime(2026, 11, 29, 15, tzinfo=dt.timezone.utc)
++
++
++def at(seconds=0):
++    return (NOW + dt.timedelta(seconds=seconds)).strftime('%Y-%m-%dT%H:%M:%SZ')
++
++
++def remote():
++    return {'schemaVersion': 1, 'generatedAt': at(), 'sessions': [
++        {'id': 'PRIVATE-run', 'state': 'working', 'startedAt': at(-200),
++         'observedAt': at(-120), 'endedAt': None, 'text': 'SECRET prompt'}],
++        'events': [{'id': 'PRIVATE-event', 'sessionId': 'PRIVATE-run',
++                    'type': 'arrived', 'occurredAt': at(-200), 'args': 'SECRET'}]}
++
++
++class OfficeActivityTest(unittest.TestCase):
++    def setUp(self):
++        self.assertIsNotNone(importlib.util.find_spec('office_activity'),
++                             'The fast activity collector is not implemented yet')
++        self.activity = importlib.import_module('office_activity')
++        self.temp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        self.output = self.root / 'office-activity.json'
++        self.slow = self.root / 'office-live.json'
++        self.slow.write_text('slow feed must remain unchanged\n')
++        db = self.root / 'state.sqlite'
++        with sqlite3.connect(db) as conn:
++            conn.execute('create table task_runs(task_id,run_id,child_session_key,requester_session_key,agent_id,status,started_at,ended_at,last_event_at,created_at)')
++            conn.execute('create table subagent_runs(child_session_key,requester_session_key)')
++            conn.execute('insert into task_runs values(?,?,?,?,?,?,?,?,?,?)',
++                         ('PRIVATE-task', 'PRIVATE-local-run', None, 'PRIVATE-session', 'main',
++                          'running', at(-300), None, at(-120), at(-300)))
++        agent = self.root / 'agents' / 'main' / 'agent' / 'openclaw-agent.sqlite'
++        agent.parent.mkdir(parents=True)
++        with sqlite3.connect(agent) as conn:
++            conn.execute('create table session_nodes(session_key,current_session_id,parent_session_key,entry_json,last_activity_at,session_started_at)')
++            conn.execute('create table session_windows(session_id,started_at,ended_at,parent_session_key)')
++        registry = self.root / 'openclaw.json'
++        registry.write_text(json.dumps({'agents': {'entries': {'main': {}}}}))
++        self.cfg = {'office': {'state_db': str(db), 'agents_root': str(self.root / 'agents'),
++                              'openclaw_config': str(registry), 'local_path': str(self.slow),
++                              'public_key': 'office-live.json',
++                              'residents': [{'agentId': 'main', 'name': 'SAM', 'floor': 3, 'kind': 'agent'}],
++                              'hermes': {'ssh_host': '100.101.116.51', 'ssh_user': 'sam'}},
++                    'office_activity': {'local_path': str(self.output)},
++                    'public_publish': {'bucket': 'test-status-bucket'}}
++
++    def collect(self, value=None, now=NOW):
++        with mock.patch.object(hermes_activity, 'fetch_snapshot', return_value=value or remote()):
++            return self.activity.collect_activity(self.cfg, now=now)
++
++    def test_fast_feed_preserves_real_activity_age_and_excludes_heavy_sources(self):
++        # Reusing collect_office would read metrics/repos/Intents/Codex on every tick.
++        forbidden = lambda *a, **k: self.fail('heavy collection in the fast activity path')
++        with mock.patch.multiple(office, collect_office=forbidden, collect_codex_sessions=forbidden,
++                                 collect_intents=forbidden, collect_repositories=forbidden,
++                                 collect_projects=forbidden, collect_strategy=forbidden):
++            result = self.collect()
++        self.assertEqual(set(result['sources']), {'residents', 'openclawSessions', 'hermesSessions', 'sessions'})
++        self.assertEqual(len(result['sessions']), 2)
++        self.assertEqual({r['state'] for r in result['sessions']}, {'working'})
++        self.assertEqual({r['observedAt'] for r in result['sessions']}, {at(-120)})
++        self.assertEqual(result['sources']['sessions']['state'], 'ok')
++        self.assertEqual(result['staleAfterSeconds'], 90)
++        self.assertEqual(result['cadenceSeconds'], 30)
++        self.assertEqual(result['sources']['openclawSessions']['staleAfterSeconds'], 90)
++        for private in ('PRIVATE', 'SECRET', 'task_runs', str(self.root), 'ssh_host'):
++            self.assertNotIn(private, json.dumps(result))
++        for key in ('tasks', 'questions', 'repositories', 'projects', 'strategy', 'day'):
++            self.assertNotIn(key, result)
++
++    def test_remote_transport_failure_retains_its_old_evidence_without_inventing_end(self):
++        first = self.collect()
++        self.output.write_text(json.dumps(first))
++        later = NOW + dt.timedelta(seconds=30)
++        with mock.patch.object(hermes_activity, 'fetch_snapshot', side_effect=OSError('SECRET error')):
++            result = self.activity.collect_activity(self.cfg, now=later)
++        self.assertEqual(result['sources']['hermesSessions']['state'], 'unknown')
++        self.assertEqual(result['sources']['hermesSessions']['observedAt'], at())
++        self.assertEqual(result['sources']['openclawSessions']['state'], 'ok')
++        self.assertEqual(result['sources']['sessions']['state'], 'partial')
++        previous = [r for r in first['sessions'] if r['provider'] == 'hermes']
++        current = [r for r in result['sessions'] if r['provider'] == 'hermes']
++        self.assertEqual(current, previous)
++        self.assertFalse(any(e['sessionId'] == current[0]['id'] for e in result['events']))
++        self.assertNotIn('SECRET', json.dumps(result))
++
++    def test_expired_remote_snapshot_is_stale_before_session_inactivity_expires(self):
++        wire = remote()
++        wire['generatedAt'] = at(-91)
++        result = self.collect(wire)
++        self.assertEqual(result['sources']['hermesSessions']['state'], 'stale')
++        self.assertEqual(result['sources']['hermesSessions']['observedAt'], at(-91))
++        self.assertEqual(result['sources']['sessions']['state'], 'partial')
++        remote_id = next(r['id'] for r in result['sessions'] if r['provider'] == 'hermes')
++        self.assertFalse(any(e['sessionId'] == remote_id for e in result['events']))
++
++    def test_local_provider_error_does_not_erase_healthy_remote(self):
++        with mock.patch.object(office, 'collect_sessions', side_effect=RuntimeError('SECRET db error')):
++            result = self.collect()
++        self.assertEqual(result['sources']['openclawSessions']['state'], 'unknown')
++        self.assertEqual(result['sources']['hermesSessions']['state'], 'ok')
++        self.assertEqual(result['sources']['sessions']['state'], 'partial')
++        self.assertEqual([r['provider'] for r in result['sessions']], ['hermes'])
++        self.assertNotIn('SECRET', json.dumps(result))
++
++    def test_publish_writes_only_activity_object_and_leaves_slow_feed_and_config_unchanged(self):
++        original = json.loads(json.dumps(self.cfg))
++        destinations = []
++
++        def upload(args):
++            destinations.append(args)
++            self.assertTrue(self.output.is_file())
++            self.assertEqual(json.loads(self.output.read_text())['schemaVersion'], 1)
++            return 0, ''
++
++        with mock.patch.object(hermes_activity, 'fetch_snapshot', return_value=remote()):
++            result = self.activity.run_once(self.cfg, publish=True, now=NOW, run=upload)
++        self.assertEqual(result['observedAt'], at())
++        self.assertEqual(destinations[0][2:5], ['cp', str(self.output), 's3://test-status-bucket/office-activity.json'])
++        self.assertIn('no-store', destinations[0])
++        self.assertEqual(self.slow.read_text(), 'slow feed must remain unchanged\n')
++        self.assertEqual(self.cfg, original)
++
++    def test_duplicate_run_skips_while_publisher_lock_is_held(self):
++        lock = Path(str(self.output) + '.lock')
++        with lock.open('a') as handle:
++            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            result = self.activity.run_once(self.cfg, now=NOW)
++        self.assertIsNone(result)
++        self.assertFalse(self.output.exists())
++        self.assertEqual(self.slow.read_text(), 'slow feed must remain unchanged\n')
++
++    def test_failed_publish_has_nonzero_cli_result_without_sensitive_exception(self):
++        config = self.root / 'manifest.json'
++        config.write_text(json.dumps(self.cfg))
++        output = io.StringIO()
++        with mock.patch.object(hermes_activity, 'fetch_snapshot', return_value=remote()), \
++                mock.patch.object(self.activity, 'run_publish', side_effect=RuntimeError('SECRET upload error')), \
++                contextlib.redirect_stdout(output):
++            result = self.activity.main(['--config', str(config), '--publish'])
++        self.assertEqual(result, 1)
++        self.assertNotIn('SECRET', output.getvalue())
++        self.assertEqual(self.slow.read_text(), 'slow feed must remain unchanged\n')
++
++    def test_aliasing_output_to_slow_feed_is_rejected_before_writing(self):
++        self.cfg['office_activity']['local_path'] = str(self.slow)
++        with self.assertRaises(ValueError):
++            self.activity.run_once(self.cfg, now=NOW)
++        self.assertEqual(self.slow.read_text(), 'slow feed must remain unchanged\n')
++
++
++if __name__ == '__main__':
++    unittest.main()
+-- 
+2.43.0
+

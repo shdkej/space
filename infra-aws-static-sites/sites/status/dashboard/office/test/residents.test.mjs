@@ -156,13 +156,13 @@ test('failed provider and roster retain last people without refreshing their evi
   assert.equal(mergeSnapshot(merged,snapshot(),now).sessions.length,0,'a successful empty query clears the old activity');
 });
 
-test('a resident can report a result but never walks out after their task ends', () => {
+test('a resident receives the execution end event and remains present to report its result', () => {
   const data=snapshot({ sessions:[session('finished','genie',{state:'ended'})] });
   const queue=[{session:data.sessions[0],events:[{type:'departed',sessionId:'finished'}]}];
   const actor=floorOccupancy(data,queue,1,now).sessions.find(s=>s.agentId==='genie');
   assert.equal(actor.id,'resident:genie');
   assert.equal(actor.state,'idle');
-  assert.equal(actorEvent(actor,queue),undefined);
+  assert.equal(actorEvent(actor,queue).type,'departed');
   queue[0].events=[{type:'reported',sessionId:'finished'}];
   assert.equal(actorEvent(actor,queue).type,'reported');
 });

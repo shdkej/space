@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUpRight, Check, ChevronRight, CircleHelp, Coffee, GitBranch, Layers, RefreshCw } from 'lucide-react';
 import { FLOORS, BUILDING, STAGES, characterAsset, officeActors, actorEvent, normalizeSnapshot, mergeSnapshot, freshness, advanceSnapshot, sessionVisual, waitingVisual, roomIsClosed, metricDisplay, safeLink, elapsed, clockTime, sourceLabel, timestamp, enqueueSessionEvents, advanceSessionEvents, floorOccupancy, runtimeSessionCounts, knownSource, observationState, metricObservation, nextRoomLighting, recentActivity } from './model.js';
 import './styles.css';
+import { officeSnapshot } from './model.js';
 
 const embedded = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('embedded') === '1';
 const ASSET = `${import.meta.env.BASE_URL}assets/`;
@@ -24,7 +25,7 @@ function useFeed() {
     try {
       const response = await fetch('/office-live.json', { cache: 'no-store', signal: controller.current.signal });
       if (!response.ok) throw new Error(response.status === 404 ? '첫 스냅샷을 기다리고 있어요.' : '스냅샷에 연결하지 못했어요.');
-      const next = normalizeSnapshot(await response.json());
+      const next = officeSnapshot(normalizeSnapshot(await response.json()));
       if (!next) throw new Error('스냅샷 형식을 확인하고 있어요.');
       if (!mounted.current) return;
       const update = advanceSnapshot(ledger.current, next);

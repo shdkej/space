@@ -1,5 +1,18 @@
 # LCML 배경·캐릭터 생성 프롬프트
 
+## 원격 지니 — 2026-11-29
+
+사용자 요청으로 원격 `genie-remote`에 전용 사람 캐릭터를 적용했다. 내장 imagegen으로 기존 피오 시트를 편집해 짙은 곱슬 머리·청록 후드 외형을 만들었다. 원본과 같은 1448×1086 RGBA, 4열×3행, 셀당 362×362이며 상태별 자세 순서를 유지한다. 최종 자산은 `public/assets/characters-genie-remote.png`다. 피오의 기존 시트는 유지한다.
+
+```text
+Use case: precise-object-edit. Asset: transparent animation sprite sheet for an existing miniature office web app.
+The supplied image is the EDIT TARGET and exact layout/style reference. Replace the repeated person with the SAME NEW CHARACTER in ALL TWELVE frames. New character is Genie, a friendly adult human remote developer with short softly wavy dark-brown hair, no glasses, no over-ear headphones, muted deep teal zip-up hoodie over a warm ivory shirt, charcoal trousers, cream sneakers. Keep a clearly human face, not a robot. This is a distinct coworker from the original denim-jacket headphone person.
+Preserve the original soft handmade clay 3D illustration style, rounded friendly proportions, large head, isometric three-quarter view facing right, warm soft lighting.
+EXACT layout invariant: 4 equal columns x 3 equal rows, 12 equal SQUARE cells in an exact 4:3 image. Each character centered in its cell, identical relative anchor and scale as original. All figures fit fully within their cell with generous transparent padding. No overlap, clipping, extra cells, labels, furniture or grid.
+EXACT pose order: row 1 = four slightly different seated typing poses with hands extended, no desk or chair. Row 2 = walking step A, walking step B, standing arms-raised celebration, standing holding coffee mug. Row 3 = seated holding coffee, seated sleepy with eyes closed holding coffee, crouched long-wait pose, standing neutral. Preserve the pose positions and silhouette sizes of the source. Hoodie, head, hairstyle and face consistent across all 12 poses.
+Real transparent RGBA background, not a checkerboard, no background or floor or shadow beyond a cell, no text, no watermark. Clean smooth alpha edges, no colored halos or scraps. Production sprite sheet, not a contact sheet. Output exact 4:3 landscape with square cells.
+```
+
 ## 인물별 스프라이트 — 2026-11-13
 
 기존 `characters.png`를 편집 대상으로 imagegen 내장 도구로 아래 8개 시트를 생성했습니다. 대표는 기존 시트를 유지합니다. 모든 생성 원본은 1448×1086 RGBA이며, FFmpeg libwebp quality 90 / compression level 6으로 크기·좌표·알파를 유지해 WebP로 인코딩했습니다. 최종 자산은 `public/assets/characters-<id>.webp`입니다.

@@ -46,6 +46,7 @@ export const STAGES = [
 // Identity belongs to the person, not their seat, current task or display order.
 const CHARACTER_ASSETS = new Map([
   ['owner', 'characters.png'],
+  ['genie-remote', 'characters-genie-remote.png'],
   ...['genie', 'main', 'marketing', 'design', 'red', 'hj', 'taxops', 'codex']
     .map(id => [id, `characters-${id}.webp`]),
 ]);
@@ -82,6 +83,31 @@ export function normalizeSnapshot(value) {
   result.sessions = result.sessions.filter(s => typeof s.id === 'string' && [1, 2, 3, 4].includes(Number(s.floor))).map(s => ({ ...s, floor: Number(s.floor) }));
   result.questions.sort((a, b) => (timestamp(a.askedAt) || Infinity) - (timestamp(b.askedAt) || Infinity));
   return result;
+}
+// Office presentation only: leave the shared collector snapshot untouched.
+export function officeSnapshot(snapshot, now = Date.now()) {
+  if (!snapshot) return null;
+  const isCodex = row => row.provider === 'codex' || row.agentId === 'codex'
+    || ['id', 'sessionId'].some(key => typeof row[key] === 'string' && row[key].startsWith('codex:'));
+  const hiddenSessions = new Set(snapshot.sessions.filter(isCodex).map(row => row.id));
+  const hiddenEvents = new Set(snapshot.events.filter(row => isCodex(row) || hiddenSessions.has(row.sessionId)).map(row => row.id));
+  const visible = row => !isCodex(row) && !hiddenSessions.has(row.sessionId) && !hiddenEvents.has(row.id);
+  const sources = { ...snapshot.sources };
+  delete sources.codexSessions;
+  const providers = ['openclawSessions', 'hermesSessions'].map(key => sources[key]).filter(Boolean);
+  if (providers.length || snapshot.sources.codexSessions) {
+    const healthy = providers.filter(source => okay(observationState(source, now)));
+    sources.sessions = {
+      state: healthy.length && healthy.length === providers.length ? 'ok' : healthy.length ? 'partial' : 'unknown',
+      observedAt: healthy.length ? new Date(Math.min(...healthy.map(source => timestamp(source.observedAt)))).toISOString() : null,
+      failedSources: providers.length - healthy.length,
+    };
+  }
+  return { ...snapshot, sources,
+    residents: snapshot.residents.filter(visible), sessions: snapshot.sessions.filter(visible),
+    events: snapshot.events.filter(visible), activity: snapshot.activity.filter(visible),
+    questions: snapshot.questions.filter(visible),
+  };
 }
 export function mergeSnapshot(previous, next, now = Date.now()) {
   if (!previous) return next;

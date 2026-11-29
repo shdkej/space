@@ -27,18 +27,40 @@ function BoardContent({ floor, data, project, now }) {
   if (floor === 3) return <><span className="board-kicker">BUSINESS / 03</span><strong>Less, but meaningful.</strong><div className="board-lines">{[['strategy', '전략'], ['values', '가치'], ['hypotheses', '가설']].map(([key, label]) => <span key={key}><i>↗</i>{label}<b>{data.strategy[key]?.length || '—'}</b></span>)}</div><BoardTasks data={data} floor={floor} /></>;
   return <><span className="board-kicker">THE OWNER / 04</span><strong>Room for a decision.</strong><div className="board-owner"><b>{knownSource(data, 'tasks', now) ? data.questions.length : '—'}</b><span>결정 대기</span></div><small>한 번에, 한 가지씩.</small><BoardTasks data={data} floor={floor} /></>;
 }
+function PhaseTools({ phase }) {
+  if (!phase) return null;
+  return <svg className={`phase-tools phase-${phase}-tools`} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    {phase === 'research' ? <>
+      <g className="phase-pages"><path d="M39 46Q50 42 60 48Q70 43 83 47V73Q71 69 60 75Q50 69 39 72Z" /><path className="phase-line" d="M60 49V73M44 51L55 53M44 57L55 59M65 52L78 51M65 58L78 57M65 64L74 63" /></g>
+      <g className="phase-lens"><circle cx="64" cy="49" r="9" /><path d="M71 56L80 66" /></g>
+    </> : phase === 'planning' ? <>
+      <path className="phase-board-leg" d="M64 61L59 83M87 61L93 83M60 78H91" />
+      <rect className="phase-board" x="54" y="24" width="43" height="39" rx="3" />
+      <path className="phase-line" d="M59 32H91M60 56H71M80 56H91" />
+      <rect className="phase-note" x="60" y="37" width="11" height="10" rx="1" />
+      <rect className="phase-note phase-note-moving" x="79" y="44" width="11" height="10" rx="1" />
+      <path className="phase-pencil" d="M51 61L65 48L68 51L54 64Z" />
+    </> : <>
+      <rect className="phase-screen" x="42" y="42" width="44" height="29" rx="3" />
+      <path className="phase-code" d="M53 49L48 53L53 57M68 49L73 53L68 57M62 48L58 59" />
+      <path className="phase-keyboard" d="M42 71H86L92 78H36Z" /><path className="phase-line" d="M45 74H82" />
+    </>}
+  </svg>;
+}
 function Actor({ session, question, index, data, now, tick, live, event, selected, onSelect, thresholds, layout, interactive = true }) {
   const isOwner = session.kind === 'owner';
   const canMove = !isOwner && live && freshness(data, now, session).live && (!question || knownSource(data, 'tasks', now));
   const visualRef = useRef(null);
   const placementRef = useRef(null);
-  if (canMove || !visualRef.current) visualRef.current = question && event?.type !== 'reported' ? waitingVisual(question, now, thresholds) : sessionVisual(session, now, tick, event);
+  if (canMove || !visualRef.current) visualRef.current = question && event?.type !== 'reported' ? waitingVisual(question, now, thresholds) : sessionVisual(canMove ? session : { ...session, phase: undefined }, now, tick, event);
   if (canMove || !placementRef.current) placementRef.current = actorPlacement(session, layout, index, event, question);
   const visual = visualRef.current;
+  const phase = canMove ? visual.phase : undefined;
   const { position: pos, from, motion } = placementRef.current;
   const ActorTag = interactive ? 'button' : 'div';
-  return <ActorTag className={`actor ${motion} ${selected ? 'selected' : ''} ${!canMove ? 'is-frozen' : ''}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--travel-x': `${from[0] - pos[0]}cqw`, '--travel-y': layout.building ? `${from[1] - pos[1]}cqh` : `${(from[1] - pos[1]) * 2 / 3}cqw`, '--actor-accent': ['#a4563d', '#60745b', '#7d6a95', '#557c89'][index % 4] }} onClick={interactive ? () => onSelect(session.id) : undefined} data-actor-id={session.id} data-session-id={session.sessionId || undefined} data-resident={session.resident || undefined} data-state={session.state} aria-label={`${session.name || session.agentId || '세션'}, ${isOwner ? '대표 자리' : canMove ? visual.label : unknownSessionLabel(session)}`}>
+  return <ActorTag className={`actor ${motion} ${selected ? 'selected' : ''} ${!canMove ? 'is-frozen' : ''} ${phase ? `phase-${phase}` : ''}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--travel-x': `${from[0] - pos[0]}cqw`, '--travel-y': layout.building ? `${from[1] - pos[1]}cqh` : `${(from[1] - pos[1]) * 2 / 3}cqw`, '--actor-accent': ['#a4563d', '#60745b', '#7d6a95', '#557c89'][index % 4] }} onClick={interactive ? () => onSelect(session.id) : undefined} data-actor-id={session.id} data-session-id={session.sessionId || undefined} data-resident={session.resident || undefined} data-state={session.state} data-phase={phase} aria-label={`${session.name || session.agentId || '세션'}, ${isOwner ? '대표 자리' : canMove ? visual.label : unknownSessionLabel(session)}`}>
     <span className="sprite" style={{ backgroundImage: `url("${ASSET}${characterAsset(session)}")`, backgroundPosition: `${visual.col * 100 / 3}% ${visual.row * 50}%` }} />
+    <PhaseTools phase={phase} />
     {visual.sweat && <span className="sweat" aria-label="오래 진행 중">◦</span>}
     {visual.stars && <span key={event?.id} className="stars" aria-label="새 결과 보고">✦ <i>✧</i></span>}
     <span className="actor-label"><span className="actor-name">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>{!isOwner && canMove && <small className="actor-state">{visual.label}</small>}</span>

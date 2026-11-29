@@ -166,7 +166,17 @@ export function sessionVisual(session, now, tick = 0, event) {
   if (event?.type === 'reported') return { ...base, col: 2, row: 1, stars: true, label: '결과 보고' };
   if (event?.type === 'arrived' || event?.type === 'departed') return { ...base, col: tick % 2, row: 1, label: event.type === 'arrived' ? '작업 시작' : '실행 종료' };
   if (session.state === 'blocked') return { ...base, col: 2, row: 2, label: '도움 필요' };
-  if (session.state === 'working') return { ...base, col: tick % 4, row: 0, label: '작업 중' };
+  if (session.state === 'working') {
+    const phaseTime = timestamp(session.phaseObservedAt);
+    const started = timestamp(session.startedAt);
+    const phase = ['research', 'planning', 'execution'].includes(session.phase)
+      && Number.isFinite(phaseTime) && Number.isFinite(started) && phaseTime >= started
+      && phaseTime <= now + 60_000 && now - phaseTime <= 720_000 ? session.phase : null;
+    if (phase === 'research') return { ...base, col: 3, row: 2, phase, label: '시장조사 중' };
+    if (phase === 'planning') return { ...base, col: 3, row: 2, phase, label: '기획 중' };
+    if (phase === 'execution') return { ...base, col: tick % 4, row: 0, phase, label: '실행 중' };
+    return { ...base, col: tick % 4, row: 0, label: '작업 중' };
+  }
   if (session.state === 'waiting') return { ...base, col: tick % 8 < 6 ? 0 : 1, row: 2, label: '대기 중' };
   if (session.state === 'idle') return { ...base, col: session.provider === 'hermes' || tick % 8 < 6 ? 0 : 1, row: 2, label: session.provider === 'hermes' ? '대기 중' : '쉬는 중' };
   if (session.state === 'owner') return { ...base, label: '대표 자리' };

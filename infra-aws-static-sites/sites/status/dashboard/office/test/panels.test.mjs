@@ -16,6 +16,21 @@ before(async () => {
 });
 after(async () => { await server?.close(); });
 
+test('fresh work phases render different physical props while missing and stale phases keep ordinary work', () => {
+  const ok = { state: 'ok', observedAt: at(0) };
+  const fixture = phase => normalizeSnapshot({ schemaVersion: 1, ...data({ repositories: [], sessions: [{ id: 'one', agentId: 'main', name: 'SAM', floor: 3, state: 'working', startedAt: at(-60), observedAt: at(0), phase, phaseObservedAt: at(-20) }], sources: { sessions: ok } }) });
+  for (const [phase, prop, label] of [['research', 'phase-research-tools', '시장조사 중'], ['planning', 'phase-planning-tools', '기획 중'], ['execution', 'phase-execution-tools', '실행 중']]) {
+    const html = renderToStaticMarkup(createElement(components.OfficeScene, { floor: 3, data: fixture(phase), now, tick: 0, live: true, eventQueue: [], thresholds: {}, select() {} }));
+    assert.match(html, new RegExp(`data-phase="${phase}"`));
+    assert.match(html, new RegExp(prop));
+    assert.match(html, new RegExp(`SAM, ${label}`));
+  }
+  const stale = fixture('research');
+  const html = renderToStaticMarkup(createElement(components.OfficeScene, { floor: 3, data: stale, now: now + 721_000, tick: 0, live: false, eventQueue: [], thresholds: {}, select() {} }));
+  assert.doesNotMatch(html, /data-phase=|phase-research-tools/);
+  assert.match(html, /확인 중/);
+});
+
 test('resident execution end renders a return to rest rather than a disappearing departure', () => {
   const ok = { state: 'ok', observedAt: at(0) };
   const session = { id: 'ended', agentId: 'main', provider: 'openclaw', floor: 3, state: 'ended', observedAt: at(0), startedAt: at(-60) };

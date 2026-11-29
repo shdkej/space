@@ -2,6 +2,12 @@
 
 ## Agents
 
+### 실제 업무 단계 동작 (2026-11-29)
+
+작업자가 명시적으로 발행한 `research`·`planning`·`execution` 단계에 따라 사무실의 자료 살피기·보드 정리·타이핑 동작을 구분합니다. 기존 `office-activity.json`의 실행에 `phase`와 `phaseObservedAt`만 선택적으로 추가합니다. 현재 실행과 일치하고 12분 이내인 신호만 사용하며, 대기·막힘·종료·연결 실패가 우선합니다. 시간표나 대화 본문으로 단계를 추정하지 않습니다.
+
+화면 구현·검증은 [Office README](dashboard/office/README.md), 단계 발행과 원격 설치는 복구 패치에 포함된 collector README가 소유합니다. collector 소스는 기존 `patches/lcml-office-collector.patch`에 증분을 추가하는 방식으로 전달합니다. 기존 30초 활동 수집과 10분 전체 수집을 재사용하며 별도 서비스·AI 호출·이미지 요청은 추가하지 않습니다. Gateway를 재시작하지 않고 원격 단계 sidecar만 연결할 수 있습니다.
+
 `https://status.aws.shdkej.com/#agents`는 Status의 **Agents** 메뉴입니다. 네 층의 기존 AI 사무실을 공통 메뉴 안에서 표시하며, 이전 `/#office`·`/office/`·`/office/index.html`·`/office`와 `/agents/` 주소도 이 메뉴로 연결합니다. 소스·데이터 계약·실행·검증·사무실 단독 배포는 [Office README](dashboard/office/README.md)가 소유합니다. 모바일 전체 보기는 네 층과 층 선택 메뉴를 한 화면에 맞추며, 개별 층의 긴 상세는 스크롤합니다. 수집기 복구 패치는 `patches/lcml-office-collector.patch`입니다. 모니터링 전용 수집 제거와 공유 수집 범위는 아래 운영 절차를 따릅니다.
 
 ## 근무와 캐릭터 움직임 — 2026-11-29

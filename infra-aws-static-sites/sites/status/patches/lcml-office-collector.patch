@@ -5429,3 +5429,789 @@ index 6f185ed..ca36f42 100644
 -- 
 2.43.0
 
+From 4f4f068b06675acd7540a5f13f634e35439d793f Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Sun, 29 Nov 2026 14:51:13 +0000
+Subject: [PATCH] feat(office): publish explicit run-scoped work phases
+
+---
+ README.md                               |  59 ++++++++++
+ collector/hermes_activity.py            |  10 +-
+ collector/office.py                     |  13 ++-
+ collector/office_activity.py            |   3 +
+ collector/remote_hermes/README.md       |  54 +++++++++
+ collector/remote_hermes/handler.py      | 132 +++++++++++++++++++--
+ collector/tests/test_hermes_activity.py |  22 ++++
+ collector/tests/test_remote_hermes.py   |  74 ++++++++++++
+ collector/tests/test_work_phases.py     | 148 ++++++++++++++++++++++++
+ collector/work_phases.py                |  78 +++++++++++++
+ 10 files changed, 581 insertions(+), 12 deletions(-)
+ create mode 100644 collector/tests/test_work_phases.py
+ create mode 100644 collector/work_phases.py
+
+diff --git a/README.md b/README.md
+index 3374142..bb0fc8b 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,64 @@
+ # system-dashboard
+ 
++## Explicit work phases (2026-11-29)
++
++The existing 30-second Office activity feed can include `phase` and
++`phaseObservedAt` on a verified working session. `research` means market,
++customer, competitor, or current-situation evidence gathering; `planning` means
++selecting the approach and deciding the work; `execution` means carrying out that
++plan. General log checks are not automatically market research. Neither prompts
++nor tool arguments are parsed to guess a phase. Undeclared work keeps the generic
++working pose.
++
++`phaseObservedAt` is the last explicit declaration, not a polling heartbeat. It
++expires after 720 seconds and must belong to the current session/run/start.
++Runtime activity and provider freshness are checked separately (720 and 90
++seconds for the fast feed). Waiting, stopped, failed, stale, or replaced runs do
++not inherit a phase. Clearing a phase restores generic work without ending it.
++
++Each OpenClaw agent calls the following at a real stage boundary. Use its exact
++session key. `--agent main`, `--agent marketing`, or `--agent genie` is available
++only when that agent has exactly one verified live run. No session environment
++variable is assumed in the installed OpenClaw runtime.
++
++```sh
++python3 collector/work_phases.py research --session-key 'EXACT_CURRENT_SESSION_KEY' --begin
++# Preserve the opaque runToken returned above for this execution only.
++python3 collector/work_phases.py planning --session-key 'EXACT_CURRENT_SESSION_KEY' --expect-run "$office_run_token"
++python3 collector/work_phases.py execution --session-key 'EXACT_CURRENT_SESSION_KEY' --expect-run "$office_run_token"
++python3 collector/work_phases.py clear --session-key 'EXACT_CURRENT_SESSION_KEY' --expect-run "$office_run_token"
++```
++
++`--begin` binds the first declaration. Subsequent updates, renewals, and clear
++must use `--expect-run`; a delayed command cannot change a replacement run in the
++same session. Re-declare the same phase explicitly if that work exceeds 12
++minutes; collection does not renew it. An unavailable/ambiguous/expired run or
++invalid private registry returns nonzero, and the agent continues its work with
++the generic pose. Do not replace a rejected phase with fabricated activity.
++
++The default private registry is
++`~/.local/state/openclaw/office-work-phases.json`; `office.work_phases_path` may
++select an explicit local path for a test. It stores only a SHA-256 execution key,
++the enum, and its timestamp. Writes are locked and atomic, mode 0600; the file
++is bounded to 100 declarations and 64 KiB, with declarations older than 24 hours
++removed on writes. Invalid files are preserved and phases omitted. Clear stores
++a private null marker and its timestamp so delayed older commands cannot
++resurrect a cleared phase; older updates are rejected. OpenClaw databases remain
++read-only. No new poller, service, package, public endpoint, or
++runtime restart is added.
++
++Remote Genie uses the standalone `remote_hermes/handler.py` phase CLI described
++in its README. Its separate phase sidecar keeps the already-loaded legacy hook
++and main activity state compatible; replacing the reviewed handler file makes
++the existing forced-command snapshot reader and phase CLI available without a
++gateway restart. The SSH key still invokes `snapshot` only and cannot write a
++phase.
++
++Verify with `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`,
++then have a real agent declare each phase, observe the next activity feed and UI,
++and finish its run. Reverse this source patch to roll back; private phase files
++can remain inert. Existing activity/state files and timers must be preserved.
++
+ OpenClaw 상태를 공개 Status의 System·Agents·Loop와 LCML 사무실에 공급하는 수집기입니다. 기존 비공개 스냅샷·액션 경로도 유지합니다.
+ 
+ ## 사무실 활동 빠른 수집 — 2026-11-29
+diff --git a/collector/hermes_activity.py b/collector/hermes_activity.py
+index e3cb4c4..bc92b36 100644
+--- a/collector/hermes_activity.py
++++ b/collector/hermes_activity.py
+@@ -10,6 +10,7 @@ import re
+ import selectors
+ import subprocess
+ import time
++from remote_hermes.handler import phase_fields
+ 
+ MAX_BYTES = 256 * 1024
+ MAX_SESSIONS = 100
+@@ -120,9 +121,11 @@ def _session(row, now, wire=True):
+         end = None
+         if not observed or not -60 <= (now - observed).total_seconds() <= STALE or not start or start > now + dt.timedelta(seconds=60) or observed < start:
+             state = 'unknown'
+-    return {'id': sid, 'agentId': AGENT_ID, 'provider': 'hermes', 'name': NAME, 'floor': 1,
++    result = {'id': sid, 'agentId': AGENT_ID, 'provider': 'hermes', 'name': NAME, 'floor': 1,
+             'state': state, 'startedAt': _iso(start), 'observedAt': _iso(observed),
+             'endedAt': _iso(end), 'parentId': None, 'taskLabel': '지니 원격 작업'}
++    result.update(phase_fields(dict(result, phase=row.get('phase'), phaseObservedAt=row.get('phaseObservedAt')), now))
++    return result
+ 
+ 
+ def _recent(value, now, seconds=RETENTION):
+@@ -176,7 +179,8 @@ def collect_hermes_activity(settings, now):
+     if not isinstance(config, dict) or not config.get('ssh_host'):
+         return None
+     previous = _previous(settings, now)
+-    failed = {'sessions': previous['sessions'], 'activity': previous['activity'], 'events': [],
++    failed = {'sessions': [{k: v for k, v in row.items() if k not in ('phase', 'phaseObservedAt')}
++                           for row in previous['sessions']], 'activity': previous['activity'], 'events': [],
+               'resident': _resident(previous['observedAt']),
+               'source': _source('unknown', previous['observedAt'])}
+     try:
+@@ -206,6 +210,8 @@ def collect_hermes_activity(settings, now):
+             elif _rank_session(old) > _rank_session(current):
+                 sessions[old['id']] = old
+         rows = sorted(sessions.values(), key=lambda r: (r.get('observedAt') or '', r['id']))[-MAX_SESSIONS:]
++        rows = [row if state == 'ok' and row['state'] == 'working' else
++                {k: v for k, v in row.items() if k not in ('phase', 'phaseObservedAt')} for row in rows]
+         kept_sessions = {r['id'] for r in rows}
+         activity = {r['id']: r for r in previous['activity']}
+         animations = {}
+diff --git a/collector/office.py b/collector/office.py
+index de87ff2..82ac200 100644
+--- a/collector/office.py
++++ b/collector/office.py
+@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
+ 
+ import yaml
+ from hermes_activity import collect_hermes_activity
++from work_phases import phase_fields, read_phase_registry, registry_path, run_key
+ 
+ CADENCE = 600
+ STALE = 720
+@@ -215,7 +216,7 @@ def collect_codex_sessions(settings, now):
+     return sessions, sorted(events.values(), key=lambda row: (row['occurredAt'], row['id'])), source_status(1, 0, now)
+ 
+ 
+-def collect_sessions(settings, now):
++def collect_session_evidence(settings, now):
+     """Merge run/node/window evidence by opaque session key; no transcript columns."""
+     candidates, parents = [], {}
+     successes = failures = 0
+@@ -302,6 +303,12 @@ def collect_sessions(settings, now):
+         prev = latest.get(row['key'])
+         if prev is None or (activity or dt.datetime.min.replace(tzinfo=dt.timezone.utc)) > (prev['evidence'] or dt.datetime.min.replace(tzinfo=dt.timezone.utc)):
+             latest[row['key']] = row
++    return latest, parents, source_status(successes, failures, now)
++
++
++def collect_sessions(settings, now):
++    latest, parents, source = collect_session_evidence(settings, now)
++    phases = read_phase_registry(registry_path(settings)) if source['state'] == 'ok' else {}
+     sessions, events = [], {}
+     for key, row in latest.items():
+         status = str(row['status'] or '').lower()
+@@ -320,12 +327,14 @@ def collect_sessions(settings, now):
+                          'state': state, 'startedAt': iso(start), 'observedAt': iso(activity),
+                          'parentId': opaque(parents[key]) if parents.get(key) else None,
+                          'taskLabel': f'{name} 실행', 'endedAt': iso(end)})
++        phase = phases.get(run_key(agent, key, row['run'], iso(start)), {})
++        sessions[-1].update(phase_fields(dict(sessions[-1], **phase), now))
+         for kind, at in [('arrived', start), ('departed', end), ('reported', end if status in SUCCESS else None)]:
+             if at and status and 0 <= (now - at).total_seconds() <= CADENCE:
+                 eid = opaque(f'{sid}:{row["run"] or iso(start)}:{kind}:{iso(at)}')
+                 events[eid] = {'id': eid, 'sessionId': sid, 'type': kind, 'occurredAt': iso(at)}
+     sessions.sort(key=lambda row: row['id'])
+-    return sessions, sorted(events.values(), key=lambda row: (row['occurredAt'], row['id'])), source_status(successes, failures, now)
++    return sessions, sorted(events.values(), key=lambda row: (row['occurredAt'], row['id'])), source
+ 
+ 
+ def collect_intents(settings, now, intents=None):
+diff --git a/collector/office_activity.py b/collector/office_activity.py
+index 2548e2d..c391d06 100644
+--- a/collector/office_activity.py
++++ b/collector/office_activity.py
+@@ -83,6 +83,9 @@ def collect_activity(cfg, now=None):
+     if remote is not None:
+         remote_source = source_status(remote['source'], now)
+         result['sources']['hermesSessions'] = remote_source
++        if remote_source['state'] != 'ok':
++            remote['sessions'] = [{k: v for k, v in row.items() if k not in ('phase', 'phaseObservedAt')}
++                                  for row in remote['sessions']]
+         result['sessions'] += remote['sessions']
+         result['residents'].append(remote['resident'])
+         result['activity'] += remote['activity']
+diff --git a/collector/remote_hermes/README.md b/collector/remote_hermes/README.md
+index 81a1f5e..d1524df 100644
+--- a/collector/remote_hermes/README.md
++++ b/collector/remote_hermes/README.md
+@@ -1,5 +1,59 @@
+ # Hermes → LCML office activity
+ 
++## Explicit work phases
++
++The current Hermes turn can declare market research, planning, or execution with
++the existing installed handler. `HERMES_SESSION_ID` was verified on SAM-PC as the
++current turn's session identifier. The CLI hashes it and never prints it.
++
++```sh
++python3 ~/.hermes/hooks/lcml-office/handler.py phase research --begin
++# Keep the opaque runToken returned by the first command for this run only.
++python3 ~/.hermes/hooks/lcml-office/handler.py phase planning --expect-run "$office_run_token"
++python3 ~/.hermes/hooks/lcml-office/handler.py phase execution --expect-run "$office_run_token"
++python3 ~/.hermes/hooks/lcml-office/handler.py phase clear --expect-run "$office_run_token"
++```
++
++`--session-id` explicitly selects a verified runtime session when the environment
++is absent. `--current` is a convenience only when exactly one fresh working run
++exists. A wrong session, ambiguity, stale execution, ended run, or mismatching
++`--expect-run` is rejected without changing a phase. Do not reuse the token on
++another run or replace a rejected follow-up with `--begin`.
++
++`research` is evidence gathering about markets, customers, competitors, or the
++current situation; general log checking is not automatically research.
++`planning` chooses the approach and work; `execution` carries out that plan.
++Declare a phase only when entering it, or explicitly renew it during work lasting
++more than 12 minutes. No text/tool-based inference or automatic phase progression
++is used. Clear the phase for unrelated work. An undeclared/expired phase keeps
++generic work, and waiting/unknown/ended sessions cannot show a phase.
++
++Declarations are stored separately in `<activity-state-path>.phases.json`, not
++in the existing activity state. The sidecar contains a hashed run key, an enum,
++and `phaseObservedAt`; it is locked/atomic, mode 0600, limited to 100 entries and
++64 KiB, with 24-hour cleanup on writes. `phaseObservedAt` is not refreshed by
++snapshot collection or ordinary agent steps. Clear keeps a private null marker
++and timestamp to reject delayed older writes; out-of-order updates are rejected
++without removing newer declarations. The snapshot joins only the exact current
++run and emits these two optional fields while both phase and runtime
++activity are no older than 720 seconds. Source reachability is evaluated by the
++server collector separately.
++
++Main activity JSON/schema and its exact session field set are unchanged. This
++allows a running older hook to continue writing while the reviewed `handler.py`
++is atomically replaced: the snapshot subprocess and phase CLI immediately use
++the new code, so this upgrade needs no gateway restart. A subsequently loaded
++new hook also accepts an optional enum-only `phase` context field on start/step;
++existing Hermes contexts do not need to provide it. Arbitrary context strings,
++messages, and tool arguments are never interpreted or exported as a phase.
++
++The standalone deployment package needs only `handler.py` and `HOOK.yaml`, with
++no additional dependency. Back up and atomically replace the handler, retain
++state and dedicated SSH-key restrictions, and verify three real declarations
++and completion through the public feed. To roll back, restore the previous
++handler; leave its separate sidecar inert. Do not replace, truncate, or migrate
++the live main activity file.
++
+ This Python standard-library gateway hook records execution metadata on the remote
+ WSL host. The existing Status collector reads its snapshot through a dedicated SSH
+ forced command over Tailscale. It adds no HTTP listener or polling service.
+diff --git a/collector/remote_hermes/handler.py b/collector/remote_hermes/handler.py
+index e71867d..798eab1 100644
+--- a/collector/remote_hermes/handler.py
++++ b/collector/remote_hermes/handler.py
+@@ -29,6 +29,103 @@ EVENT_TYPES = {'agent:start', 'agent:step', 'agent:end'}
+ SESSION_FIELDS = {'id', 'state', 'startedAt', 'observedAt', 'endedAt'}
+ EVENT_FIELDS = {'id', 'sessionId', 'type', 'occurredAt'}
+ LOGGER = logging.getLogger('lcml_office')
++PHASES = {'research', 'planning', 'execution'}
++PHASE_TTL = 720
++PHASE_MAX_BYTES = 64 * 1024
++
++
++def phase_fields(row, now):
++    """Only explicit, recent phases of a currently observed working run are public."""
++    try:
++        phase = row.get('phase')
++        if row.get('state') != 'working' or not isinstance(phase, str) or phase not in PHASES:
++            return {}
++        start, activity, observed = (parse_time(row.get(k)) for k in ('startedAt', 'observedAt', 'phaseObservedAt'))
++        if (observed < start or not -60 <= (now - observed).total_seconds() <= PHASE_TTL
++                or not -60 <= (now - activity).total_seconds() <= PHASE_TTL):
++            return {}
++        return {'phase': phase, 'phaseObservedAt': iso(observed)}
++    except (ValueError, TypeError, AttributeError):
++        return {}
++
++
++def read_phase_registry(path, strict=False):
++    try:
++        path = Path(path)
++        if path.is_symlink():
++            raise ValueError('invalid phase registry')
++        try:
++            with path.open('rb') as stream:
++                raw = stream.read(PHASE_MAX_BYTES + 1)
++        except FileNotFoundError:
++            return {}
++        if len(raw) > PHASE_MAX_BYTES:
++            raise ValueError('invalid phase registry')
++        value = json.loads(raw)
++        if (not isinstance(value, dict) or set(value) != {'schemaVersion', 'entries'}
++                or value['schemaVersion'] != 1 or not isinstance(value['entries'], dict)
++                or len(value['entries']) > MAX_SESSIONS):
++            raise ValueError('invalid phase registry')
++        for key, entry in value['entries'].items():
++            if (not re.fullmatch('[0-9a-f]{64}', key) or not isinstance(entry, dict)
++                    or set(entry) != {'phase', 'phaseObservedAt'}
++                    or (entry['phase'] is not None and
++                        (not isinstance(entry['phase'], str) or entry['phase'] not in PHASES))):
++                raise ValueError('invalid phase registry')
++            parse_time(entry['phaseObservedAt'])
++        return value['entries']
++    except (OSError, ValueError, TypeError, AttributeError):
++        if strict:
++            raise ValueError('phase registry unavailable') from None
++        return {}
++
++
++def store_phase(path, key, phase, now):
++    """Caller holds the owner lock. No session identifiers enter this sidecar."""
++    if not isinstance(phase, str) or phase not in PHASES | {'clear'}:
++        raise ValueError('invalid phase')
++    entries = read_phase_registry(path, strict=True)
++    if key in entries and parse_time(entries[key]['phaseObservedAt']) > now:
++        raise ValueError('older phase observation')
++    entries = {k: v for k, v in entries.items() if now - parse_time(v['phaseObservedAt']) <= RETENTION}
++    # A clear tombstone prevents a delayed older update from resurrecting a phase.
++    entries[key] = {'phase': None if phase == 'clear' else phase, 'phaseObservedAt': iso(now)}
++    entries = dict(sorted(entries.items(), key=lambda item: item[1]['phaseObservedAt'])[-MAX_SESSIONS:])
++    write_state(Path(path), {'schemaVersion': 1, 'entries': entries})
++
++
++def remote_phase_key(run_id):
++    return hashlib.sha256(('hermes:' + run_id).encode()).hexdigest()
++
++
++def phase_path(path):
++    return Path(str(path) + '.phases.json')
++
++
++def record_phase(phase, path=None, now=None, session_id=None, current=False, begin=False, expect_run=None):
++    path = Path(path or state_path()).expanduser()
++    if (not isinstance(phase, str) or phase not in PHASES | {'clear'}
++            or bool(begin) == bool(expect_run) or (begin and phase == 'clear')):
++        raise ValueError('invalid phase')
++    if not current and not session_id:
++        session_id = os.environ.get('HERMES_SESSION_ID')
++    if (current and session_id) or (not current and (not isinstance(session_id, str) or not 1 <= len(session_id) <= 4096)):
++        raise ValueError('current session required')
++    with writer_lock(path):
++        now = now or utc_now()
++        value = read_state(path)
++        allowed = set(value['sessionRuns'].values()) if current else {
++            value['sessionRuns'].get(hashlib.sha256(session_id.encode()).hexdigest())}
++        candidates = [s for s in value['sessions'] if s['id'] in allowed and s['state'] == 'working'
++                      and dt.timedelta(0) <= now - parse_time(s['observedAt']) <= dt.timedelta(seconds=PHASE_TTL)]
++        if len(candidates) != 1:
++            raise ValueError('unique live run required')
++        token = remote_phase_key(candidates[0]['id'])
++        if expect_run is not None and expect_run != token:
++            raise ValueError('execution changed')
++        store_phase(phase_path(path), token, phase, now)
++    return {'status': 'cleared', 'runToken': token} if phase == 'clear' else {
++        'status': 'ok', 'phase': phase, 'phaseObservedAt': iso(now), 'runToken': token}
+ 
+ 
+ def state_path():
+@@ -204,6 +301,9 @@ def record_event(event_type, context, path=None, now=None):
+         else:
+             return False
+         write_state(path, prune(value, now))
++        # Sidecar keeps already-loaded older hooks compatible with the main state.
++        if event_type != 'agent:end' and isinstance(context.get('phase'), str) and context['phase'] in PHASES:
++            store_phase(phase_path(path), remote_phase_key(run_id), context['phase'], now)
+     return True
+ 
+ 
+@@ -218,23 +318,39 @@ async def handle(event_type, context):
+ 
+ def snapshot(path=None, now=None):
+     now = now or utc_now()
+-    value = prune(read_state(path or state_path()), now)
++    path = Path(path or state_path()).expanduser()
++    value = prune(read_state(path), now)
++    phases = read_phase_registry(phase_path(path))
++    sessions = [dict(row, **phase_fields(dict(row, **phases.get(remote_phase_key(row['id']), {})), now))
++                for row in value['sessions']]
+     result = {'schemaVersion': 1, 'generatedAt': iso(now),
+-              'sessions': value['sessions'], 'events': value['events']}
++              'sessions': sessions, 'events': value['events']}
+     if len(json.dumps(result).encode()) >= MAX_BYTES:
+         raise ValueError('activity snapshot too large')
+     return result
+ 
+ 
+-def main():
+-    parser = argparse.ArgumentParser(description='Read-only LCML activity snapshot')
+-    parser.add_argument('command', choices=['snapshot'])
++def main(argv=None):
++    parser = argparse.ArgumentParser(description='LCML activity snapshot and explicit run phase')
++    parser.add_argument('command', choices=['snapshot', 'phase'])
++    parser.add_argument('phase', nargs='?')
+     parser.add_argument('--state', type=Path)
+-    arguments = parser.parse_args()
++    parser.add_argument('--session-id')
++    parser.add_argument('--current', action='store_true', help='Only when exactly one live execution exists')
++    parser.add_argument('--begin', action='store_true')
++    parser.add_argument('--expect-run')
++    arguments = parser.parse_args(argv)
+     try:
+-        print(json.dumps(snapshot(arguments.state), separators=(',', ':'), allow_nan=False))
++        if arguments.command == 'phase':
++            result = record_phase(arguments.phase, arguments.state, session_id=arguments.session_id,
++                                  current=arguments.current, begin=arguments.begin, expect_run=arguments.expect_run)
++        else:
++            if arguments.phase or arguments.session_id or arguments.current or arguments.begin or arguments.expect_run:
++                raise ValueError('invalid snapshot arguments')
++            result = snapshot(arguments.state)
++        print(json.dumps(result, separators=(',', ':'), allow_nan=False))
+     except Exception:
+-        print('LCML activity snapshot unavailable', file=sys.stderr)
++        print('LCML activity operation unavailable', file=sys.stderr)
+         return 1
+     return 0
+ 
+diff --git a/collector/tests/test_hermes_activity.py b/collector/tests/test_hermes_activity.py
+index 825d6d3..55374c7 100644
+--- a/collector/tests/test_hermes_activity.py
++++ b/collector/tests/test_hermes_activity.py
+@@ -65,6 +65,28 @@ class HermesActivityTest(unittest.TestCase):
+         for private in ('PRIVATE', 'SECRET', '100.101', 'prompt', 'transcript', 'args'):
+             self.assertNotIn(private, public)
+ 
++    def test_only_explicit_fresh_working_phase_is_forwarded(self):
++        wire = payload()
++        wire['sessions'][0].update(phase='research', phaseObservedAt=at(-1))
++        row = self.collect(wire)['sessions'][0]
++        self.assertEqual(row.get('phase'), 'research')
++        self.assertEqual(row.get('phaseObservedAt'), at(-1))
++        for phase, observed, state in [('PRIVATE text', at(-1), 'working'),
++                                       ('research', at(-721), 'working'),
++                                       ('planning', at(-201), 'working'),
++                                       ('execution', at(-1), 'waiting')]:
++            wire['sessions'][0].update(phase=phase, phaseObservedAt=observed, state=state)
++            self.assertNotIn('phase', self.collect(wire)['sessions'][0])
++
++    def test_remote_failure_never_retains_a_displayable_phase(self):
++        wire = payload()
++        wire['sessions'][0].update(phase='research', phaseObservedAt=at(-1))
++        self.save(self.collect(wire))
++        with mock.patch.object(hermes, 'fetch_snapshot', side_effect=OSError()):
++            result = hermes.collect_hermes_activity(self.settings, NOW)
++        self.assertEqual(result['source']['state'], 'unknown')
++        self.assertNotIn('phase', result['sessions'][0])
++
+     def test_stale_or_future_execution_activity_is_unknown(self):
+         for observed in (at(-721), at(61), None):
+             with self.subTest(observed=observed):
+diff --git a/collector/tests/test_remote_hermes.py b/collector/tests/test_remote_hermes.py
+index d379438..3482d0e 100644
+--- a/collector/tests/test_remote_hermes.py
++++ b/collector/tests/test_remote_hermes.py
+@@ -171,6 +171,80 @@ class RemoteHermesTest(unittest.TestCase):
+         self.assertNotIn('PRIVATE', result.stderr)
+         self.assertEqual(self.state.read_bytes(), before)
+ 
++    def test_phase_cli_uses_current_session_env_and_keeps_legacy_state_unchanged(self):
++        self.event('agent:start', session='private-session-A')
++        self.event('agent:start', session='private-session-B')
++        before = self.state.read_bytes()
++        # Exercise real CLI with fresh actual timestamps, separate from fixed fixtures.
++        live = handler.utc_now()
++        state = self.root / 'live.json'
++        handler.record_event('agent:start', {'session_id': 'private-current'}, state, live)
++        result = subprocess.run([sys.executable, handler.__file__, 'phase', 'research', '--begin', '--state', str(state)],
++                                env={**os.environ, 'HERMES_SESSION_ID': 'private-current'},
++                                capture_output=True, text=True, timeout=3)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertNotIn('private-current', result.stdout + result.stderr)
++        row = handler.snapshot(state, handler.utc_now())['sessions'][0]
++        self.assertEqual(row['phase'], 'research')
++        self.assertEqual(self.state.read_bytes(), before)
++        self.assertEqual(set(handler.read_state(state)['sessions'][0]), handler.SESSION_FIELDS)
++
++    def test_phase_current_selector_refuses_ambiguity_and_expired_execution(self):
++        self.assertTrue(hasattr(handler, 'record_phase'), 'remote phase publisher missing')
++        self.event('agent:start', session='A')
++        self.event('agent:start', session='B')
++        with self.assertRaises(ValueError):
++            handler.record_phase('planning', self.state, now=NOW, current=True, begin=True)
++        with self.assertRaises(ValueError):
++            handler.record_phase('planning', self.state, now=NOW + dt.timedelta(seconds=721), session_id='A', begin=True)
++        handler.record_phase('planning', self.state, now=NOW, session_id='A', begin=True)
++        rows = handler.snapshot(self.state, NOW)['sessions']
++        self.assertEqual(sum(s.get('phase') == 'planning' for s in rows), 1)
++
++    def test_phase_is_bound_to_run_and_explicit_timestamp_not_heartbeat(self):
++        self.assertTrue(hasattr(handler, 'record_phase'), 'remote phase publisher missing')
++        self.event('agent:start')
++        first = handler.record_phase('research', self.state, now=NOW, current=True, begin=True)
++        self.event('agent:step', seconds=30)
++        row = handler.snapshot(self.state, NOW + dt.timedelta(seconds=30))['sessions'][0]
++        self.assertEqual(row['phaseObservedAt'], '2026-11-29T04:00:00Z')
++        self.event('agent:end', seconds=31)
++        self.assertNotIn('phase', handler.snapshot(self.state, NOW + dt.timedelta(seconds=31))['sessions'][0])
++        self.event('agent:start', seconds=32)
++        self.assertTrue(all('phase' not in r for r in handler.snapshot(self.state, NOW + dt.timedelta(seconds=32))['sessions']))
++        for phase in ('planning', 'clear'):
++            with self.assertRaises(ValueError):
++                handler.record_phase(phase, self.state, now=NOW + dt.timedelta(seconds=32), current=True,
++                                     expect_run=first['runToken'])
++
++    def test_optional_phase_hook_ignores_text_and_clear_restores_generic_work(self):
++        self.assertTrue(hasattr(handler, 'record_phase'), 'remote phase publisher missing')
++        self.event('agent:start', phase='planning')
++        self.assertEqual(handler.snapshot(self.state, NOW)['sessions'][0]['phase'], 'planning')
++        first = handler.record_phase('planning', self.state, now=NOW, current=True, begin=True)
++        self.event('agent:step', seconds=1, phase='PRIVATE arbitrary content')
++        self.assertNotIn('PRIVATE', ''.join(p.read_text() for p in self.root.iterdir() if p.is_file()))
++        handler.record_phase('clear', self.state, now=NOW + dt.timedelta(seconds=1), current=True,
++                             expect_run=first['runToken'])
++        self.assertNotIn('phase', handler.snapshot(self.state, NOW + dt.timedelta(seconds=1))['sessions'][0])
++
++    def test_phase_writes_and_clear_reject_old_observations_and_keep_other_keys(self):
++        path = self.root / 'phases.json'
++        key, other = 'a' * 64, 'b' * 64
++        handler.store_phase(path, key, 'planning', NOW)
++        before = path.read_bytes()
++        for phase in ('research', 'clear'):
++            with self.assertRaises(ValueError):
++                handler.store_phase(path, key, phase, NOW - dt.timedelta(seconds=1))
++            self.assertEqual(path.read_bytes(), before)
++        handler.store_phase(path, other, 'research', NOW - dt.timedelta(seconds=1))
++        self.assertEqual(handler.read_phase_registry(path)[key]['phase'], 'planning')
++        handler.store_phase(path, key, 'clear', NOW + dt.timedelta(seconds=2))
++        before = path.read_bytes()
++        with self.assertRaises(ValueError):
++            handler.store_phase(path, key, 'research', NOW + dt.timedelta(seconds=1))
++        self.assertEqual(path.read_bytes(), before)
++
+ 
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/collector/tests/test_work_phases.py b/collector/tests/test_work_phases.py
+new file mode 100644
+index 0000000..03f5271
+--- /dev/null
++++ b/collector/tests/test_work_phases.py
+@@ -0,0 +1,148 @@
++import datetime as dt
++import importlib
++import importlib.util
++import json
++import os
++from pathlib import Path
++import sqlite3
++import tempfile
++import unittest
++
++import office
++
++NOW = dt.datetime(2026, 11, 29, 16, tzinfo=dt.timezone.utc)
++
++
++def at(seconds=0):
++    return (NOW + dt.timedelta(seconds=seconds)).strftime('%Y-%m-%dT%H:%M:%SZ')
++
++
++class WorkPhasesTest(unittest.TestCase):
++    def setUp(self):
++        self.assertIsNotNone(importlib.util.find_spec('work_phases'), 'explicit phase publisher is not implemented')
++        self.phases = importlib.import_module('work_phases')
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.root = Path(self.tmp.name)
++        self.registry = self.root / 'private-phases.json'
++        self.db = self.root / 'agents' / 'main' / 'agent' / 'openclaw-agent.sqlite'
++        self.db.parent.mkdir(parents=True)
++        with sqlite3.connect(self.db) as c:
++            c.execute('create table session_nodes(session_key,current_session_id,parent_session_key,entry_json,last_activity_at,session_started_at)')
++            c.execute('create table session_windows(session_id,started_at,ended_at,parent_session_key)')
++        state = self.root / 'state.sqlite'
++        with sqlite3.connect(state) as c:
++            c.execute('create table task_runs(task_id,run_id,child_session_key,requester_session_key,agent_id,status,started_at,ended_at,last_event_at,created_at)')
++            c.execute('create table subagent_runs(child_session_key,requester_session_key)')
++        self.settings = {'state_db': str(state), 'agents_root': str(self.root / 'agents'),
++                         'work_phases_path': str(self.registry)}
++        self.cfg = {'office': self.settings}
++        self.entry('private-session-A', 'private-run-A')
++
++    def entry(self, key, run, **changes):
++        row = {'activeWriterRunId': run, 'lifecycleRunId': run, 'startedAt': at(-30), **changes}
++        with sqlite3.connect(self.db) as c:
++            c.execute('delete from session_nodes where session_key=?', (key,))
++            c.execute('insert into session_nodes values(?,?,?,?,?,?)',
++                      (key, key + '-window', None, json.dumps(row), row.get('lastActivityAt'), row['startedAt']))
++
++    def publish(self, phase, **selectors):
++        guard = {'expect_run': self.run_token} if phase == 'clear' else {'begin': True}
++        result = self.phases.publish_phase(self.cfg, phase, now=NOW, **selectors, **guard)
++        self.run_token = result['runToken']
++        return result
++
++    def sessions(self, now=NOW):
++        return office.collect_sessions(self.settings, now)[0]
++
++    def test_phase_is_explicit_private_and_only_attached_to_its_exact_live_run(self):
++        self.publish('research', session_key='private-session-A')
++        rows = self.sessions()
++        self.assertEqual((rows[0]['phase'], rows[0]['phaseObservedAt']), ('research', at()))
++        self.assertEqual(rows[0]['observedAt'], at(-30))
++        self.assertEqual(self.registry.stat().st_mode & 0o777, 0o600)
++        for secret in ('private-session-A', 'private-run-A', str(self.root)):
++            self.assertNotIn(secret, self.registry.read_text())
++            self.assertNotIn(secret, json.dumps(rows))
++        self.entry('private-session-A', 'next-run', startedAt=at())
++        self.assertNotIn('phase', self.sessions()[0])
++
++    def test_agent_selector_requires_unique_live_run_and_session_selector_resolves_ambiguity(self):
++        self.entry('private-session-B', 'private-run-B')
++        with self.assertRaises(ValueError):
++            self.publish('planning', agent='main')
++        self.assertFalse(self.registry.exists())
++        self.publish('planning', session_key='private-session-B', agent='main')
++        rows = self.sessions()
++        self.assertEqual(sum(r.get('phase') == 'planning' for r in rows), 1)
++
++    def test_nonworking_stale_missing_and_wrong_agent_are_rejected(self):
++        for changes in ({'status': 'waiting'}, {'status': 'done', 'endedAt': at(-1)},
++                        {'startedAt': at(-721)}, {'lifecycleRunId': 'different'}):
++            self.entry('private-session-A', 'private-run-A', **changes)
++            with self.assertRaises(ValueError):
++                self.publish('execution', agent='main')
++        self.entry('private-session-A', 'private-run-A')
++        with self.assertRaises(ValueError):
++            self.publish('execution', agent='marketing', session_key='private-session-A')
++        with self.assertRaises(ValueError):
++            self.publish('execution', session_key='missing')
++        self.assertFalse(self.registry.exists())
++
++    def test_phase_expiry_and_clear_do_not_change_runtime_liveness(self):
++        self.publish('research', agent='main')
++        later = NOW + dt.timedelta(seconds=721)
++        self.entry('private-session-A', 'private-run-A', lastActivityAt=at(720))
++        rows = self.sessions(later)
++        self.assertEqual(rows[0]['state'], 'working')
++        self.assertNotIn('phase', rows[0])
++        self.entry('private-session-A', 'private-run-A')
++        self.publish('planning', agent='main')
++        self.publish('clear', agent='main')
++        self.assertNotIn('phase', self.sessions()[0])
++        self.assertEqual(self.sessions()[0]['state'], 'working')
++
++    def test_phase_is_removed_from_waiting_and_ended_sessions(self):
++        self.publish('research', agent='main')
++        for changes in ({'status': 'waiting', 'lastActivityAt': at()},
++                        {'status': 'done', 'endedAt': at(), 'lastActivityAt': at()}):
++            self.entry('private-session-A', 'private-run-A', **changes)
++            self.assertNotIn('phase', self.sessions()[0])
++
++    def test_corrupt_or_oversized_registry_never_breaks_collecting_and_is_not_overwritten(self):
++        for body in ('{private-corrupt', 'x' * (64 * 1024 + 1)):
++            self.registry.write_text(body)
++            self.assertNotIn('phase', self.sessions()[0])
++            with self.assertRaises(ValueError):
++                self.publish('research', agent='main')
++            self.assertEqual(self.registry.read_text(), body)
++
++    def test_nonenum_phase_is_rejected_without_persisting_text(self):
++        with self.assertRaises(ValueError):
++            self.publish('PRIVATE arbitrary task description', agent='main')
++        self.assertFalse(self.registry.exists())
++
++    def test_phase_timestamp_does_not_advance_on_repeated_collects(self):
++        self.publish('research', agent='main')
++        before = self.registry.read_bytes()
++        rows = self.sessions(NOW + dt.timedelta(seconds=30))
++        self.assertEqual(rows[0]['phaseObservedAt'], at())
++        self.assertEqual(self.registry.read_bytes(), before)
++
++    def test_delayed_phase_and_clear_cannot_target_new_run_of_same_session(self):
++        first = self.publish('research', session_key='private-session-A')
++        for phase in ('planning', 'clear'):
++            with self.assertRaises(ValueError):
++                self.phases.publish_phase(self.cfg, phase, session_key='private-session-A', now=NOW)
++        self.entry('private-session-A', 'next-run', startedAt=at())
++        before = self.registry.read_bytes()
++        for phase in ('planning', 'clear'):
++            with self.assertRaises(ValueError):
++                self.phases.publish_phase(self.cfg, phase, session_key='private-session-A', now=NOW,
++                                          expect_run=first['runToken'])
++        self.assertEqual(self.registry.read_bytes(), before)
++        self.assertNotIn('phase', self.sessions()[0])
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/collector/work_phases.py b/collector/work_phases.py
+new file mode 100644
+index 0000000..f6f7b66
+--- /dev/null
++++ b/collector/work_phases.py
+@@ -0,0 +1,78 @@
++#!/usr/bin/env python3
++"""Declare a phase for one verified OpenClaw execution; never infer phase from text."""
++import argparse
++import datetime as dt
++import hashlib
++import json
++from pathlib import Path
++import re
++
++import yaml
++
++from remote_hermes.handler import PHASES, phase_fields, read_phase_registry, store_phase, writer_lock
++
++
++def registry_path(settings):
++    return Path(settings.get('work_phases_path') or Path.home() / '.local/state/openclaw/office-work-phases.json').expanduser()
++
++
++def run_key(agent, session_key, run_id, started_at):
++    return hashlib.sha256(json.dumps([agent, session_key, run_id, started_at], separators=(',', ':')).encode()).hexdigest()
++
++
++def publish_phase(cfg, phase, agent=None, session_key=None, now=None, begin=False, expect_run=None):
++    import office
++    if (not isinstance(phase, str) or phase not in PHASES | {'clear'}
++            or (agent is not None and not re.fullmatch('[a-z][a-z0-9_-]{0,63}', agent))
++            or (session_key is not None and (not isinstance(session_key, str) or not 1 <= len(session_key) <= 1024))
++            or (not agent and not session_key) or bool(begin) == bool(expect_run)
++            or (begin and phase == 'clear')):
++        raise ValueError('explicit phase and execution selector required')
++    settings = cfg.get('office') or {}
++    path = registry_path(settings)
++    with writer_lock(path):
++        now = now or dt.datetime.now(dt.timezone.utc)
++        rows, _, source = office.collect_session_evidence(settings, now)
++        if source['state'] != 'ok':
++            raise ValueError('execution metadata unavailable')
++        candidates = []
++        for key, row in rows.items():
++            start, end, observed = office.timestamp(row['start']), office.timestamp(row['end']), row['evidence']
++            if ((agent and row['agent'] != agent) or (session_key and key != session_key)
++                    or office.ACTIVE.get(str(row['status'] or '').lower()) != 'working'
++                    or not isinstance(row['run'], str) or not row['run'] or not start or start > now
++                    or (end and end >= start) or not observed or not 0 <= (now - observed).total_seconds() <= office.STALE):
++                continue
++            candidates.append((key, row, start))
++        if len(candidates) != 1:
++            raise ValueError('unique live execution required')
++        key, row, start = candidates[0]
++        token = run_key(row['agent'], key, row['run'], office.iso(start))
++        if expect_run is not None and expect_run != token:
++            raise ValueError('execution changed')
++        store_phase(path, token, phase, now)
++    return {'status': 'cleared', 'runToken': token} if phase == 'clear' else {
++        'status': 'ok', 'phase': phase, 'phaseObservedAt': office.iso(now), 'runToken': token}
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('phase', help='research, planning, execution, or clear')
++    parser.add_argument('--agent', help='OpenClaw ID; requires exactly one live run')
++    parser.add_argument('--session-key', help='Exact current OpenClaw session key')
++    parser.add_argument('--begin', action='store_true', help='Bind the first phase to the current live run')
++    parser.add_argument('--expect-run', help='Opaque runToken returned by --begin; required for follow-up phases and clear')
++    parser.add_argument('--config', default=str(Path(__file__).with_name('manifest.yaml')))
++    args = parser.parse_args(argv)
++    try:
++        cfg = yaml.safe_load(Path(args.config).read_text())
++        print(json.dumps(publish_phase(cfg, args.phase, agent=args.agent, session_key=args.session_key,
++                                       begin=args.begin, expect_run=args.expect_run)))
++        return 0
++    except Exception:
++        print(json.dumps({'status': 'unavailable', 'reason': 'explicit phase requires one verified live run and a valid registry'}))
++        return 1
++
++
++if __name__ == '__main__':
++    raise SystemExit(main())
+-- 
+2.43.0
+

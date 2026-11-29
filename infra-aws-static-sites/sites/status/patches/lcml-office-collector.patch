@@ -3594,3 +3594,1211 @@ diff --git a/collector/manifest.yaml b/collector/manifest.yaml
 +  evaluation_notes: /home/ubuntu/workspace/knowledge-lab/source/openclaw-system/docs/knowledge/EVALUATION_NOTES.md
 +  operating_lessons: /home/ubuntu/workspace/knowledge-lab/source/openclaw-system/docs/knowledge/OPERATING_LESSONS.md
    act_lag_warn_days: 14   # Check 갱신 대비 Act(운영 교훈) 갱신이 이 일수 이상 뒤처지면 degraded
+
+From 9bb20340db8207153cad7e6bc42f5e11a659f534 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Sun, 29 Nov 2026 06:46:50 +0000
+Subject: [PATCH] feat(office): observe remote Hermes execution over restricted
+ SSH
+
+---
+ README.md                               |  41 ++++
+ collector/hermes_activity.py            | 231 +++++++++++++++++++++
+ collector/manifest.yaml                 |   8 +
+ collector/office.py                     |  18 +-
+ collector/remote_hermes/HOOK.yaml       |   6 +
+ collector/remote_hermes/README.md       | 109 ++++++++++
+ collector/remote_hermes/handler.py      | 243 ++++++++++++++++++++++
+ collector/tests/test_hermes_activity.py | 260 ++++++++++++++++++++++++
+ collector/tests/test_remote_hermes.py   | 176 ++++++++++++++++
+ 9 files changed, 1089 insertions(+), 3 deletions(-)
+ create mode 100644 collector/hermes_activity.py
+ create mode 100644 collector/remote_hermes/HOOK.yaml
+ create mode 100644 collector/remote_hermes/README.md
+ create mode 100644 collector/remote_hermes/handler.py
+ create mode 100644 collector/tests/test_hermes_activity.py
+ create mode 100644 collector/tests/test_remote_hermes.py
+
+diff --git a/README.md b/README.md
+index b40a53e..dfe90bf 100644
+--- a/README.md
++++ b/README.md
+@@ -136,6 +136,47 @@ PYTHONPATH=collector python3 -m unittest discover -s collector/tests -v
+
+ ## 변경·복구 경로
+
++### 원격 지니 활동 수집
++
++`collector/hermes_activity.py`는 기존 10분 Office 수집에서 Tailscale의 SSH 연결을 한 번 사용합니다.
++Windows SAM-PC의 기존 TCP 22 → WSL SSH 연결을 재사용하며 HTTP 서버·공개 API·별도 수집 타이머를 추가하지 않습니다.
++운영 전 원격 hook과 snapshot 명령 설치, 전용 키의 forced-command 제한, 서버 호스트 키 대조를 각각 확인해야 합니다.
++
++`office.hermes` 설정은 `ssh_host`(숫자로 된 Tailscale IPv4), `ssh_user`, `ssh_port`(기본 22),
++`ssh_key_path`와 `ssh_known_hosts`(호스트 안의 절대 파일 경로), `timeout_seconds`(기본 3초·최대 5초)입니다.
++테스트에서는 loopback IP도 허용합니다. 개인키와 알려진 호스트 파일은 Git·공개 JSON에 넣지 않습니다.
++SSH는 `BatchMode`, `IdentitiesOnly`, `StrictHostKeyChecking`, `ClearAllForwardings`를 사용하고
++사용자 SSH config를 읽지 않습니다. 실행할 원격 명령은 코드에 고정된 `lcml-office-snapshot` 하나입니다.
++원격 authorized_keys도 이 명령으로 제한하며 PTY·포트/에이전트/X11 forwarding을 금지합니다.
++전체 SSH 프로세스의 시간을 제한하고 stdout은 256 KiB까지만 읽으며 stderr는 공개하지 않습니다.
++
++원격 wire 형식은 다음 필드만 해석합니다. 설정·대화·도구 인자·작업 제목은 수집하지 않습니다.
++
++```json
++{"schemaVersion":1,"generatedAt":"2026-11-29T12:00:00Z","sessions":[{"id":"unique-run-id","state":"working","startedAt":"2026-11-29T11:59:00Z","observedAt":"2026-11-29T12:00:00Z","endedAt":null}],"events":[{"id":"unique-event-id","sessionId":"unique-run-id","type":"arrived","occurredAt":"2026-11-29T11:59:00Z"}]}
++```
++
++- `sessions`는 최대 100개, 상태는 `working|waiting|blocked|unknown|ended`입니다. 새 실행은 새 ID를 사용합니다.
++  같은 ID에서 확인된 종료를 이후의 실행 중 상태로 되돌리지 않습니다. 종료에는 명시적인 유효 종료 시각이 필요합니다.
++- `events`는 최대 512개, 유형은 `arrived|departed|failed|waiting|progress`입니다. 최근 24시간만 공개 이력에 남깁니다.
++  공개 ID는 원격 ID를 다시 해시하며 인물은 `genie-remote` / `hermes` / `지니 · 원격` / 제품실로 고정합니다.
++  피오의 OpenClaw ID `genie`와 구분합니다. 원격 payload의 임의 제목·본문·추가 필드는 출력하지 않습니다.
++- `generatedAt`은 원격 상태를 확인한 시각이며 SSH 요청 성공 시각으로 바꾸지 않습니다. 720초 초과는 `stale`,
++  60초 넘는 미래 시각·역순 스냅샷·형식/SSH 오류는 `unknown`입니다. 개별 실행 활동이 720초 넘게 없으면 `unknown`으로 표시합니다.
++- `sources.hermesSessions`는 독립 원천입니다. 원격 실패는 로컬 OpenClaw·Codex·지표 수집을 막지 않습니다.
++  실패 때 이전 공개 스냅샷의 원격 세션·24시간 이력·원래 관측 시각만 보존합니다. 원격 자리는 미연결 상태에도 남습니다.
++  프런트는 원격 source가 신선한 정상 상태일 때만 현재 실행으로 집계해야 합니다.
++- 재시작·응답 누락 때 이전 이력은 합쳐 보존하고 현재 목록에서 사라진 실행은 `unknown`으로 남깁니다.
++  목록 누락을 종료로 만들지 않습니다. 중복 이벤트는 한 번만 표시하고 이력은 최신 512개로 제한합니다.
++  시작·종료 애니메이션은 정상 원천의 최근 10분 이벤트만 전달합니다. `departed`는 ‘응답 종료’이며 업무 완료가 아닙니다.
++  `failed`는 ‘실행 오류’로 남기고 성공 보고 이벤트를 생성하지 않습니다.
++
++검증은 `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`로 로컬·원격 회귀를 함께 실행합니다.
++SSH 테스트는 임시 키 경로와 실제 로컬 자식 프로세스를 사용해 고정 argv·stdout 상한·전체 시간 제한·인증 실패 경로를 확인합니다.
++운영 완료에는 실제 원격 시작/종료, 10분 사이에 끝난 작업의 이력, 연결 끊김/복구, 공개 JSON·PC/모바일 표시 대조가 추가로 필요합니다.
++복구는 이번 collector 증분을 역적용하고 `office.hermes`만 제거한 다음 원격의 전용 키·hook만 해제합니다.
++기존 Slack 봇·Infinity 예약·공유 10분 타이머와 다른 SSH 키는 변경하지 않습니다.
++
+ 2026-11-27 `shdkej/system-dashboard`의 원격 Git/API가 Repository not found/404를 반환했습니다. 운영 checkout의 별개 `collect_crons` 최적화 수정은 보존하고 요청 변경만 격리 checkout에서 검증했습니다. 기존 Space `infra-aws-static-sites/sites/status/patches/lcml-office-collector.patch`에 이번 변경을 마지막 패치로 추가해 Space main에 보관합니다. 새 저장소나 서버는 만들지 않습니다.
+
+ 검증은 `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`, Python 구문 검사, 공개 전용 발행, 실제 공개 피드의 evidence/상태 6종 및 Status PC·모바일입니다. 전환 전 코드·설정·역사 파일을 보존하며 되돌릴 때 이번 마지막 패치만 역적용하고 보존한 역사 파일을 복원합니다. 기존 Office·크론 수집 변경을 포함한 전체 reset은 하지 않습니다.
+diff --git a/collector/hermes_activity.py b/collector/hermes_activity.py
+new file mode 100644
+index 0000000..17aa2b4
+--- /dev/null
++++ b/collector/hermes_activity.py
+@@ -0,0 +1,231 @@
++"""Bounded, metadata-only Hermes snapshots over the existing private tailnet."""
++import datetime as dt
++import hashlib
++import ipaddress
++import json
++import math
++import os
++from pathlib import Path
++import re
++import selectors
++import subprocess
++import time
++
++MAX_BYTES = 256 * 1024
++MAX_SESSIONS = 100
++MAX_EVENTS = 512
++RETENTION = 24 * 60 * 60
++STALE = 720
++CADENCE = 600
++AGENT_ID = 'genie-remote'
++NAME = '지니 · 원격'
++STATES = {'working', 'waiting', 'blocked', 'unknown', 'ended'}
++LABELS = {'arrived': '실행 시작', 'departed': '응답 종료', 'failed': '실행 오류',
++          'waiting': '답변 대기', 'progress': '진행 확인'}
++PUBLIC_ID = re.compile(r'hermes:[0-9a-f]{24}\Z')
++
++
++def _time(value):
++    if not isinstance(value, str):
++        return None
++    try:
++        result = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
++        return result.astimezone(dt.timezone.utc) if result.tzinfo else None
++    except (ValueError, OverflowError):
++        return None
++
++
++def _iso(value):
++    return value.strftime('%Y-%m-%dT%H:%M:%SZ') if value else None
++
++
++def _identifier(value, kind, wire=True):
++    if not isinstance(value, str) or not 1 <= len(value) <= 512:
++        raise ValueError('invalid identifier')
++    if not wire:
++        if not PUBLIC_ID.fullmatch(value):
++            raise ValueError('invalid public identifier')
++        return value
++    return 'hermes:' + hashlib.sha256(f'{kind}:{value}'.encode()).hexdigest()[:24]
++
++
++def fetch_snapshot(config):
++    """Read a single forced-command snapshot; never run a configurable remote command."""
++    host, user = config.get('ssh_host'), config.get('ssh_user')
++    if not isinstance(host, str) or not isinstance(user, str) or not re.fullmatch(r'[a-z_][a-z0-9_-]{0,63}', user):
++        raise ValueError('invalid SSH destination')
++    ip = ipaddress.ip_address(host)
++    if not (ip.is_loopback or (ip.version == 4 and ip in ipaddress.ip_network('100.64.0.0/10'))):
++        raise ValueError('endpoint outside tailnet')
++    port = config.get('ssh_port', 22)
++    if type(port) is not int or not 1 <= port <= 65535:
++        raise ValueError('invalid SSH port')
++    paths = []
++    for name in ('ssh_key_path', 'ssh_known_hosts'):
++        raw = config.get(name)
++        if not isinstance(raw, str) or not Path(raw).is_absolute() or not Path(raw).is_file():
++            raise ValueError('invalid SSH file')
++        paths.append(raw)
++    timeout = config.get('timeout_seconds', 3)
++    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
++        raise ValueError('invalid timeout')
++    key, known_hosts = paths
++    args = ['ssh', '-T', '-F', '/dev/null', '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
++            '-o', 'StrictHostKeyChecking=yes', '-o', 'UserKnownHostsFile=' + known_hosts,
++            '-o', 'ClearAllForwardings=yes', '-o', 'ConnectTimeout=3',
++            '-i', key, '-p', str(port), user + '@' + host, 'lcml-office-snapshot']
++    deadline = time.monotonic() + min(timeout, 5)
++    body = bytearray()
++    process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
++    try:
++        with selectors.DefaultSelector() as selector:
++            selector.register(process.stdout, selectors.EVENT_READ)
++            while True:
++                remaining = deadline - time.monotonic()
++                if remaining <= 0 or not selector.select(remaining):
++                    raise TimeoutError('remote snapshot timed out')
++                chunk = os.read(process.stdout.fileno(), min(65536, MAX_BYTES + 1 - len(body)))
++                if not chunk:
++                    break
++                body.extend(chunk)
++                if len(body) > MAX_BYTES:
++                    raise ValueError('response too large')
++        remaining = deadline - time.monotonic()
++        if remaining <= 0:
++            raise TimeoutError('remote snapshot timed out')
++        try:
++            code = process.wait(timeout=remaining)
++        except subprocess.TimeoutExpired:
++            raise TimeoutError('remote snapshot timed out') from None
++        if code:
++            raise ValueError('remote snapshot unavailable')
++    finally:
++        if process.poll() is None:
++            process.kill()
++        process.wait()
++        process.stdout.close()
++    return json.loads(body)
++
++
++def _session(row, now, wire=True):
++    if not isinstance(row, dict):
++        raise ValueError('invalid session')
++    sid = _identifier(row.get('id'), 'session', wire)
++    observed, start, end = (_time(row.get(k)) for k in ('observedAt', 'startedAt', 'endedAt'))
++    state = row.get('state') if row.get('state') in STATES else 'unknown'
++    if state == 'ended':
++        if not end or end > now + dt.timedelta(seconds=60) or (start and end < start):
++            state, end = 'unknown', None
++    else:
++        end = None
++        if not observed or not -60 <= (now - observed).total_seconds() <= STALE or not start or start > now + dt.timedelta(seconds=60) or observed < start:
++            state = 'unknown'
++    return {'id': sid, 'agentId': AGENT_ID, 'provider': 'hermes', 'name': NAME, 'floor': 1,
++            'state': state, 'startedAt': _iso(start), 'observedAt': _iso(observed),
++            'endedAt': _iso(end), 'parentId': None, 'taskLabel': '지니 원격 작업'}
++
++
++def _recent(value, now, seconds=RETENTION):
++    at = _time(value)
++    return at is not None and 0 <= (now - at).total_seconds() <= seconds
++
++
++def _activity(eid, label, occurred):
++    return {'id': eid, 'agentId': AGENT_ID, 'name': NAME, 'label': label,
++            'occurredAt': occurred, 'floor': 1}
++
++
++def _previous(settings, now):
++    """Reuse only explicitly public fields, never arbitrary cached object contents."""
++    result = {'sessions': [], 'activity': [], 'observedAt': None}
++    try:
++        path = Path(settings.get('local_path', '')).expanduser()
++        if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
++            return result
++        old = json.loads(path.read_text())
++        result['observedAt'] = _iso(_time(old.get('sources', {}).get('hermesSessions', {}).get('observedAt')))
++        for row in old.get('sessions', []):
++            if isinstance(row, dict) and row.get('provider') == 'hermes' and _recent(row.get('endedAt') or row.get('observedAt'), now):
++                result['sessions'].append(_session(row, now, wire=False))
++        for row in old.get('activity', []):
++            if isinstance(row, dict) and row.get('agentId') == AGENT_ID and row.get('label') in LABELS.values() and _recent(row.get('occurredAt'), now):
++                eid = _identifier(row.get('id'), 'event', wire=False)
++                result['activity'].append(_activity(eid, row['label'], _iso(_time(row['occurredAt']))))
++        result['sessions'] = result['sessions'][-MAX_SESSIONS:]
++        result['activity'] = result['activity'][-MAX_EVENTS:]
++    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
++        return {'sessions': [], 'activity': [], 'observedAt': None}
++    return result
++
++
++def _resident(observed):
++    return {'id': 'resident:' + AGENT_ID, 'agentId': AGENT_ID, 'provider': 'hermes',
++            'name': NAME, 'floor': 1, 'role': '제품실 · 원격 실행', 'kind': 'agent', 'observedAt': observed}
++
++
++def _source(state, observed):
++    return {'state': state, 'observedAt': observed, 'failedSources': int(state != 'ok')}
++
++
++def _rank_session(row):
++    return (row['state'] == 'ended', row.get('observedAt') or '', row.get('endedAt') or '')
++
++
++def collect_hermes_activity(settings, now):
++    config = settings.get('hermes')
++    if not isinstance(config, dict) or not config.get('ssh_host'):
++        return None
++    previous = _previous(settings, now)
++    failed = {'sessions': previous['sessions'], 'activity': previous['activity'], 'events': [],
++              'resident': _resident(previous['observedAt']),
++              'source': _source('unknown', previous['observedAt'])}
++    try:
++        data = fetch_snapshot(config)
++        if not isinstance(data, dict) or type(data.get('schemaVersion')) is not int or data['schemaVersion'] != 1:
++            raise ValueError('invalid schema')
++        generated = _time(data.get('generatedAt'))
++        if not generated or generated > now + dt.timedelta(seconds=60):
++            raise ValueError('invalid generation timestamp')
++        before = _time(previous['observedAt'])
++        if before and generated < before:
++            raise ValueError('out of order snapshot')
++        for key, limit in [('sessions', MAX_SESSIONS), ('events', MAX_EVENTS)]:
++            if not isinstance(data.get(key), list) or len(data[key]) > limit:
++                raise ValueError('invalid collection')
++        state = 'stale' if (now - generated).total_seconds() > STALE else 'ok'
++        sessions = {}
++        for raw in data['sessions']:
++            row = _session(raw, now)
++            existing = sessions.get(row['id'])
++            if not existing or _rank_session(row) > _rank_session(existing):
++                sessions[row['id']] = row
++        for old in previous['sessions']:
++            current = sessions.get(old['id'])
++            if current is None:
++                sessions[old['id']] = dict(old, state='ended' if old['state'] == 'ended' else 'unknown')
++            elif _rank_session(old) > _rank_session(current):
++                sessions[old['id']] = old
++        rows = sorted(sessions.values(), key=lambda r: (r.get('observedAt') or '', r['id']))[-MAX_SESSIONS:]
++        kept_sessions = {r['id'] for r in rows}
++        activity = {r['id']: r for r in previous['activity']}
++        animations = {}
++        for raw in data['events']:
++            if not isinstance(raw, dict) or raw.get('type') not in LABELS:
++                raise ValueError('invalid event')
++            eid = _identifier(raw.get('id'), 'event')
++            sid = _identifier(raw.get('sessionId'), 'session')
++            when = _iso(_time(raw.get('occurredAt')))
++            if not _recent(when, now):
++                continue
++            entry = _activity(eid, LABELS[raw['type']], when)
++            existing = activity.get(eid)
++            if existing and existing['occurredAt'] > when:
++                continue
++            activity[eid] = entry
++            if state == 'ok' and sid in kept_sessions and raw['type'] in ('arrived', 'departed') and _recent(when, now, CADENCE):
++                animations[eid] = {'id': eid, 'sessionId': sid, 'type': raw['type'], 'occurredAt': when}
++        return {'sessions': rows, 'events': sorted(animations.values(), key=lambda r: (r['occurredAt'], r['id'])),
++                'activity': sorted(activity.values(), key=lambda r: (r['occurredAt'], r['id']))[-MAX_EVENTS:],
++                'resident': _resident(_iso(generated)), 'source': _source(state, _iso(generated))}
++    except (OSError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
++        return failed
+diff --git a/collector/manifest.yaml b/collector/manifest.yaml
+index d62ea74..1f05f9e 100644
+--- a/collector/manifest.yaml
++++ b/collector/manifest.yaml
+@@ -104,6 +104,14 @@ evidence:
+
+ # LCML /office/: metadata-only public snapshots, using the existing 10-minute timer.
+ office:
++  # Read-only forced-command key; private key and host keys stay on this host.
++  hermes:
++    ssh_host: 100.101.116.51
++    ssh_user: sam
++    ssh_port: 22
++    ssh_key_path: /home/ubuntu/.local/state/openclaw/office-remote/id_ed25519
++    ssh_known_hosts: /home/ubuntu/.ssh/known_hosts
++    timeout_seconds: 5
+   prometheus_service: /api/v1/namespaces/monitoring/services/http:kube-prometheus-stack-prometheus:9090/proxy/api/v1/query
+   local_path: /home/ubuntu/.local/state/openclaw/office-live.json
+   public_key: office-live.json
+diff --git a/collector/office.py b/collector/office.py
+index 6f7550d..9fdee2f 100644
+--- a/collector/office.py
++++ b/collector/office.py
+@@ -15,6 +15,7 @@ from pathlib import Path
+ from zoneinfo import ZoneInfo
+
+ import yaml
++from hermes_activity import collect_hermes_activity
+
+ CADENCE = 600
+ STALE = 720
+@@ -141,7 +142,8 @@ def collect_residents(settings, now):
+         # Only the already-public roster is reusable. Never refresh its timestamps.
+         try:
+             old = json.loads(Path(settings.get('local_path', '')).expanduser().read_text())
+-            residents = [safe_resident(row, row.get('observedAt')) for row in old.get('residents', []) if isinstance(row, dict)]
++            residents = [safe_resident(row, row.get('observedAt')) for row in old.get('residents', [])
++                         if isinstance(row, dict) and row.get('provider', 'openclaw') == 'openclaw']
+             residents = [row for row in residents if row]
+         except (OSError, ValueError, AttributeError):
+             residents = []
+@@ -508,8 +510,14 @@ def collect_office(cfg, snapshot=None, now=None, run=run_cmd):
+     codex_sessions, codex_events, result['sources']['codexSessions'] = collect_codex_sessions(settings, now)
+     result['sessions'] += codex_sessions
+     result['events'] += codex_events
++    remote = collect_hermes_activity(settings, now)
++    if remote is not None:
++        result['sessions'] += remote['sessions']
++        result['events'] += remote['events']
++        result['residents'].append(remote['resident'])
++        result['sources']['hermesSessions'] = remote['source']
+     result['events'].sort(key=lambda row: (row['occurredAt'], row['id']))
+-    providers = [result['sources'][key] for key in ('openclawSessions', 'codexSessions')]
++    providers = [result['sources'][key] for key in ('openclawSessions', 'codexSessions', 'hermesSessions') if key in result['sources']]
+     successes = sum(source['state'] in ('ok', 'partial') for source in providers)
+     failures = sum(source['state'] != 'ok' for source in providers)
+     result['sources']['sessions'] = source_status(successes, failures, now)
+@@ -524,7 +532,11 @@ def collect_office(cfg, snapshot=None, now=None, run=run_cmd):
+     result['day'] = collect_day(settings, now)
+     by_id = {row['id']: row for row in result['sessions']}
+     result['activity'] = [{'id': e['id'], 'label': {'arrived': '실행 시작', 'departed': '실행 종료', 'reported': '결과 보고'}[e['type']],
+-                           'occurredAt': e['occurredAt'], 'floor': by_id[e['sessionId']]['floor']} for e in result['events']]
++                           'occurredAt': e['occurredAt'], 'floor': by_id[e['sessionId']]['floor']} for e in result['events']
++                          if by_id[e['sessionId']].get('provider') != 'hermes']
++    if remote is not None:
++        result['activity'] += remote['activity']
++        result['activity'].sort(key=lambda row: (row['occurredAt'], row['id']))
+     return result
+
+
+diff --git a/collector/remote_hermes/HOOK.yaml b/collector/remote_hermes/HOOK.yaml
+new file mode 100644
+index 0000000..2ccbaef
+--- /dev/null
++++ b/collector/remote_hermes/HOOK.yaml
+@@ -0,0 +1,6 @@
++name: lcml-office
++description: Record execution metadata for the LCML office without conversation content.
++events:
++  - agent:start
++  - agent:step
++  - agent:end
+diff --git a/collector/remote_hermes/README.md b/collector/remote_hermes/README.md
+new file mode 100644
+index 0000000..81a1f5e
+--- /dev/null
++++ b/collector/remote_hermes/README.md
+@@ -0,0 +1,109 @@
++# Hermes → LCML office activity
++
++This Python standard-library gateway hook records execution metadata on the remote
++WSL host. The existing Status collector reads its snapshot through a dedicated SSH
++forced command over Tailscale. It adds no HTTP listener or polling service.
++
++`HOOK.yaml` subscribes to `agent:start`, `agent:step`, and `agent:end`; `handler.py`
++is both the Hermes hook and the read-only snapshot command. Installation and a
++gateway restart are operations performed by the remote operator, not by importing
++or testing these files.
++
++## State and public contract
++
++- Default state: `~/.hermes/state/lcml-office.json`. An optional
++  `LCML_ACTIVITY_STATE` environment variable selects another path.
++- Each start creates a UUID execution ID and an `arrived` event. Steps update
++  `observedAt`. An explicit end records `ended` and a `departed` event; it does not
++  assert business-task completion or successful verification.
++- Only the SHA-256 hash of the runtime session ID enters the private correlation
++  map. Message/response bodies, tool names/arguments/results, user/channel/thread
++  IDs, and other context fields are never copied into state or exported.
++- Snapshot output contains only `schemaVersion: 1`, `generatedAt`, `sessions`,
++  and `events`. Session fields are `id`, `state`, `startedAt`, `observedAt`,
++  `endedAt`; event fields are `id`, `sessionId`, `type`, `occurredAt`.
++- Snapshot generation changes no state and does not refresh activity timestamps.
++  Missing state exports a valid empty snapshot. Corrupt state produces no stdout,
++  a fixed non-sensitive stderr message, and exit status 1. Corrupt state is never
++  silently replaced by the hook.
++- State is written with mode 0600 using fsync and atomic replacement. A separate
++  flock serializes processes, with a two-second lock timeout. Hook exceptions are
++  isolated and logged using a fixed message without exception/context contents.
++- Retention is 24 hours, at most 100 sessions and 512 events, and less than
++  256 KiB. Events for pruned sessions are removed. Stable saved event IDs make
++  repeated collection safe to deduplicate.
++
++The source time and host reachability are different. A successful SSH read only
++proves exporter reachability; it must not mark old execution activity as current.
++The collector owns its 12-minute freshness rule and the existing 10-minute
++collection interval.
++
++## Install on the verified remote profile
++
++First verify the gateway's profile, installed version, and support for the three
++events. The observed target for this change is Hermes v0.23.5 / `a428f5344f77`,
++profile `/home/sam/.hermes`. Do not assume another host/profile is compatible.
++Stage these files outside the hook directory, review them, and back up an existing
++`lcml-office` hook before installing. Set the source variable to that staging
++directory:
++
++```sh
++LCML_HOOK_SOURCE=/path/to/reviewed/remote_hermes
++install -d -m 700 "$HOME/.hermes/hooks/lcml-office"
++install -m 600 "$LCML_HOOK_SOURCE/HOOK.yaml" "$HOME/.hermes/hooks/lcml-office/HOOK.yaml"
++install -m 600 "$LCML_HOOK_SOURCE/handler.py" "$HOME/.hermes/hooks/lcml-office/handler.py"
++python3 "$HOME/.hermes/hooks/lcml-office/handler.py" snapshot
++```
++
++Arrange one safe gateway restart through the existing service owner so in-flight
++work is preserved. Gateway hooks load on startup. This module does not restart
++the gateway or change its credentials/configuration.
++
++Use a dedicated SSH key restricted to the snapshot command. On the confirmed
++target user, append its public key with the following options to `authorized_keys`
++(the `ssh-ed25519 ...` portion is the dedicated public key, not a private key):
++
++```text
++restrict,command="/usr/bin/python3 /home/sam/.hermes/hooks/lcml-office/handler.py snapshot" ssh-ed25519 ... lcml-office-read
++```
++
++Preserve existing keys and enforce the existing SSH ownership/mode requirements.
++The collector uses the pinned host key and dedicated private key. It must never
++use a general management key as the deployed collection credential. The exporter
++does not interpret `SSH_ORIGINAL_COMMAND`, stdin, or a requested shell command;
++`--state` is for the trusted local operator, not the forced-command client.
++
++## Verify and recover
++
++From the source checkout:
++
++```sh
++PYTHONPATH=collector python3 -m unittest discover -s collector/tests -p test_remote_hermes.py
++PYTHONPATH=collector python3 -m unittest discover -s collector/tests
++```
++
++On the target, trigger one real Slack request after restart and read the snapshot
++through the dedicated SSH key. Verify arrived/working while active, departed/ended
++after the response, stable event IDs on the next read, and absence of raw content.
++Also verify that a requested arbitrary remote command cannot execute with this
++key. Confirm the existing collector's next scheduled publication and Office UI.
++Unit fixtures alone are not remote installation proof.
++
++For rollback, move this hook directory outside `~/.hermes/hooks/` (or restore its
++previous backed-up version), then coordinate a gateway restart. Remove only the
++dedicated `lcml-office-read` authorized-key line and disable only the corresponding
++collector source. Keep the private state file for diagnosis. If state is corrupt,
++move it to a private backup before deliberately starting fresh; never edit it in
++place or replace it automatically. No daemon or HTTP service needs removal.
++
++## Limits
++
++Gateway hooks cover gateway conversations such as Slack, not standalone CLI or
++cron executions. Step/end without a known start is ignored. A second start in
++the same runtime session leaves the earlier run `unknown`, without inventing an
++end. Runtime ordering within a session is relied on because these events provide
++no separate turn ID. A missed end or stale activity remains a collector-level
++uncertainty. Work labels, task IDs, approval waits, and verified business completion
++are not inferred from conversation text in this initial adapter.
++
++Reference: [Hermes event hooks](https://hermes-agent.nousresearch.com/docs/user-guide/features/hooks).
+diff --git a/collector/remote_hermes/handler.py b/collector/remote_hermes/handler.py
+new file mode 100644
+index 0000000..e71867d
+--- /dev/null
++++ b/collector/remote_hermes/handler.py
+@@ -0,0 +1,243 @@
++#!/usr/bin/env python3
++"""Hermes gateway observer and read-only, SSH-compatible activity exporter.
++
++Only session_id is inspected, and it is hashed before entering persistent state.
++No transcript, response, tool information or Slack identifier is persisted.
++"""
++import argparse
++import asyncio
++from contextlib import contextmanager
++import datetime as dt
++import fcntl
++import hashlib
++import json
++import logging
++import os
++from pathlib import Path
++import re
++import sys
++import tempfile
++import time
++import uuid
++
++
++MAX_BYTES = 256 * 1024
++MAX_SESSIONS = 100
++MAX_EVENTS = 512
++RETENTION = dt.timedelta(hours=24)
++EVENT_TYPES = {'agent:start', 'agent:step', 'agent:end'}
++SESSION_FIELDS = {'id', 'state', 'startedAt', 'observedAt', 'endedAt'}
++EVENT_FIELDS = {'id', 'sessionId', 'type', 'occurredAt'}
++LOGGER = logging.getLogger('lcml_office')
++
++
++def state_path():
++    return Path(os.environ.get('LCML_ACTIVITY_STATE',
++                '~/.hermes/state/lcml-office.json')).expanduser()
++
++
++def utc_now():
++    return dt.datetime.now(dt.timezone.utc)
++
++
++def iso(value):
++    if not isinstance(value, dt.datetime) or value.tzinfo is None:
++        raise ValueError('invalid timestamp')
++    return value.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
++
++
++def parse_time(value):
++    if not isinstance(value, str) or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', value):
++        raise ValueError('invalid state')
++    return dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
++
++
++def valid_id(value):
++    if not isinstance(value, str):
++        return False
++    try:
++        return str(uuid.UUID(value)) == value
++    except ValueError:
++        return False
++
++
++def empty_state():
++    return {'schemaVersion': 1, 'sessions': [], 'events': [], 'sessionRuns': {}}
++
++
++def read_state(path):
++    """Atomic replacement by the writer makes a separate reader lock unnecessary."""
++    path = Path(path).expanduser()
++    if path.is_symlink():
++        raise ValueError('invalid state')
++    try:
++        with path.open('rb') as stream:
++            raw = stream.read(MAX_BYTES + 1)
++    except FileNotFoundError:
++        return empty_state()
++    if len(raw) > MAX_BYTES:
++        raise ValueError('invalid state')
++    value = json.loads(raw)
++    if (not isinstance(value, dict) or set(value) != set(empty_state())
++            or value['schemaVersion'] != 1 or not isinstance(value['sessions'], list)
++            or not isinstance(value['events'], list) or not isinstance(value['sessionRuns'], dict)
++            or len(value['sessions']) > MAX_SESSIONS or len(value['events']) > MAX_EVENTS):
++        raise ValueError('invalid state')
++    sessions = {}
++    for row in value['sessions']:
++        if (not isinstance(row, dict) or set(row) != SESSION_FIELDS
++                or not valid_id(row['id']) or row['id'] in sessions
++                or row['state'] not in {'working', 'ended', 'unknown'}):
++            raise ValueError('invalid state')
++        start, observed = parse_time(row['startedAt']), parse_time(row['observedAt'])
++        if observed < start or (row['state'] == 'ended') != (row['endedAt'] is not None):
++            raise ValueError('invalid state')
++        if row['endedAt'] is not None and parse_time(row['endedAt']) != observed:
++            raise ValueError('invalid state')
++        sessions[row['id']] = row
++    event_ids = set()
++    for event in value['events']:
++        if (not isinstance(event, dict) or set(event) != EVENT_FIELDS
++                or not valid_id(event['id']) or event['id'] in event_ids
++                or event['sessionId'] not in sessions
++                or event['type'] not in {'arrived', 'departed'}):
++            raise ValueError('invalid state')
++        parse_time(event['occurredAt'])
++        event_ids.add(event['id'])
++    for key, run_id in value['sessionRuns'].items():
++        if (not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{64}', key)
++                or run_id not in sessions or sessions[run_id]['state'] != 'working'):
++            raise ValueError('invalid state')
++    return value
++
++
++def prune(value, now):
++    cutoff = now - RETENTION
++    value['sessions'] = sorted(
++        (s for s in value['sessions'] if parse_time(s['observedAt']) >= cutoff),
++        key=lambda s: s['observedAt'])[-MAX_SESSIONS:]
++    retained = {s['id'] for s in value['sessions']}
++    value['events'] = sorted(
++        (e for e in value['events'] if e['sessionId'] in retained
++         and parse_time(e['occurredAt']) >= cutoff),
++        key=lambda e: e['occurredAt'])[-MAX_EVENTS:]
++    value['sessionRuns'] = {key: run_id for key, run_id in value['sessionRuns'].items()
++                            if run_id in retained}
++    return value
++
++
++@contextmanager
++def writer_lock(path):
++    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
++    descriptor = os.open(str(path) + '.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
++    try:
++        deadline = time.monotonic() + 2
++        while True:
++            try:
++                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
++                break
++            except BlockingIOError:
++                if time.monotonic() >= deadline:
++                    raise TimeoutError('activity lock unavailable')
++                time.sleep(0.01)
++        yield
++    finally:
++        os.close(descriptor)
++
++
++def write_state(path, value):
++    payload = json.dumps(value, separators=(',', ':'), allow_nan=False).encode() + b'\n'
++    if len(payload) >= MAX_BYTES:
++        raise ValueError('activity state too large')
++    temporary = None
++    try:
++        with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.lcml-', delete=False) as stream:
++            temporary = stream.name
++            os.fchmod(stream.fileno(), 0o600)
++            stream.write(payload)
++            stream.flush()
++            os.fsync(stream.fileno())
++        os.replace(temporary, path)
++        temporary = None
++        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
++        try:
++            os.fsync(directory)
++        finally:
++            os.close(directory)
++    finally:
++        if temporary is not None:
++            os.unlink(temporary)
++
++
++def record_event(event_type, context, path=None, now=None):
++    if event_type not in EVENT_TYPES or not isinstance(context, dict):
++        return False
++    session_id = context.get('session_id')
++    if not isinstance(session_id, str) or not session_id or len(session_id) > 4096:
++        return False
++    session_hash = hashlib.sha256(session_id.encode()).hexdigest()
++    path, now = Path(path or state_path()).expanduser(), now or utc_now()
++    at = iso(now)
++    with writer_lock(path):
++        value = prune(read_state(path), now)
++        run_id = value['sessionRuns'].get(session_hash)
++        existing = next((s for s in value['sessions'] if s['id'] == run_id), None)
++        if existing and at < existing['observedAt']:
++            return False
++        if event_type == 'agent:start':
++            if existing:
++                # A new start does not prove the earlier execution completed.
++                existing['state'] = 'unknown'
++            run_id = str(uuid.uuid4())
++            value['sessionRuns'][session_hash] = run_id
++            value['sessions'].append({'id': run_id, 'state': 'working', 'startedAt': at,
++                                      'observedAt': at, 'endedAt': None})
++            value['events'].append({'id': str(uuid.uuid4()), 'sessionId': run_id,
++                                   'type': 'arrived', 'occurredAt': at})
++        elif existing:
++            existing['observedAt'] = at
++            if event_type == 'agent:end':
++                existing.update(state='ended', endedAt=at)
++                del value['sessionRuns'][session_hash]
++                value['events'].append({'id': str(uuid.uuid4()), 'sessionId': run_id,
++                                       'type': 'departed', 'occurredAt': at})
++        else:
++            return False
++        write_state(path, prune(value, now))
++    return True
++
++
++async def handle(event_type, context):
++    """Hermes hook boundary: metadata observation must not interrupt the agent."""
++    try:
++        await asyncio.to_thread(record_event, event_type, context)
++    except Exception:
++        # Do not log the exception text, raw event context or local paths.
++        LOGGER.warning('LCML activity recording failed; existing state preserved')
++
++
++def snapshot(path=None, now=None):
++    now = now or utc_now()
++    value = prune(read_state(path or state_path()), now)
++    result = {'schemaVersion': 1, 'generatedAt': iso(now),
++              'sessions': value['sessions'], 'events': value['events']}
++    if len(json.dumps(result).encode()) >= MAX_BYTES:
++        raise ValueError('activity snapshot too large')
++    return result
++
++
++def main():
++    parser = argparse.ArgumentParser(description='Read-only LCML activity snapshot')
++    parser.add_argument('command', choices=['snapshot'])
++    parser.add_argument('--state', type=Path)
++    arguments = parser.parse_args()
++    try:
++        print(json.dumps(snapshot(arguments.state), separators=(',', ':'), allow_nan=False))
++    except Exception:
++        print('LCML activity snapshot unavailable', file=sys.stderr)
++        return 1
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/collector/tests/test_hermes_activity.py b/collector/tests/test_hermes_activity.py
+new file mode 100644
+index 0000000..220db3e
+--- /dev/null
++++ b/collector/tests/test_hermes_activity.py
+@@ -0,0 +1,260 @@
++import datetime as dt
++import json
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++from unittest import mock
++
++import hermes_activity as hermes
++import office
++
++NOW = dt.datetime(2026, 11, 29, 12, tzinfo=dt.timezone.utc)
++
++
++def at(seconds=0):
++    return (NOW + dt.timedelta(seconds=seconds)).isoformat().replace('+00:00', 'Z')
++
++
++def payload():
++    return {'schemaVersion': 1, 'generatedAt': at(), 'sessions': [
++        {'id': 'PRIVATE-session', 'state': 'working', 'startedAt': at(-200),
++         'observedAt': at(-5), 'endedAt': None, 'title': 'SECRET prompt'}], 'events': [
++        {'id': 'PRIVATE-event', 'sessionId': 'PRIVATE-session', 'type': 'arrived',
++         'occurredAt': at(-200), 'text': 'SECRET transcript', 'args': {'token': 'SECRET'}}]}
++
++
++class HermesActivityTest(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.temp.cleanup)
++        self.path = Path(self.temp.name) / 'office.json'
++        self.settings = {'hermes': {'ssh_host': '100.101.116.51', 'ssh_user': 'sam'},
++                         'local_path': str(self.path)}
++
++    def collect(self, data=None, now=NOW):
++        with mock.patch.object(hermes, 'fetch_snapshot', return_value=data or payload()):
++            return hermes.collect_hermes_activity(self.settings, now)
++
++    def save(self, result):
++        self.path.write_text(json.dumps({'sessions': result['sessions'], 'activity': result['activity'],
++                                        'residents': [result['resident']],
++                                        'sources': {'hermesSessions': result['source']}}))
++
++    def test_unconfigured_does_not_request_or_add_remote_source(self):
++        with mock.patch.object(hermes, 'fetch_snapshot') as fetch:
++            self.assertIsNone(hermes.collect_hermes_activity({}, NOW))
++            result = office.collect_office({'office': {}}, now=NOW)
++        fetch.assert_not_called()
++        self.assertNotIn('hermesSessions', result['sources'])
++
++    def test_fresh_execution_has_fixed_public_identity_and_no_private_fields(self):
++        result = self.collect()
++        row = result['sessions'][0]
++        self.assertEqual((row['agentId'], row['provider'], row['floor']), ('genie-remote', 'hermes', 1))
++        self.assertEqual((row['name'], row['taskLabel']), ('지니 · 원격', '지니 원격 작업'))
++        self.assertEqual(row['observedAt'], at(-5))
++        self.assertEqual(row['state'], 'working')
++        self.assertEqual(result['source']['observedAt'], at())
++        self.assertEqual(result['resident']['provider'], 'hermes')
++        self.assertEqual(result['events'][0]['sessionId'], row['id'])
++        self.assertEqual(result['activity'][0]['label'], '실행 시작')
++        self.assertRegex(row['id'], r'^hermes:[0-9a-f]{24}$')
++        public = json.dumps(result)
++        for private in ('PRIVATE', 'SECRET', '100.101', 'prompt', 'transcript', 'args'):
++            self.assertNotIn(private, public)
++
++    def test_stale_or_future_execution_activity_is_unknown(self):
++        for observed in (at(-721), at(61), None):
++            with self.subTest(observed=observed):
++                data = payload()
++                data['sessions'][0]['observedAt'] = observed
++                self.assertEqual(self.collect(data)['sessions'][0]['state'], 'unknown')
++
++    def test_terminal_requires_explicit_valid_end_and_failure_never_reports_success(self):
++        data = payload()
++        data['sessions'][0].update(state='ended', endedAt=at(-1), observedAt=at(-1))
++        data['events'].extend([
++            {'id': 'ended', 'sessionId': 'PRIVATE-session', 'type': 'departed', 'occurredAt': at(-1)},
++            {'id': 'failed', 'sessionId': 'PRIVATE-session', 'type': 'failed', 'occurredAt': at(-1)}])
++        result = self.collect(data)
++        self.assertEqual(result['sessions'][0]['state'], 'ended')
++        self.assertEqual({r['type'] for r in result['events']}, {'arrived', 'departed'})
++        self.assertEqual({r['label'] for r in result['activity']}, {'실행 시작', '응답 종료', '실행 오류'})
++        data['sessions'][0]['endedAt'] = None
++        self.assertEqual(self.collect(data)['sessions'][0]['state'], 'unknown')
++
++    def test_history_outlives_animation_window_and_drops_older_than_day(self):
++        data = payload()
++        data['events'] = [dict(data['events'][0], id=str(seconds), occurredAt=at(seconds))
++                          for seconds in (-86401, -3600, -599, 61)]
++        result = self.collect(data)
++        self.assertEqual(len(result['activity']), 2)
++        self.assertEqual(len(result['events']), 1)
++
++    def test_stale_generated_time_never_refreshes_observation(self):
++        data = payload()
++        data['generatedAt'] = at(-721)
++        data['sessions'][0]['observedAt'] = at(-730)
++        result = self.collect(data)
++        self.assertEqual(result['source']['state'], 'stale')
++        self.assertEqual(result['source']['observedAt'], at(-721))
++        self.assertEqual(result['resident']['observedAt'], at(-721))
++        self.assertEqual(result['events'], [])
++
++    def test_missing_future_or_invalid_snapshot_preserves_last_public_state(self):
++        initial = self.collect()
++        self.save(initial)
++        invalids = [{}, dict(payload(), generatedAt=at(61)), dict(payload(), schemaVersion=2),
++                    dict(payload(), sessions={}), dict(payload(), events='bad')]
++        for data in invalids:
++            with self.subTest(data=data), mock.patch.object(hermes, 'fetch_snapshot', return_value=data):
++                result = hermes.collect_hermes_activity(self.settings, NOW)
++            self.assertEqual(result['source']['state'], 'unknown')
++            self.assertEqual(result['resident']['observedAt'], initial['resident']['observedAt'])
++            self.assertEqual(result['sessions'], initial['sessions'])
++            self.assertEqual(result['activity'], initial['activity'])
++            self.assertEqual(result['events'], [])
++
++    def test_transport_failure_without_cache_keeps_unverified_resident(self):
++        with mock.patch.object(hermes, 'fetch_snapshot', side_effect=OSError('SECRET token')):
++            result = hermes.collect_hermes_activity(self.settings, NOW)
++        self.assertEqual(result['source']['state'], 'unknown')
++        self.assertIsNone(result['resident']['observedAt'])
++        self.assertEqual(result['sessions'], [])
++        self.assertNotIn('SECRET', json.dumps(result))
++
++    def test_older_snapshot_does_not_rewind_completed_execution(self):
++        data = payload()
++        data['sessions'][0].update(state='ended', endedAt=at(-1), observedAt=at(-1))
++        self.save(self.collect(data))
++        older = payload()
++        older['generatedAt'] = at(-30)
++        result = self.collect(older)
++        self.assertEqual(result['source']['state'], 'unknown')
++        self.assertEqual(result['sessions'][0]['state'], 'ended')
++        self.assertEqual(result['resident']['observedAt'], at())
++
++    def test_duplicate_and_reversed_rows_keep_latest_terminal_and_one_event(self):
++        data = payload()
++        terminal = dict(data['sessions'][0], state='ended', endedAt=at(-1), observedAt=at(-1))
++        data['sessions'] = [terminal, data['sessions'][0], terminal]
++        data['events'] *= 3
++        first = self.collect(data)
++        self.save(first)
++        second = self.collect(data)
++        self.assertEqual(first, second)
++        self.assertEqual(len(first['sessions']), 1)
++        self.assertEqual(first['sessions'][0]['state'], 'ended')
++        self.assertEqual(len(first['activity']), 1)
++
++    def test_remote_restart_keeps_history_and_marks_missing_run_unknown(self):
++        first = self.collect()
++        self.save(first)
++        data = payload()
++        data['generatedAt'] = at(30)
++        data['sessions'] = []
++        data['events'] = []
++        result = self.collect(data, now=NOW + dt.timedelta(seconds=30))
++        self.assertEqual(result['activity'], first['activity'])
++        self.assertEqual(result['sessions'][0]['state'], 'unknown')
++
++    def test_input_bounds_are_fail_closed(self):
++        for key, count in [('sessions', 101), ('events', 513)]:
++            data = payload()
++            data[key] = data[key] * count
++            result = self.collect(data)
++            self.assertEqual(result['source']['state'], 'unknown')
++            self.assertEqual(result['sessions'], [])
++
++    def test_office_merges_remote_provider_and_history_without_success_event(self):
++        with mock.patch.object(hermes, 'fetch_snapshot', return_value=payload()):
++            result = office.collect_office({'office': self.settings}, now=NOW)
++        self.assertEqual(result['sources']['hermesSessions']['state'], 'ok')
++        self.assertEqual(result['sources']['sessions']['state'], 'partial')
++        self.assertEqual(len([r for r in result['residents'] if r['provider'] == 'hermes']), 1)
++        self.assertEqual(result['activity'][0]['agentId'], 'genie-remote')
++        self.assertEqual(len(result['activity']), 1)
++
++    def test_local_roster_failure_does_not_reclassify_or_duplicate_remote_resident(self):
++        self.save(self.collect())
++        with mock.patch.object(hermes, 'fetch_snapshot', return_value=payload()):
++            result = office.collect_office({'office': self.settings}, now=NOW)
++        remote = [r for r in result['residents'] if r['agentId'] == 'genie-remote']
++        self.assertEqual(len(remote), 1)
++        self.assertEqual(remote[0]['provider'], 'hermes')
++        self.assertEqual(result['sources']['residents']['state'], 'unknown')
++        self.assertEqual(result['sources']['hermesSessions']['state'], 'ok')
++
++
++class HermesSSHTest(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.temp.cleanup)
++        root = Path(self.temp.name)
++        key, known = root / 'identity', root / 'known_hosts'
++        key.write_text('test-only-key')
++        known.write_text('test-only-host-key')
++        self.config = {'ssh_host': '100.101.116.51', 'ssh_user': 'sam', 'ssh_port': 22,
++                       'ssh_key_path': str(key), 'ssh_known_hosts': str(known)}
++
++    def shell(self, script):
++        original = subprocess.Popen
++        self.arguments = []
++        def start(args, **kwargs):
++            self.arguments.append((args, kwargs))
++            return original([sys.executable, '-c', script], **kwargs)
++        return mock.patch.object(hermes.subprocess, 'Popen', side_effect=start)
++
++    def test_ssh_uses_fixed_command_strict_host_check_and_bounded_private_transport(self):
++        with self.shell('import json; print(' + repr(json.dumps(payload())) + ')'):
++            result = hermes.fetch_snapshot(self.config)
++        self.assertEqual(result['schemaVersion'], 1)
++        args, kwargs = self.arguments[0]
++        self.assertEqual(args[-2:], ['sam@100.101.116.51', 'lcml-office-snapshot'])
++        for flag in ['BatchMode=yes', 'IdentitiesOnly=yes', 'StrictHostKeyChecking=yes',
++                     'ClearAllForwardings=yes', 'UserKnownHostsFile=' + self.config['ssh_known_hosts']]:
++            self.assertIn(flag, args)
++        self.assertIn('-T', args)
++        self.assertEqual(kwargs['stderr'], subprocess.DEVNULL)
++        self.assertFalse(kwargs.get('shell', False))
++
++    def test_ssh_timeout_covers_process_lifetime(self):
++        with self.shell('import time; time.sleep(2)'), self.assertRaises(TimeoutError):
++            hermes.fetch_snapshot(dict(self.config, timeout_seconds=0.05))
++
++    def test_ssh_rejects_oversized_output_and_nonzero_exit(self):
++        for script in ['import sys; sys.stdout.write("x" * (256 * 1024 + 1))',
++                       'import sys; print("SECRET error", file=sys.stderr); sys.exit(1)']:
++            with self.subTest(script=script), self.shell(script), self.assertRaises(ValueError):
++                hermes.fetch_snapshot(self.config)
++
++    def test_ssh_rejects_untrusted_host_and_unsafe_user_without_process(self):
++        for patch in [{'ssh_host': 'example.com'}, {'ssh_host': '169.254.169.254'},
++                      {'ssh_user': '-oProxyCommand=bad'}, {'ssh_port': True},
++                      {'ssh_key_path': 'relative/key'}]:
++            with self.subTest(patch=patch), mock.patch.object(hermes.subprocess, 'Popen') as process, self.assertRaises(ValueError):
++                hermes.fetch_snapshot(dict(self.config, **patch))
++            process.assert_not_called()
++
++    def test_ssh_config_is_collected_without_http_url(self):
++        with mock.patch.object(hermes, 'fetch_snapshot', return_value=payload()):
++            result = hermes.collect_hermes_activity({'hermes': self.config}, NOW)
++        self.assertEqual(result['source']['state'], 'ok')
++
++    def test_nested_json_bytes_fail_only_remote_source_and_keep_local_sessions(self):
++        raw = json.dumps(payload())[:-1] + ',"extra":' + '[' * 10000 + '0' + ']' * 10000 + '}'
++        source = {'state': 'ok', 'observedAt': at(), 'failedSources': 0}
++        local = {'id': 'local', 'agentId': 'main', 'provider': 'openclaw', 'state': 'working'}
++        with self.shell('print(' + repr(raw) + ')'), \
++                mock.patch.object(office, 'collect_sessions', return_value=([local], [], source)), \
++                mock.patch.object(office, 'collect_codex_sessions', return_value=([], [], source)):
++            result = office.collect_office({'office': {'hermes': self.config}}, now=NOW)
++        self.assertEqual(result['sources']['hermesSessions']['state'], 'unknown')
++        self.assertEqual(result['sources']['openclawSessions']['state'], 'ok')
++        self.assertIn(local, result['sessions'])
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/collector/tests/test_remote_hermes.py b/collector/tests/test_remote_hermes.py
+new file mode 100644
+index 0000000..d379438
+--- /dev/null
++++ b/collector/tests/test_remote_hermes.py
+@@ -0,0 +1,176 @@
++import asyncio
++import datetime as dt
++import json
++import multiprocessing
++import os
++from pathlib import Path
++import tempfile
++import subprocess
++import sys
++import unittest
++from unittest import mock
++
++try:
++    from remote_hermes import handler
++except ImportError:
++    handler = None
++
++
++NOW = dt.datetime(2026, 11, 29, 4, 0, tzinfo=dt.timezone.utc)
++
++
++def write_runs(path, prefix):
++    for index in range(20):
++        handler.record_event('agent:start', {'session_id': f'{prefix}-{index}'}, path, NOW)
++
++
++class RemoteHermesTest(unittest.TestCase):
++    def setUp(self):
++        self.assertIsNotNone(handler, 'The remote Hermes hook/exporter is not implemented')
++        self.temp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        self.state = self.root / 'state.json'
++
++    def event(self, kind, session='private-session-ABC', seconds=0, **context):
++        return handler.record_event(kind, {'session_id': session, **context}, self.state,
++                                    NOW + dt.timedelta(seconds=seconds))
++
++    def test_lifecycle_keeps_only_safe_metadata_and_never_claims_work_completion(self):
++        private = {'message': 'SECRET-REQUEST', 'response': 'SECRET-RESPONSE',
++                   'tool_names': ['SECRET-TOOL'], 'platform': 'SECRET-PLATFORM',
++                   'user_id': 'SECRET-USER', 'chat_id': 'SECRET-CHANNEL',
++                   'thread_id': 'SECRET-THREAD'}
++        self.assertTrue(self.event('agent:start', **private))
++        first = handler.snapshot(self.state, NOW)
++        run_id = first['sessions'][0]['id']
++        self.assertEqual(first['sessions'][0]['state'], 'working')
++        self.assertEqual(first['events'][0]['type'], 'arrived')
++        self.assertTrue(self.event('agent:step', seconds=30, **private))
++        progress = handler.snapshot(self.state, NOW + dt.timedelta(seconds=30))
++        self.assertEqual(progress['sessions'][0]['observedAt'], '2026-11-29T04:00:30Z')
++        self.assertEqual(len(progress['events']), 1)
++        self.assertTrue(self.event('agent:end', seconds=40, **private))
++        last = handler.snapshot(self.state, NOW + dt.timedelta(seconds=40))
++        self.assertEqual(last['sessions'], [{'id': run_id, 'state': 'ended',
++                          'startedAt': '2026-11-29T04:00:00Z',
++                          'observedAt': '2026-11-29T04:00:40Z',
++                          'endedAt': '2026-11-29T04:00:40Z'}])
++        self.assertEqual([e['type'] for e in last['events']], ['arrived', 'departed'])
++        self.assertEqual(set(last), {'schemaVersion', 'generatedAt', 'sessions', 'events'})
++        for secret in [*private.values(), 'private-session-ABC']:
++            for value in secret if isinstance(secret, list) else [secret]:
++                self.assertNotIn(value, self.state.read_text())
++                self.assertNotIn(value, json.dumps(last))
++        self.assertEqual(self.state.stat().st_mode & 0o777, 0o600)
++
++    def test_missing_start_and_duplicate_end_do_not_fabricate_runs(self):
++        self.assertFalse(self.event('agent:step'))
++        self.assertFalse(self.event('agent:end'))
++        self.assertFalse(self.event('agent:start', session=''))
++        self.assertEqual(handler.snapshot(self.state, NOW)['sessions'], [])
++        self.event('agent:start')
++        self.event('agent:end', seconds=1)
++        before = self.state.read_bytes()
++        self.assertFalse(self.event('agent:end', seconds=2))
++        self.assertEqual(self.state.read_bytes(), before)
++
++    def test_new_run_has_new_identity_and_preserves_earlier_history(self):
++        self.event('agent:start')
++        self.event('agent:end', seconds=2)
++        self.event('agent:start', seconds=10)
++        result = handler.snapshot(self.state, NOW + dt.timedelta(seconds=11))
++        self.assertEqual(len(result['sessions']), 2)
++        self.assertEqual(len({s['id'] for s in result['sessions']}), 2)
++        self.assertEqual({s['state'] for s in result['sessions']}, {'ended', 'working'})
++        self.assertEqual(len(result['events']), 3)
++        self.assertEqual(result['events'], handler.snapshot(self.state, NOW + dt.timedelta(seconds=12))['events'])
++
++    def test_history_is_24_hours_bounded_and_snapshot_does_not_refresh_activity(self):
++        self.event('agent:start')
++        self.event('agent:end', seconds=2)
++        result = handler.snapshot(self.state, NOW + dt.timedelta(hours=2))
++        self.assertEqual(result['generatedAt'], '2026-11-29T06:00:00Z')
++        self.assertEqual(result['sessions'][0]['observedAt'], '2026-11-29T04:00:02Z')
++        self.assertEqual(len(result['events']), 2)
++        expired = handler.snapshot(self.state, NOW + dt.timedelta(hours=25))
++        self.assertEqual(expired['sessions'], [])
++        self.assertEqual(expired['events'], [])
++
++    def test_two_processes_preserve_each_others_updates(self):
++        processes = [multiprocessing.get_context('fork').Process(target=write_runs,
++                     args=(str(self.state), prefix)) for prefix in ('one', 'two')]
++        for process in processes:
++            process.start()
++        for process in processes:
++            process.join(timeout=10)
++            self.assertEqual(process.exitcode, 0)
++        result = handler.snapshot(self.state, NOW)
++        self.assertEqual(len(result['sessions']), 40)
++        self.assertEqual(len(result['events']), 40)
++        self.assertEqual(len({s['id'] for s in result['sessions']}), 40)
++
++    def test_session_event_and_wire_size_limits(self):
++        for index in range(120):
++            self.event('agent:start', session=str(index), seconds=index)
++            self.event('agent:end', session=str(index), seconds=index + 1)
++        result = handler.snapshot(self.state, NOW + dt.timedelta(minutes=5))
++        self.assertEqual(len(result['sessions']), 100)
++        self.assertLessEqual(len(result['events']), 512)
++        self.assertLess(len(json.dumps(result).encode()), 256 * 1024)
++        self.assertTrue({e['sessionId'] for e in result['events']} <= {s['id'] for s in result['sessions']})
++
++    def test_corrupt_state_is_not_overwritten_and_hook_logs_no_context(self):
++        self.state.write_text('{invalid PRIVATE-EXISTING-STATE')
++        before = self.state.read_bytes()
++        with self.assertRaises(ValueError):
++            self.event('agent:start', message='PRIVATE-MESSAGE')
++        self.assertEqual(self.state.read_bytes(), before)
++        with mock.patch.dict(os.environ, {'LCML_ACTIVITY_STATE': str(self.state)}):
++            with self.assertLogs('lcml_office', level='WARNING') as logs:
++                asyncio.run(handler.handle('agent:start', {'session_id': 'PRIVATE-SESSION',
++                                                         'message': 'PRIVATE-MESSAGE'}))
++        self.assertNotIn('PRIVATE', '\n'.join(logs.output))
++        self.assertEqual(self.state.read_bytes(), before)
++
++    def test_schema_invalid_state_is_preserved(self):
++        self.state.write_text(json.dumps({'schemaVersion': 1, 'sessions': 'wrong',
++                                         'events': [], 'sessionRuns': {}}))
++        before = self.state.read_bytes()
++        with self.assertRaises(ValueError):
++            self.event('agent:start')
++        self.assertEqual(self.state.read_bytes(), before)
++
++    def run_snapshot(self):
++        return subprocess.run([sys.executable, handler.__file__, 'snapshot',
++                               '--state', str(self.state)], capture_output=True,
++                              text=True, timeout=3)
++
++    def test_snapshot_cli_is_read_only_and_omits_private_mapping(self):
++        empty = self.run_snapshot()
++        self.assertEqual(empty.returncode, 0, empty.stderr)
++        self.assertEqual(json.loads(empty.stdout)['sessions'], [])
++        self.assertFalse(self.state.exists())
++        self.assertEqual(list(self.root.iterdir()), [])
++        self.event('agent:start')
++        before = self.state.read_bytes()
++        result = self.run_snapshot()
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertEqual(set(json.loads(result.stdout)),
++                         {'schemaVersion', 'generatedAt', 'sessions', 'events'})
++        self.assertNotIn('sessionRuns', result.stdout)
++        self.assertNotIn('private-session-ABC', result.stdout)
++        self.assertEqual(self.state.read_bytes(), before)
++
++    def test_snapshot_cli_corrupt_state_fails_without_contents(self):
++        self.state.write_text('CORRUPT-PRIVATE-STATE')
++        before = self.state.read_bytes()
++        result = self.run_snapshot()
++        self.assertNotEqual(result.returncode, 0)
++        self.assertEqual(result.stdout, '')
++        self.assertNotIn('PRIVATE', result.stderr)
++        self.assertEqual(self.state.read_bytes(), before)
++
++
++if __name__ == '__main__':
++    unittest.main()

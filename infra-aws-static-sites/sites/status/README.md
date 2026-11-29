@@ -4,6 +4,14 @@
 
 `https://status.aws.shdkej.com/#agents`는 Status의 **Agents** 메뉴입니다. 네 층의 기존 AI 사무실을 공통 메뉴 안에서 표시하며, 이전 `/#office`·`/office/`·`/office/index.html`·`/office`와 `/agents/` 주소도 이 메뉴로 연결합니다. 소스·데이터 계약·실행·검증·사무실 단독 배포는 [Office README](dashboard/office/README.md)가 소유합니다. 모바일 전체 보기는 네 층과 층 선택 메뉴를 한 화면에 맞추며, 개별 층의 긴 상세는 스크롤합니다. 수집기 복구 패치는 `patches/lcml-office-collector.patch`입니다. 모니터링 전용 수집 제거와 공유 수집 범위는 아래 운영 절차를 따릅니다.
 
+## 원격 지니 활동 (2026-11-29)
+
+Agents 제품실은 서버 피오(`genie`)와 원격 지니(`genie-remote`, Hermes)를 별도 인물로 표시합니다. 기존 10분 collector가 Tailscale SSH의 전용 forced-command 키로 허용된 상태 JSON만 읽습니다. 개인키는 Ubuntu 로컬에만 두며, 새 공개 API·HTTP 서버·전체 수집 주기 변경은 없습니다. 사무실 브라우저의 30초 재조회는 원천 수집 주기와 다릅니다.
+
+지니의 gateway 대화 시작·활동·응답 종료를 관측하고 최근 24시간 이력 중 최신 8개를 제품실 보드 위에 표시합니다. 응답 종료를 업무 완료로 표시하지 않으며 CLI·cron 및 상세 업무 단계는 현재 gateway adapter 범위 밖입니다. 원격 장애·720초 초과 관측은 지니의 상태 확인 필요로 표시하고 정상 로컬 원천을 유지합니다.
+
+원격 설치 소스는 collector의 `remote_hermes/{HOOK.yaml,handler.py,README.md}`, 읽기·검증은 `hermes_activity.py`입니다. 이 파일과 테스트·manifest 변경은 기존 `patches/lcml-office-collector.patch`에 증분으로 보관합니다. 복구는 이번 증분 역적용, 이전 Office 정적 파일 게시, 원격 훅 제거/백업 복원 후 다른 활성 작업이 없는 시점의 Gateway 재시작입니다. 전용 SSH 공개키 줄만 제거하며 기존 키·개인 상태 기록·크론은 보존합니다. 구현·실제 검증 기록은 KL `source/openclaw-system/docs/LCML_REMOTE_ACTIVITY.md`가 소유합니다.
+
 ## 목적
 
 Space Status 대시보드와 UI 재질 테스트 화면을 보관하는 정적 사이트입니다. 운영 화면과 시각 실험 화면은 서로 다른 경로로 분리합니다.

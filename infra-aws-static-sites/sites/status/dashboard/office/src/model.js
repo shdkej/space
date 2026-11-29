@@ -63,6 +63,13 @@ export const BUILDING = {
 export const timestamp = value => typeof value === 'string' ? Date.parse(value) : NaN;
 const list = value => Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : [];
 const okay = state => ['ok', 'healthy', 'connected'].includes(state);
+const providerSources = { openclaw: 'openclawSessions', codex: 'codexSessions', hermes: 'hermesSessions' };
+function sessionSource(snapshot, session) {
+  const key = providerSources[session?.provider || (session?.resident ? 'openclaw' : '')];
+  // Remote evidence must never inherit a successful local collection.
+  return session?.provider === 'hermes' || snapshot.sources?.[key] ? key : 'sessions';
+}
+function residentSource(resident) { return resident.provider === 'hermes' ? 'hermesSessions' : 'residents'; }
 export function normalizeSnapshot(value) {
   if (!value || value.schemaVersion !== 1 || !Number.isFinite(timestamp(value.observedAt))) return null;
   const result = { ...value, sources: value.sources || {}, strategy: value.strategy || {}, day: value.day || {} };
@@ -80,19 +87,21 @@ export function mergeSnapshot(previous, next, now = Date.now()) {
   if (!previous) return next;
   const sessions = [...next.sessions];
   for (const session of previous.sessions || []) {
-    const source = session.provider === 'codex' ? 'codexSessions' : session.provider === 'openclaw' ? 'openclawSessions' : 'sessions';
-    const sourceKey = next.sources?.[source] ? source : 'sessions';
+    const sourceKey = sessionSource(next, session);
     if (!knownSource(next, sourceKey, now) && !sessions.some(s => s.id === session.id)) sessions.push(session);
   }
-  return { ...next, sessions, residents: !knownSource(next, 'residents', now) && !next.residents.length ? previous.residents || [] : next.residents };
+  const residents = [...next.residents];
+  for (const resident of previous.residents || []) {
+    if (!knownSource(next, residentSource(resident), now) && !residents.some(item => item.agentId === resident.agentId)) residents.push(resident);
+  }
+  return { ...next, sessions, residents };
 }
 export function freshness(snapshot, now = Date.now(), session) {
   if (!snapshot) return { live: false, reason: '수집 대기' };
-  const provider = session?.provider === 'codex' ? 'codexSessions' : session?.provider === 'openclaw' || session?.resident ? 'openclawSessions' : null;
-  const source = (provider && snapshot.sources?.[provider]) || snapshot.sources?.sessions;
-  const partial = !session && source?.state === 'partial' && ['openclawSessions', 'codexSessions'].some(key => knownSource(snapshot, key, now));
+  const source = snapshot.sources?.[sessionSource(snapshot, session)];
+  const partial = !session && source?.state === 'partial' && Object.values(providerSources).some(key => knownSource(snapshot, key, now));
   if (!okay(source?.state) && !partial) return { live: false, reason: '세션 확인 중' };
-  if (session?.resident && (!knownSource(snapshot, 'residents', now) || observationState({ state: 'ok', observedAt: session.residentObservedAt }, now) !== 'ok')) return { live: false, reason: '명단 확인 중' };
+  if (session?.resident && (!knownSource(snapshot, residentSource(session), now) || observationState({ state: 'ok', observedAt: session.residentObservedAt }, now) !== 'ok')) return { live: false, reason: '명단 확인 중' };
   const times = [snapshot.observedAt, source.observedAt, ...(session ? [session.observedAt] : [])].map(timestamp);
   if (times.some(t => !Number.isFinite(t))) return { live: false, reason: '관측 시각 미확인' };
   if (times.some(t => t > now + 60_000)) return { live: false, reason: '관측 시각 확인 중' };
@@ -124,7 +133,7 @@ export function sessionVisual(session, now, tick = 0, event) {
   if (event?.type === 'arrived' || event?.type === 'departed') return { ...base, col: tick % 2, row: 1, label: event.type === 'arrived' ? '출근합니다!' : '퇴근합니다!' };
   if (session.state === 'working' || session.state === 'blocked') return { ...base, col: tick % 4, row: 0, label: session.state === 'blocked' ? '도움 필요' : '작업 중' };
   if (session.state === 'waiting') return { ...base, col: tick % 8 < 6 ? 0 : 1, row: 2, label: '대기 중' };
-  if (session.state === 'idle') return { ...base, col: tick % 8 < 6 ? 0 : 1, row: 2, label: '쉬는 중' };
+  if (session.state === 'idle') return { ...base, col: session.provider === 'hermes' || tick % 8 < 6 ? 0 : 1, row: 2, label: session.provider === 'hermes' ? '대기 중' : '쉬는 중' };
   if (session.state === 'owner') return { ...base, label: '대표 자리' };
   if (session.state === 'reporting') return { ...base, col: 2, row: 1, label: '보고 중' };
   if (session.state === 'ended') return { ...base, label: '종료' };
@@ -201,18 +210,19 @@ export function officeActors(snapshot, eventQueue = [], now = Date.now()) {
   const queued = new Set(eventQueue.map(entry => entry.session.id));
   const available = sessions.filter(s => s.state !== 'ended' || queued.has(s.id));
   const bound = new Set();
-  const rank = ['owner','hj','main','taxops','marketing','design','genie','red'];
+  const rank = ['owner','hj','main','taxops','marketing','design','genie','genie-remote','red'];
   const residents = [...(snapshot.residents || [])].sort((a,b) => rank.indexOf(a.agentId) - rank.indexOf(b.agentId)).map(resident => {
-    const primary = resident.kind !== 'owner' && available.filter(s => s.agentId === resident.agentId && s.provider !== 'codex')
+    const provider = resident.provider || 'openclaw';
+    const primary = resident.kind !== 'owner' && available.filter(s => s.agentId === resident.agentId && (s.provider || 'openclaw') === provider)
       .sort((a,b) => Number(a.state === 'ended') - Number(b.state === 'ended')
         || Number(freshness(snapshot, now, b).live) - Number(freshness(snapshot, now, a).live)
         || Number(!!a.parentId) - Number(!!b.parentId)
         || (timestamp(b.startedAt) || 0) - (timestamp(a.startedAt) || 0))[0];
     if (primary) bound.add(primary.id);
     return {
-      ...primary, ...resident, resident: true, sessionId: primary?.id || null, provider: 'openclaw',
+      ...primary, ...resident, resident: true, sessionId: primary?.id || null, provider,
       residentObservedAt: resident.observedAt,
-      observedAt: primary?.observedAt || snapshot.sources?.openclawSessions?.observedAt || snapshot.sources?.sessions?.observedAt,
+      observedAt: primary?.observedAt || snapshot.sources?.[sessionSource(snapshot, { provider })]?.observedAt,
       state: resident.kind === 'owner' ? 'owner' : primary && primary.state !== 'ended' ? primary.state : 'idle',
     };
   });
@@ -267,6 +277,14 @@ export function metricObservation(metric, source, now = Date.now()) {
   const ownState = observationState(metric, now);
   const sourceState = observationState(source, now);
   return { ...metric, state: okay(ownState) ? sourceState : ownState };
+}
+export function recentActivity(snapshot, floor, now = Date.now()) {
+  const seen = new Set();
+  return (snapshot.activity || []).filter(event => typeof event.id === 'string' && typeof event.label === 'string'
+    && Number(event.floor) === floor && Number.isFinite(timestamp(event.occurredAt))
+    && timestamp(event.occurredAt) <= now && now - timestamp(event.occurredAt) <= 86_400_000)
+    .sort((a, b) => timestamp(b.occurredAt) - timestamp(a.occurredAt) || a.id.localeCompare(b.id))
+    .filter(event => { if (seen.has(event.id)) return false; seen.add(event.id); return true; }).slice(0, 8);
 }
 export function nextRoomLighting(previous, closed, hasFreshEvidence) {
   if (!hasFreshEvidence) return previous || { closed: false, sequence: false };

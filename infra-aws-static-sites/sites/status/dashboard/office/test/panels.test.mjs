@@ -137,3 +137,40 @@ test('owner warns of unavailable provider even without preserved rows and keeps 
   fixture.sessions = [];
   assert.match(render(), /일부 실행 원천 확인 중/);
 });
+
+test('remote recent activity remains readable after execution ends and exposes original event times', () => {
+  const fixture = data({ repositories: [], activity: [
+    { id: 'end', agentId: 'genie-remote', name: '지니 · 원격', floor: 1, label: '응답 종료', occurredAt: at(-90) },
+    { id: 'start', agentId: 'genie-remote', name: '지니 · 원격', floor: 1, label: '실행 시작', occurredAt: at(-180) },
+    { id: 'other', name: '고딘', floor: 2, label: '응답 종료', occurredAt: at(-60) },
+  ], sources: { hermesSessions: { state: 'unknown', observedAt: at(-120) } } });
+  const html = renderToStaticMarkup(createElement(components.RecentActivity, { data: fixture, floor: 1, now }));
+  assert.match(html, /최근 활동/);
+  assert.match(html, /지니 · 원격/);
+  assert.match(html, /응답 종료/);
+  assert.match(html, /dateTime="2026-11-11T11:58:30.000Z"/i);
+  assert.match(html, /지니 상태 확인 필요/);
+  assert.doesNotMatch(html, /고딘|업무 완료/);
+  assert.ok(html.indexOf('응답 종료') < html.indexOf('실행 시작'));
+});
+
+test('product whiteboard puts recent activity directly below its header before connected systems and tasks', () => {
+  const fixture = data({ repositories: [], activity: [{ id: 'end', name: '지니 · 원격', floor: 1, label: '응답 종료', occurredAt: at(-90) }], tasks: [{ id: 'task', floor: 1, title: '제품실 태스크' }] });
+  const html = renderToStaticMarkup(createElement(components.InsightPanel, { data: fixture, floor: 1, now }, createElement(components.Repositories, { data: fixture, now })));
+  assert.match(html, /THE WHITEBOARD[\s\S]*최근 활동[\s\S]*응답 종료[\s\S]*CONNECTED SYSTEMS[\s\S]*제품실 태스크/);
+  assert.equal((html.match(/aria-label="최근 활동"/g) || []).length, 1);
+});
+
+test('remote idle detail says waiting and source failures show last source observation independently', () => {
+  const ok = { state: 'ok', observedAt: at(0) };
+  const fixture = data({ sources: { sessions: ok, hermesSessions: ok } });
+  const session = { id: 'resident:genie-remote', agentId: 'genie-remote', provider: 'hermes', name: '지니 · 원격', floor: 1, resident: true, kind: 'agent', state: 'idle', observedAt: at(0), residentObservedAt: at(0) };
+  const render = () => renderToStaticMarkup(createElement(components.SessionDetail, { session, data: fixture, now, live: true, close() {} }));
+  assert.match(render(), /대기 중 · 실행 중인 작업 없음/);
+  fixture.sources.hermesSessions = { state: 'unknown', observedAt: at(-180) };
+  const html = render();
+  assert.match(html, /상태 확인 필요/);
+  assert.match(html, /원격 관측/);
+  assert.match(html, /11:57/);
+  assert.doesNotMatch(html, /쉬는 중/);
+});

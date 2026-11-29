@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDown, ArrowUpRight, Check, ChevronRight, CircleHelp, Coffee, GitBranch, Layers, RefreshCw } from 'lucide-react';
-import { FLOORS, BUILDING, STAGES, characterAsset, officeActors, actorEvent, normalizeSnapshot, mergeSnapshot, freshness, advanceSnapshot, sessionVisual, waitingVisual, roomIsClosed, metricDisplay, safeLink, elapsed, clockTime, sourceLabel, timestamp, enqueueSessionEvents, advanceSessionEvents, floorOccupancy, runtimeSessionCounts, knownSource, observationState, metricObservation, nextRoomLighting } from './model.js';
+import { FLOORS, BUILDING, STAGES, characterAsset, officeActors, actorEvent, normalizeSnapshot, mergeSnapshot, freshness, advanceSnapshot, sessionVisual, waitingVisual, roomIsClosed, metricDisplay, safeLink, elapsed, clockTime, sourceLabel, timestamp, enqueueSessionEvents, advanceSessionEvents, floorOccupancy, runtimeSessionCounts, knownSource, observationState, metricObservation, nextRoomLighting, recentActivity } from './model.js';
 import './styles.css';
 
 const embedded = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('embedded') === '1';
@@ -51,6 +51,7 @@ function Link({ href, children, className = '' }) {
   const safe = safeLink(href);
   return safe ? <a className={className} href={safe} target="_blank" rel="noreferrer">{children}<ArrowUpRight size={13} /></a> : <span className={className}>{children}</span>;
 }
+const unknownSessionLabel = session => session.provider === 'hermes' ? '상태 확인 필요' : '확인 중';
 function Dot({ live }) { return <span className={`status-dot ${live ? 'live' : ''}`} aria-hidden="true" />; }
 function Empty({ children }) { return <p className="empty-copy">{children}</p>; }
 const taskStatus = value => ({ backlog: '대기', pending: '대기', waiting: '답변 대기', active: '진행 중', working: '진행 중', blocked: '막힘', completed: '완료', done: '완료', cancelled: '취소', archived: '보관', todo: '예정', in_progress: '진행 중' })[value?.toLowerCase()] || '상태 미확인';
@@ -74,13 +75,13 @@ function Actor({ session, question, index, data, now, tick, live, event, selecte
   const pos = positions[index % positions.length];
   const ActorTag = interactive ? 'button' : 'div';
   const direction = event?.type === 'arrived' ? 'arriving' : event?.type === 'departed' ? 'departing' : '';
-  return <ActorTag className={`actor ${direction} ${selected ? 'selected' : ''} ${!canMove ? 'is-frozen' : ''}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--travel-x': `${layout.entrance[0] - pos[0]}cqw`, '--travel-y': layout.building ? `${layout.entrance[1] - pos[1]}cqh` : `${(layout.entrance[1] - pos[1]) * 2 / 3}cqw`, '--actor-accent': ['#a4563d', '#60745b', '#7d6a95', '#557c89'][index % 4] }} onClick={interactive ? () => onSelect(session.id) : undefined} data-actor-id={session.id} data-session-id={session.sessionId || undefined} data-resident={session.resident || undefined} aria-label={`${session.name || session.agentId || '세션'}, ${isOwner ? '대표 자리' : canMove ? visual.label : '확인 중'}`}>
+  return <ActorTag className={`actor ${direction} ${selected ? 'selected' : ''} ${!canMove ? 'is-frozen' : ''}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%`, '--travel-x': `${layout.entrance[0] - pos[0]}cqw`, '--travel-y': layout.building ? `${layout.entrance[1] - pos[1]}cqh` : `${(layout.entrance[1] - pos[1]) * 2 / 3}cqw`, '--actor-accent': ['#a4563d', '#60745b', '#7d6a95', '#557c89'][index % 4] }} onClick={interactive ? () => onSelect(session.id) : undefined} data-actor-id={session.id} data-session-id={session.sessionId || undefined} data-resident={session.resident || undefined} aria-label={`${session.name || session.agentId || '세션'}, ${isOwner ? '대표 자리' : canMove ? visual.label : unknownSessionLabel(session)}`}>
     <span className="sprite" style={{ backgroundImage: `url("${ASSET}${characterAsset(session)}")`, backgroundPosition: `${visual.col * 100 / 3}% ${visual.row * 50}%` }} />
     {visual.sweat && <span className="sweat" aria-label="오래 진행 중">◦</span>}
     {visual.stars && <span key={event?.id} className="stars" aria-label="새 결과 보고">✦ <i>✧</i></span>}
     <span className="actor-label">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>
     {event && <span className="speech">{visual.label}</span>}
-    {!canMove && !isOwner && <span className="actor-unknown">확인 중</span>}
+    {!canMove && !isOwner && <span className="actor-unknown">{unknownSessionLabel(session)}</span>}
   </ActorTag>;
 }
 function sessionCountLabel(occupancy, suffix) {
@@ -175,17 +176,40 @@ function TaskList({ data, floor }) {
   const tasks = data.tasks.filter(t => Number(t.floor) === floor);
   return <section className="task-section"><span className="eyebrow">ON THE DESK</span>{tasks.length ? tasks.slice(0, 5).map(t => <div className="task" key={t.id}><span>{t.title}</span><small>{taskStatus(t.status)}</small></div>) : <Empty>이 층에 연결된 태스크가 없어요.</Empty>}</section>;
 }
+function RecentActivity({ data, floor, now }) {
+  const events = recentActivity(data, floor, now);
+  const remote = floor === 1 && data.sources.hermesSessions;
+  const remoteFresh = remote && knownSource(data, 'hermesSessions', now);
+  return <section className="recent-activity" aria-label="최근 활동">
+    <div className="activity-heading"><h3>최근 활동</h3><span>최근 24시간</span></div>
+    {remote && !remoteFresh && <p className="source-footnote">지니 상태 확인 필요 · 마지막 원격 관측 {clockTime(remote.observedAt, data.day.timeZone)}</p>}
+    {events.length ? <ol>{events.map(event => <li key={event.id}>
+      <time dateTime={event.occurredAt} title={`${elapsed(event.occurredAt, now)} 전`}>{clockTime(event.occurredAt, data.day.timeZone)}</time>
+      <div><span>{event.name || event.agentId || '에이전트'}</span><p>{event.label}</p></div>
+    </li>)}</ol> : <Empty>최근 24시간에 기록된 활동이 없어요.</Empty>}
+  </section>;
+}
+function InsightPanel({ data, floor, now, children }) {
+  return <aside className="insight-panel" id="insight-panel" aria-label="화이트보드 상세">
+    <div className="panel-top"><span>THE WHITEBOARD</span><span>0{floor} / 04</span></div>
+    {floor === 1 && <RecentActivity data={data} floor={floor} now={now} />}
+    {children}
+    <div className="insight-footer"><Coffee size={15} strokeWidth={1.3} /><span>여유가 생기는 쪽으로.</span></div>
+  </aside>;
+}
 function SessionDetail({ session, data, now, live, close }) {
   const visual = sessionVisual(session, now);
   const fresh = live && freshness(data, now, session).live;
+  const remote = session.provider === 'hermes';
   const parent = data.sessions.find(s => s.id === session.parentId);
-  if (session.resident && !session.sessionId) return <><button className="back-to-board" onClick={close}><ArrowDown size={14} /> 화이트보드로</button><div className="panel-heading"><span className="eyebrow">{session.kind === 'owner' ? 'THE OWNER' : 'RESIDENT AGENT'}</span><h2>{session.name}</h2><p>{session.kind === 'owner' ? '대표 자리' : fresh ? '쉬는 중 · 실행 중인 작업 없음' : '활동 확인 중'}</p></div><p className="session-task">{session.kind === 'owner' ? '회사의 방향을 결정하는 자리입니다. 접속 상태를 나타내지는 않습니다.' : session.role || '이 공간에 등록된 에이전트입니다.'}</p><dl className="session-facts"><div><dt>담당 공간</dt><dd>{session.floor}F · {FLOORS.find(f => f.id === session.floor)?.name}</dd></div><div><dt>명단 관측</dt><dd>{clockTime(session.residentObservedAt, data.day.timeZone)}</dd></div></dl></>;
-  return <><button className="back-to-board" onClick={close}><ArrowDown size={14} /> 화이트보드로</button><div className="panel-heading"><span className="eyebrow">OBSERVED SESSION</span><h2>{session.name || session.agentId}</h2><p><Dot live={fresh} />{fresh ? visual.label : '확인 중'}</p></div><p className="session-task">{session.taskLabel || '공개된 작업 요약이 없어요.'}</p><dl className="session-facts"><div><dt>실행 시간</dt><dd>{elapsed(session.startedAt, now)}</dd></div><div><dt>마지막 관측</dt><dd>{clockTime(session.observedAt, data.day.timeZone)}</dd></div><div><dt>담당 공간</dt><dd>{session.floor}F · {FLOORS.find(f => f.id === session.floor)?.name}</dd></div>{parent && <div><dt>상위 세션</dt><dd>{parent.name || parent.agentId}</dd></div>}</dl>{!fresh && <p className="source-footnote">새 증거를 받을 때까지 마지막 동작을 멈춥니다.</p>}</>;
+  const remoteObservation = remote && <div><dt>원격 관측</dt><dd>{clockTime(data.sources.hermesSessions?.observedAt, data.day.timeZone)}</dd></div>;
+  if (session.resident && !session.sessionId) return <><button className="back-to-board" onClick={close}><ArrowDown size={14} /> 화이트보드로</button><div className="panel-heading"><span className="eyebrow">{session.kind === 'owner' ? 'THE OWNER' : remote ? 'REMOTE AGENT' : 'RESIDENT AGENT'}</span><h2>{session.name}</h2><p>{session.kind === 'owner' ? '대표 자리' : fresh ? `${remote ? '대기 중' : '쉬는 중'} · 실행 중인 작업 없음` : remote ? '상태 확인 필요' : '활동 확인 중'}</p></div><p className="session-task">{session.kind === 'owner' ? '회사의 방향을 결정하는 자리입니다. 접속 상태를 나타내지는 않습니다.' : session.role || '이 공간에 등록된 에이전트입니다.'}</p><dl className="session-facts"><div><dt>담당 공간</dt><dd>{session.floor}F · {FLOORS.find(f => f.id === session.floor)?.name}</dd></div>{remoteObservation || <div><dt>명단 관측</dt><dd>{clockTime(session.residentObservedAt, data.day.timeZone)}</dd></div>}</dl></>;
+  return <><button className="back-to-board" onClick={close}><ArrowDown size={14} /> 화이트보드로</button><div className="panel-heading"><span className="eyebrow">OBSERVED SESSION</span><h2>{session.name || session.agentId}</h2><p><Dot live={fresh} />{fresh ? visual.label : unknownSessionLabel(session)}</p></div><p className="session-task">{session.taskLabel || '공개된 작업 요약이 없어요.'}</p><dl className="session-facts"><div><dt>실행 시간</dt><dd>{elapsed(session.startedAt, now)}</dd></div><div><dt>{remote ? '마지막 활동' : '마지막 관측'}</dt><dd>{clockTime(session.observedAt, data.day.timeZone)}</dd></div>{remoteObservation}<div><dt>담당 공간</dt><dd>{session.floor}F · {FLOORS.find(f => f.id === session.floor)?.name}</dd></div>{parent && <div><dt>상위 세션</dt><dd>{parent.name || parent.agentId}</dd></div>}</dl>{!fresh && <p className="source-footnote">새 증거를 받을 때까지 마지막 동작을 멈춥니다.</p>}</>;
 }
 function SessionList({ data, floor, select, now, live, eventQueue = [] }) {
   const sessions = floorOccupancy(data, eventQueue, floor, now).sessions;
   if (!sessions.length) return null;
-  return <details className="session-directory"><summary>이 공간의 사람들 <span>{sessions.length}</span></summary>{sessions.map(session => <button key={session.id} onClick={() => select(session.id)}><span>{session.name || session.agentId || '실행 세션'}</span><small>{session.kind === 'owner' ? '대표 자리' : live && freshness(data, now, session).live ? sessionVisual(session, now).label : '확인 중'}</small><ChevronRight size={12} /></button>)}</details>;
+  return <details className="session-directory"><summary>이 공간의 사람들 <span>{sessions.length}</span></summary>{sessions.map(session => <button key={session.id} onClick={() => select(session.id)}><span>{session.name || session.agentId || '실행 세션'}</span><small>{session.kind === 'owner' ? '대표 자리' : live && freshness(data, now, session).live ? sessionVisual(session, now).label : unknownSessionLabel(session)}</small><ChevronRight size={12} /></button>)}</details>;
 }
 function BuildingFloor({ floor, data, now, tick, live, eventQueue, project, thresholds, go }) {
   const occupancy = floorOccupancy(data, eventQueue, floor.id, now);
@@ -249,12 +273,12 @@ function App() {
         {overview ? <Overview data={data} live={live} go={go} now={now} tick={reducedMotion ? 0 : tick} eventQueue={eventQueue} thresholds={thresholds} project={project} /> : <OfficeScene floor={floor} data={data} now={now} tick={reducedMotion ? 0 : tick} live={live} eventQueue={eventQueue} selected={selected} select={setSelected} project={project} direction={direction} thresholds={thresholds} />}
         {!overview && <div className="room-bottom"><div><Dot live={live} /><span>{live ? '관측된 상태' : '확인 중'} <em>·</em> {live ? `${occupancy.residentCount}명 상주 · ${sessionCountLabel(occupancy, '개 실행 세션')}` : '세션 미확인'}</span></div><button onClick={() => document.getElementById('insight-panel')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })}>화이트보드 자세히 <ArrowUpRight size={14} /></button></div>}
       </main>
-      {!overview && <aside className="insight-panel" id="insight-panel" aria-label="화이트보드 상세"><div className="panel-top"><span>THE WHITEBOARD</span><span>0{floor} / 04</span></div>{session ? <SessionDetail session={session} data={data} now={now} live={live} close={() => setSelected(null)} /> : floor === 1 ? <Repositories data={data} now={now} /> : floor === 2 ? <Metrics data={data} project={project} setProject={setProject} now={now} /> : floor === 3 ? <Strategy data={data} /> : <Owner data={data} now={now} thresholds={thresholds} setThresholds={setThresholds} />}<SessionList data={data} floor={floor} select={setSelected} now={now} live={live} eventQueue={eventQueue} /><div className="insight-footer"><Coffee size={15} strokeWidth={1.3} /><span>여유가 생기는 쪽으로.</span></div></aside>}
+      {!overview && <InsightPanel data={data} floor={floor} now={now}>{session ? <SessionDetail session={session} data={data} now={now} live={live} close={() => setSelected(null)} /> : floor === 1 ? <Repositories data={data} now={now} /> : floor === 2 ? <Metrics data={data} project={project} setProject={setProject} now={now} /> : floor === 3 ? <Strategy data={data} /> : <Owner data={data} now={now} thresholds={thresholds} setThresholds={setThresholds} />}<SessionList data={data} floor={floor} select={setSelected} now={now} live={live} eventQueue={eventQueue} /></InsightPanel>}
     </div>
     <footer className="page-footer"><span>LCML OFFICE <i>—</i> A SMALL COMPANY, A FULLER LIFE.</span><span>관측 {feed?.observedAt ? `${elapsed(feed.observedAt, now)} 전` : '대기 중'}<i>·</i> 시간대 {data.day.timeZone || 'Asia/Seoul'}</span></footer>
   </div>;
 }
-export { Metrics, Strategy, Owner, OfficeScene, Repositories, Overview };
+export { Metrics, Strategy, Owner, OfficeScene, Repositories, Overview, SessionDetail, RecentActivity, InsightPanel };
 if (typeof document !== 'undefined') {
   if (!embedded) window.location.replace('/#agents');
   else createRoot(document.getElementById('root')).render(<App />);

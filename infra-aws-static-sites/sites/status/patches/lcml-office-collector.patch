@@ -5285,3 +5285,147 @@ index 0000000..74ee917
 -- 
 2.43.0
 
+
+From 4515b0a79cf49a64cf71383fa99ea7943b2648cf Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Sun, 29 Nov 2026 14:30:01 +0000
+Subject: [PATCH] fix(office): observe native gateway lifecycle starts
+
+---
+ README.md                      |  5 +++
+ collector/office.py            | 22 +++++++++++--
+ collector/tests/test_office.py | 60 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 84 insertions(+), 3 deletions(-)
+
+diff --git a/README.md b/README.md
+index 1946091..3374142 100644
+--- a/README.md
++++ b/README.md
+@@ -14,6 +14,11 @@ OpenClaw 상태를 공개 Status의 System·Agents·Loop와 LCML 사무실에 
+ - 소스 배포는 Space `patches/lcml-office-collector.patch`의 마지막 증분입니다. 복구는 이 증분을 역적용하고 `systemctl --user disable --now office-activity.timer` 후 이전 Office 화면을 게시합니다. 현재 화면에서 빠른 피드만 끊으면 상태 확인 중으로 정지하므로 화면도 함께 복구합니다. 기존 10분 수집과 업무 크론은 유지합니다.
+ 
+ 
++
++### 네이티브 실행 시작 판정
++
++일반 Gateway/CLI 실행 시작은 런타임이 `status`·`endedAt`을 지우고 `lifecycleRunId`·`startedAt`을 기록합니다. `collect_sessions`는 `status`가 없을 때 `activeWriterRunId == lifecycleRunId`, 유효한 시작, 종료·중단 없음 조건을 함께 확인해 작업 중으로 판정합니다. 종료 후 남는 writer 값이나 일반 메시지의 `updatedAt`·`lastInteractionAt`만으로 실행을 만들지 않습니다. 현재 실행 이후의 활동 시각이 없으면 시작 시각을 쓰고 720초가 지나면 확인 중으로 전환합니다. 실제 기술 점검에서 종료만 보이고 시작이 빠졌던 사례를 재현한 뒤 이 조건을 추가했습니다.
++
+ - 저장 위치: `/home/ubuntu/workspace/space/infra-aws-static-sites/sites/status/system-dashboard` (수집기 코드·설정·운영 문서)
+ 
+ - 설계: `docs/2026-07-04-system-dashboard-design.md`
+diff --git a/collector/office.py b/collector/office.py
+index 9fdee2f..de87ff2 100644
+--- a/collector/office.py
++++ b/collector/office.py
+@@ -253,6 +253,8 @@ def collect_sessions(settings, now):
+                        json_extract(entry_json,'$.endedAt') AS run_end,
+                        json_extract(entry_json,'$.lastActivityAt') AS run_activity,
+                        json_extract(entry_json,'$.activeWriterRunId') AS writer,
++                       json_extract(entry_json,'$.lifecycleRunId') AS lifecycle_run,
++                       json_extract(entry_json,'$.abortedLastRun') AS aborted,
+                        json_extract(entry_json,'$.lastRunId') AS last_run,
+                        last_activity_at, session_started_at
+                   FROM session_nodes''')
+@@ -264,11 +266,25 @@ def collect_sessions(settings, now):
+                 parent = row['parent_session_key'] or window.get('parent_session_key')
+                 if parent and parent != key:
+                     parents[key] = parent
+-                candidates.append({'key': key, 'agent': path.parts[-3], 'status': row['run_status'],
++                status = row['run_status']
++                activity = row['run_activity'] or row['last_activity_at']
++                start = timestamp(row['run_start'])
++                # Native gateway turns intentionally clear status/endedAt on start.
++                # lifecycleRunId identifies that live run; activeWriterRunId alone
++                # remains after completion and therefore is not execution evidence.
++                # Do not use updatedAt/lastInteractionAt: ordinary entry edits and
++                # incoming messages can refresh them without agent execution.
++                if (status is None and isinstance(row['writer'], str) and row['writer']
++                        and row['writer'] == row['lifecycle_run'] and start and start <= now
++                        and row['run_end'] is None and not row['aborted']):
++                    status = 'running'
++                    activity = max([start] + [observed for value in (row['run_activity'], row['last_activity_at'])
++                                              if (observed := timestamp(value)) and observed >= start])
++                candidates.append({'key': key, 'agent': path.parts[-3], 'status': status,
+                                    'start': row['run_start'] or window.get('started_at') or row['session_started_at'],
+                                    'end': row['run_end'] or window.get('ended_at'),
+-                                   'activity': row['run_activity'] or row['last_activity_at'],
+-                                   'run': row['last_run'] if row['run_status'] in TERMINAL else row['writer']})
++                                   'activity': activity,
++                                   'run': row['last_run'] if status in TERMINAL else row['writer']})
+             successes += 1
+         except (OSError, sqlite3.Error, ValueError):
+             failures += 1
+diff --git a/collector/tests/test_office.py b/collector/tests/test_office.py
+index 6f185ed..ca36f42 100644
+--- a/collector/tests/test_office.py
++++ b/collector/tests/test_office.py
+@@ -221,6 +221,66 @@ class OfficeTest(unittest.TestCase):
+         self.assertEqual(sessions[0]['state'], 'unknown')
+         self.assertEqual(events, [])
+ 
++    def test_native_lifecycle_without_status_or_activity_exposes_real_run_start(self):
++        self.database([('native', {'startedAt': ms(-1), 'activeWriterRunId': 'native-run',
++                                  'lifecycleRunId': 'native-run', 'abortedLastRun': False,
++                                  'updatedAt': ms(), 'lastInteractionAt': ms()})])
++        sessions, events, source = office.collect_sessions(self.settings, NOW)
++        self.assertEqual(source['state'], 'ok')
++        self.assertEqual(len(sessions), 1)
++        self.assertEqual(sessions[0]['state'], 'working')
++        self.assertEqual(sessions[0]['startedAt'], '2026-11-11T11:59:00Z')
++        self.assertEqual(sessions[0]['observedAt'], '2026-11-11T11:59:00Z')
++        self.assertEqual([e['type'] for e in events], ['arrived'])
++        self.assertNotIn('native-run', json.dumps((sessions, events)))
++
++    def test_native_lifecycle_ignores_previous_run_activity_before_new_start(self):
++        self.database([('native', {'startedAt': ms(-1), 'lastActivityAt': ms(-30),
++                                  'activeWriterRunId': 'run-b', 'lifecycleRunId': 'run-b'})])
++        sessions, events, _ = office.collect_sessions(self.settings, NOW)
++        self.assertEqual(len(sessions), 1)
++        self.assertEqual(sessions[0]['state'], 'working')
++        self.assertEqual(sessions[0]['observedAt'], '2026-11-11T11:59:00Z')
++        self.assertEqual([e['type'] for e in events], ['arrived'])
++
++    def test_stale_native_lifecycle_is_unknown_despite_recent_interaction_and_update(self):
++        self.database([('native', {'startedAt': ms(-20), 'activeWriterRunId': 'native-run',
++                                  'lifecycleRunId': 'native-run', 'updatedAt': ms(),
++                                  'lastInteractionAt': ms()})])
++        sessions, events, _ = office.collect_sessions(self.settings, NOW)
++        self.assertEqual(len(sessions), 1)
++        self.assertEqual(sessions[0]['state'], 'unknown')
++        self.assertEqual(sessions[0]['observedAt'], '2026-11-11T11:40:00Z')
++        self.assertEqual(events, [])
++
++    def test_writer_without_matching_live_lifecycle_is_never_working(self):
++        base = {'startedAt': ms(-1), 'lastActivityAt': ms(), 'activeWriterRunId': 'writer',
++                'updatedAt': ms(), 'lastInteractionAt': ms()}
++        self.database([('writer-only', base),
++                       ('mismatch', dict(base, lifecycleRunId='other-run')),
++                       ('aborted', dict(base, lifecycleRunId='writer', abortedLastRun=True)),
++                       ('ended-no-status', dict(base, lifecycleRunId='writer', endedAt=ms())),
++                       ('future', dict(base, lifecycleRunId='writer', startedAt=ms(1)))])
++        sessions, events, _ = office.collect_sessions(self.settings, NOW)
++        self.assertTrue(all(s['state'] == 'unknown' for s in sessions))
++        self.assertEqual(events, [])
++
++    def test_native_terminal_status_wins_over_lingering_writer_and_matches_start_event(self):
++        p = self.database([('native', {'startedAt': ms(-2), 'activeWriterRunId': 'native-run',
++                                      'lifecycleRunId': 'native-run'})])
++        before, started, _ = office.collect_sessions(self.settings, NOW)
++        ended = {'startedAt': ms(-2), 'endedAt': ms(-1), 'status': 'done',
++                 'activeWriterRunId': 'native-run', 'lastRunId': 'native-run'}
++        with sqlite3.connect(p) as conn:
++            conn.execute('update session_nodes set entry_json=? where session_key=?',
++                         (json.dumps(ended), 'native'))
++        after, events, _ = office.collect_sessions(self.settings, NOW)
++        self.assertEqual(len(before), 1)
++        self.assertEqual(after[0]['id'], before[0]['id'])
++        self.assertEqual(after[0]['state'], 'ended')
++        self.assertEqual({e['type'] for e in events}, {'arrived', 'reported', 'departed'})
++        self.assertEqual(next(e for e in events if e['type'] == 'arrived'), started[0])
++
+     def test_stale_working_is_unknown_but_started_at_is_preserved(self):
+         self.database([('fresh', {'status': 'running', 'startedAt': ms(-45), 'lastActivityAt': ms(-1), 'activeWriterRunId': 'run-a'}),
+                        ('stale', {'status': 'running', 'startedAt': ms(-50), 'lastActivityAt': ms(-13), 'activeWriterRunId': 'run-b'})])
+-- 
+2.43.0
+

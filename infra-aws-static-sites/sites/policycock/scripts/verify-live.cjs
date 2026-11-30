@@ -133,10 +133,24 @@ function listFiles(dir=dist,prefix=''){
     for(const p of policies){
       await page.locator(`[data-policy="${p.id}"]`).click();
       assert.equal(await page.locator('#detail-title').textContent(),p.title);
-      assert.equal(await page.locator('#detail-links a').first().getAttribute('href'),p.source);
+      assert.equal(await page.locator('#detail-links a').count(),2,'related references remain while source observation provenance is missing');
+      assert.equal(await page.locator('#detail-links a').evaluateAll((nodes,source)=>nodes.some(node=>node.href===source),p.source),false,'legacy source URL is not linked without phrase/time provenance');
+      assert.match(await page.locator('#source-note').textContent(),/관측 시각·문구가 기록되지 않아/);
+      await page.locator('#timeline-events button').first().click();
+      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy timeline source stays unknown/incomplete');
+      assert.equal(await page.locator('.event-source-link').count(),0);
+      assert.match(await page.locator('#event-source-rows').textContent(),/근거 상태 미확인/,'legacy source URL is not a reported observation');
       await page.keyboard.press('Escape');
     }
-    pass('정책 10건 상세와 원문 링크 전수');
+    pass('정책 10건 상세 및 legacy 출처의 unknown fallback 전수');
+    await page.setViewportSize({width:375,height:812});
+    await page.locator('[data-policy="lee"]').click();
+    await page.locator('#timeline-events button').first().click();
+    await page.locator('#event-provenance-empty').scrollIntoViewIfNeeded();
+    assert.equal(await page.locator('#event-provenance-empty').isVisible(),true);
+    if(isProduction)await page.screenshot({path:path.join(root,'qa/live-policy-detail-source-fallback-375.png')});
+    pass('375px 라이브 상세 화면의 실제 legacy 출처 unknown 안내');
+    await page.keyboard.press('Escape');
     await page.locator('[data-policy=lee]').click();
     await page.locator('#save-policy').click();
     await page.keyboard.press('Escape');

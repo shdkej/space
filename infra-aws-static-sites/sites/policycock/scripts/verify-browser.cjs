@@ -132,6 +132,7 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
         assert.equal(await page.locator('.event-source-link').count(),0);
         assert.match(await page.locator('#event-source-rows').textContent(),/관측 시각 미기록/);
         assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy URL-only evidence is explicitly incomplete');
+        assert.match(await page.locator('#event-source-rows').textContent(),/근거 상태 미확인/,'legacy URL does not imply a reported observation');
         assert.equal(await page.locator('#timeline-prev').isDisabled(),index===0);
         assert.deepEqual(await page.locator('#change-overview dd').allTextContents(),summaries);
       }

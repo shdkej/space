@@ -125,7 +125,7 @@ function completeSourceRecord(record){
 function sourceRowsFor(event){
   if(Array.isArray(event?.sources))return event.sources;
   if(event?.url||event?.sourceLabel||event?.sourcePhrase||event?.observedAtKst){
-    return [{label:event.sourceLabel||'',url:event.url||'',phrase:event.sourcePhrase||'',observedAtKst:event.observedAtKst||'',evidenceStatus:event.evidenceStatus||'reported_unverified'}];
+    return [{label:event.sourceLabel||'',url:event.url||'',phrase:event.sourcePhrase||'',observedAtKst:event.observedAtKst||'',evidenceStatus:event.evidenceStatus||''}];
   }
   return [];
 }

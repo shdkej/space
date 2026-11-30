@@ -19,7 +19,7 @@ npm run build:office
 npx vite --config vite.office.config.js
 ```
 
-빌드는 `../dist/office/`만 교체합니다. 배포는 상위 Status README의 기존 S3/CloudFront 경로를 사용합니다. 통합 로컬 확인은 `npm run build:all` 후 `../dist/`를 HTTP로 제공하고 `/#agents`를 엽니다. 이전 `/office/`는 공통 메뉴로 이동하고 `/office/?embedded=1`은 내장 화면 진입점입니다. Office만 개발할 때는 `/office/?embedded=1`을 열며 같은 출처의 `/office-live.json`이 필요합니다. 실행 환경의 자격증명이나 수집 원천에 브라우저가 직접 접근하지 않습니다.
+빌드는 `../dist/office/`만 교체합니다. 사무실 단독 게시에서는 새 JS/CSS와 `office/index.html`을 올리고, 내장 진입점이 읽는 S3 객체 키 `office/`에도 같은 HTML을 `aws s3api put-object --key 'office/' --body <index.html>`로 지정해 게시합니다. `aws s3 cp <index.html> s3://<bucket>/office/`는 `office/index.html`만 갱신하므로 이 객체의 대체 명령이 아닙니다. CDN `/office/*` 무효화 뒤 `/office/?embedded=1`과 `/office/index.html`의 HTML·자산 해시를 함께 대조합니다. 배포는 상위 Status README의 기존 S3/CloudFront 경로를 사용합니다. 통합 로컬 확인은 `npm run build:all` 후 `../dist/`를 HTTP로 제공하고 `/#agents`를 엽니다. 이전 `/office/`는 공통 메뉴로 이동하고 `/office/?embedded=1`은 내장 화면 진입점입니다. Office만 개발할 때는 `/office/?embedded=1`을 열며 같은 출처의 `/office-live.json`이 필요합니다. 실행 환경의 자격증명이나 수집 원천에 브라우저가 직접 접근하지 않습니다.
 
 2026-11-28 표시 이름을 **피오**로 맞췄습니다. 상주 인원·실행 세션 이름은 수집기 manifest와 `collector/office.py`, 제품실 리더는 `src/model.js`에서 같은 이름을 사용합니다. 내부 `agentId: genie`와 해당 스프라이트 경로는 유지합니다.
 

@@ -10,7 +10,7 @@
 | Lambda | `/home/ubuntu/workspace/services/<service>/`의 독립 Git 저장소 | IAM, Lambda/API Gateway/Function URL, CloudFront 연결 Terraform | 서비스 저장소에서 테스트·패키징 → Space Terraform이 버전된 artifact를 배포 |
 | Next.js | `/home/ubuntu/workspace/apps/<app>/`의 독립 Git 저장소 | 이미지 참조, Kubernetes Deployment/Service/Ingress, Argo CD 선언 | 앱 저장소에서 이미지 build/push → Space GitOps 변경 → Argo CD sync |
 
-`space/infra-aws-static-sites/lambda/`, `space/apps/`에 남아 있는 코드와 앱은 레거시 배치입니다. 새 Lambda·Next.js를 추가하거나 기존 항목을 실질적으로 수정할 때는 코드·테스트·패키지 잠금·Dockerfile·서비스 README를 독립 저장소로 먼저 구성하고, Space에는 배포 선언만 남깁니다. 이 분리와 이전 준비는 배포 작업을 맡은 SAM의 완료 책임입니다.
+`space/infra-aws-static-sites/lambda/`, `space/apps/`에 남아 있는 코드와 앱은 레거시 배치입니다. 새 Lambda·Next.js를 추가하거나 기존 항목을 실질적으로 수정할 때는 코드·테스트·패키지 잠금·Dockerfile·서비스 README를 독립 저장소로 먼저 구성하고, Space에는 배포 선언만 남깁니다. 이 분리와 이전 준비는 배포 작업을 맡은 SAM의 완료 책임입니다. 서비스 README에는 목적, 로컬 실행·빌드·테스트·배포 계약과 표준 실행 명령을 남깁니다.
 
 ## 1. 정적 사이트 — Space 안에서 완료
 
@@ -20,6 +20,8 @@
 2. `infra-aws-static-sites/`에서 `terraform init` → `terraform plan` → 승인된 `terraform apply`로 S3/CloudFront/Route53을 만듭니다.
 3. `infra-aws-static-sites/sites/<app>/dist/`에 배포할 정적 파일을 둡니다.
 4. `main`/`master` push로 GitHub Actions가 변경된 `dist/`를 S3에 동기화하고 CloudFront를 무효화합니다. 수동 배포가 필요하면 정본 README의 `aws s3 sync`와 invalidation 절차를 따릅니다.
+
+기존 Space 서비스의 승인된 범위 안에서 안전한 배포 방법을 고르고 실행하는 책임은 실행 오너에게 위임됩니다. 공유 버킷에서는 전체 `sync --delete`보다 변경 객체만 게시할 수 있는 경로를 우선하고, 다른 작성자의 경로·데이터·API·타 사이트 보존을 확인합니다. 이 위임은 비용·권한 변경, 금지된 삭제나 새 서비스 공개를 포함하지 않습니다.
 
 ## 2. Lambda — 독립 서비스 코드, Space는 인프라 배포
 

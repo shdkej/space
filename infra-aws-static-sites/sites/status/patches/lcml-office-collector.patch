@@ -6998,3 +6998,82 @@ index 0000000..41be97c
 -- 
 2.43.0
 
+From 73e311456d64b24c9e19ea3a14b0db2a8d93a3dd Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 21:08:52 +0000
+Subject: [PATCH] Preserve unreviewed remote hook changes during output counter
+ installation
+
+---
+ collector/remote_hermes/README.md                | 6 ++++--
+ collector/remote_hermes/install_output_counts.py | 7 +++++++
+ collector/tests/test_output_counts.py            | 4 ++++
+ 3 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/collector/remote_hermes/README.md b/collector/remote_hermes/README.md
+index 0d9899a..a84a4d8 100644
+--- a/collector/remote_hermes/README.md
++++ b/collector/remote_hermes/README.md
+@@ -23,6 +23,8 @@ python3 install_output_counts.py --workspace /home/sam/workspace
+ 백업한 다음 원자 교체합니다. 실제 snapshot의 `status: ok`를 확인하며 실패하면 이전
+ 세 파일로 복구합니다. 출력에는 백업 경로·소스 SHA256·날짜별 개수만 포함합니다.
+ 원격 운영자의 설치 영수증과 서버의 제한된 SSH 직접 조회가 둘 다 필요합니다.
++설치된 handler가 검토한 이전/현재 버전의 SHA256과 다르면 덮어쓰지 않고 중단합니다.
++원격에 별도 수정이 있다면 그 diff를 보존·검토한 후 설치 소스를 통합해야 합니다.
+ 
+ 수동 복구는 설치 출력의 백업 폴더에서 이전 handler와 설정/모듈을 복원합니다.
+ 이전 설정이 없었다면 `output-counts-workspace.json`만 백업 위치로 옮기면 파일 집계가
+@@ -101,8 +103,8 @@ or testing these files.
+ - Only the SHA-256 hash of the runtime session ID enters the private correlation
+   map. Message/response bodies, tool names/arguments/results, user/channel/thread
+   IDs, and other context fields are never copied into state or exported.
+-- Snapshot output contains only `schemaVersion: 1`, `generatedAt`, `sessions`,
+-  and `events`. Session fields are `id`, `state`, `startedAt`, `observedAt`,
++- Snapshot output contains `schemaVersion: 1`, `generatedAt`, `sessions`,
++  and `events`, plus optional `outputCounts` after the explicit installation above. Session fields are `id`, `state`, `startedAt`, `observedAt`,
+   `endedAt`; event fields are `id`, `sessionId`, `type`, `occurredAt`.
+ - Snapshot generation changes no state and does not refresh activity timestamps.
+   Missing state exports a valid empty snapshot. Corrupt state produces no stdout,
+diff --git a/collector/remote_hermes/install_output_counts.py b/collector/remote_hermes/install_output_counts.py
+index c4682c2..e7a5a8c 100644
+--- a/collector/remote_hermes/install_output_counts.py
++++ b/collector/remote_hermes/install_output_counts.py
+@@ -10,6 +10,8 @@ import shutil
+ import subprocess
+ import tempfile
+ 
++PREVIOUS_HANDLER_SHA256 = '9d3de6f3be32830f99fba3cd4bb8d34fb18dde5aafea7cf0687b915a71458af4'
++
+ 
+ def install(source, target):
+     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+@@ -35,6 +37,11 @@ def main():
+         counter = source / 'output_counts.py'  # Flat release bundle.
+     files = {'output_counts.py': counter.read_bytes(), 'handler.py': (source / 'handler.py').read_bytes(),
+              'output-counts-workspace.json': (json.dumps({'workspace': str(workspace)}) + '\n').encode()}
++    if target.resolve() != target or any((target / name).is_symlink() for name in files):
++        parser.error('symlink installation targets are not supported')
++    installed_hash = hashlib.sha256((target / 'handler.py').read_bytes()).hexdigest()
++    if installed_hash not in {PREVIOUS_HANDLER_SHA256, hashlib.sha256(files['handler.py']).hexdigest()}:
++        parser.error('installed handler differs from reviewed versions; preserve and review its changes first')
+     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+     backup = Path.home() / '.hermes/backups' / ('output-counts-' + stamp)
+     backup.mkdir(parents=True, mode=0o700)
+diff --git a/collector/tests/test_output_counts.py b/collector/tests/test_output_counts.py
+index 41be97c..e6927fc 100644
+--- a/collector/tests/test_output_counts.py
++++ b/collector/tests/test_output_counts.py
+@@ -144,6 +144,10 @@ class OutputCountsTests(unittest.TestCase):
+         proc = subprocess.run([*args[:-1], str(bad)], env=env, capture_output=True, text=True)
+         self.assertNotEqual(proc.returncode, 0)
+         self.assertEqual({p.name: p.read_bytes() for p in target.iterdir() if p.is_file()}, before)
++        (target / "handler.py").write_text("# unrelated remote change\n")
++        proc = subprocess.run(args, env=env, capture_output=True, text=True)
++        self.assertNotEqual(proc.returncode, 0)
++        self.assertEqual((target / "handler.py").read_text(), "# unrelated remote change\n")
+ 
+ 
+ if __name__ == "__main__":
+-- 
+2.43.0
+

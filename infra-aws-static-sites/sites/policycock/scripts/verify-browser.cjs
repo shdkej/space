@@ -89,7 +89,9 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
     for(const policy of policies){
       await page.locator(`[data-policy="${policy.id}"]`).click();
       assert.equal(await page.locator('#detail-title').textContent(),policy.title);
-      assert.equal(await page.locator('#detail-links a').first().getAttribute('href'),policy.source);
+      assert.equal(await page.locator('#detail-links a').count(),2,'only related references remain while the source row lacks observed provenance');
+      assert.notEqual(await page.locator('#detail-links a').evaluateAll((nodes,source)=>nodes.map(n=>n.href).includes(source),policy.source),true);
+      assert.match(await page.locator('#source-note').textContent(),/관측 시각·문구가 기록되지 않아/);
       const timeline=page.locator('#timeline-events');
       const cards=timeline.locator('li');
       assert.ok(await cards.count()>=3,policy.id+' timeline history');
@@ -113,10 +115,10 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
       await page.locator('#timeline-next').click();
       if(policy.id==='moon'){
         assert.equal(await page.locator('#event-date').innerText(),'2026.04');
-        assert.equal(await page.locator('#event-kind').innerText(),'최근 기록');
+        assert.equal(await page.locator('#event-kind').innerText(),'마지막 자료 기록');
         await page.locator('#timeline-next').click();
-        assert.equal(await stars.last().locator('.timeline-date').innerText(),'2027 · 예정');
-        assert.equal(await page.locator('#event-kind').innerText(),'시행 확정');
+        assert.equal(await stars.last().locator('.timeline-date').innerText(),'2027 · 자료 표기: 예정');
+        assert.equal(await page.locator('#event-kind').innerText(),'자료 표기: 예정');
         assert.match(await page.locator('#event-label').innerText(),/만 10세 미만/);
       }
       for(const [index,event] of events.entries()){
@@ -126,13 +128,70 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
         assert.equal(await page.locator('#event-label').textContent(),event.label);
         assert.equal(await stars.nth(index).locator('.timeline-title').textContent(),event.title);
         assert.equal(await page.locator('#change-difference').innerText(),difference);
-        assert.equal(await page.locator('#event-source').getAttribute('href'),event.url);
+        assert.equal(await page.locator('#event-source').isHidden(),true,'legacy timeline URL is not opened without label, exact phrase and observed time');
+        assert.equal(await page.locator('.event-source-link').count(),0);
+        assert.match(await page.locator('#event-source-rows').textContent(),/관측 시각 미기록/);
+        assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy URL-only evidence is explicitly incomplete');
         assert.equal(await page.locator('#timeline-prev').isDisabled(),index===0);
         assert.deepEqual(await page.locator('#change-overview dd').allTextContents(),summaries);
       }
       await page.keyboard.press('Escape');
     }
-    pass('정책 10건의 시점 제목·본문·출처·처음과 마지막 차이 검증');
+    // Exercise source-row content separately from production history data. These are recorded-text fixtures, not live eligibility signals.
+    const completeRows=[
+      {label:'K-Startup 상세(포털)',role:'포털 상세',url:'https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?pbancClssCd=PBC010&schStr=%EC%98%88%EB%B9%84%EC%B0%BD%EC%97%85&schM=view&pbancSn=178445',phrase:'상시 (사업예산 소진 시 접수 마감)',observedAtKst:'2026-11-30 13:49:38.355 KST',evidenceStatus:'reported_unverified'},
+      {label:'국가녹색기술연구소 원문',role:'기관 원문',url:'https://nigt.re.kr/gtck/jungbomadang.do?mode=view&articleNo=4542&article.offset=0&articleLimit=10&srSearchVal=%EA%B2%BD%EC%98%81',phrase:'예산 소진 시까지 상시접수',observedAtKst:'2026-11-30 13:50:26.986 KST',evidenceStatus:'reported_unverified'}
+    ];
+    await page.evaluate(rows=>{POLICY_TIMELINES.lee[0].sources=rows;},completeRows);
+    await page.locator('[data-policy="lee"]').click();
+    await page.locator('#timeline-events button').first().click();
+    assert.equal(await page.locator('.source-record').count(),2);
+    assert.equal(await page.locator('.event-source-link').count(),2);
+    assert.match(await page.locator('#event-provenance-difference').textContent(),/우열이나 현재 적용 여부를 판단하지 않습니다/);
+    assert.equal(await page.locator('#event-provenance-difference').isVisible(),true);
+    assert.deepEqual(await page.locator('.source-record-phrase').allTextContents(),completeRows.map(r=>'기록된 표기: '+r.phrase));
+    assert.deepEqual(await page.locator('.source-record-time').allTextContents(),completeRows.map(r=>'관측 보고 시각: '+r.observedAtKst));
+    assert.ok((await page.locator('.source-record-status').allTextContents()).every(t=>t==='근거 상태: 보고된 관찰 · 미검증'));
+    const matchingRows=completeRows.map(row=>({...row,phrase:'상시 접수'}));
+    await page.evaluate(rows=>{POLICY_TIMELINES.lee[0].sources=rows;},matchingRows);
+    await page.locator('#timeline-events button').first().click();
+    assert.equal(await page.locator('.source-record').count(),2,'matching source rows stay separate');
+    assert.equal(await page.locator('#event-provenance-difference').isHidden(),true,'matching wording does not show a difference notice');
+    const complete=completeRows[0];
+    for(const field of ['label','url','phrase','observedAtKst']){
+      const incomplete={...complete,[field]:''};
+      await page.evaluate(row=>{POLICY_TIMELINES.lee[0].sources=[row];},incomplete);
+      await page.locator('#timeline-events button').first().click();
+      assert.equal(await page.locator('.event-source-link').count(),0,'source link suppressed when '+field+' is missing');
+      assert.match(await page.locator('.source-record-fallback').textContent(),/모두 기록된 경우에만/);
+      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'partial source fields remain unknown');
+    }
+    await page.evaluate(()=>{POLICY_TIMELINES.lee[0].sources=[];});
+    await page.locator('#timeline-events button').first().click();
+    assert.equal(await page.locator('#event-provenance-empty').isVisible(),true);
+    assert.equal(await page.locator('.event-source-link').count(),0);
+    await page.evaluate(()=>{const p=POLICY_DATA.find(x=>x.id==='lee');p.year='';p.stage='';POLICY_TIMELINES.lee[0].date='';POLICY_TIMELINES.lee[0].scheduled=true;POLICY_TIMELINES.lee[0].scheduleKind='';});
+    await page.keyboard.press('Escape');
+    await page.locator('[data-policy="lee"]').click();
+    await page.locator('#timeline-events button').first().click();
+    assert.match(await page.locator('#detail-meta').textContent(),/자료 기준 연도: 미기록 · 당시 단계\(자료 표기\): 미기록/);
+    assert.equal(await page.locator('#event-date').textContent(),'자료 기준일 미기록');
+    assert.equal(await page.locator('#event-kind').textContent(),'일정 시점 미기록');
+    assert.equal(await page.locator('#timeline-events .timeline-date').first().textContent(),'일정 시점 미기록','missing schedule date must not be labeled upcoming');
+    assert.match(await page.locator('#event-provenance-empty').textContent(),/현재 적용 여부를 판단할 근거가 부족합니다/);
+    await page.evaluate(()=>{const p=POLICY_DATA.find(x=>x.id==='lee');p.year='2019';p.stage='시행 사례';POLICY_TIMELINES.lee[0].date='2018-12-04';POLICY_TIMELINES.lee[0].scheduled=false;POLICY_TIMELINES.lee[0].scheduleKind='';delete POLICY_TIMELINES.lee[0].sources;});
+    await page.keyboard.press('Escape');
+    pass('정책 상세의 기준일/관측시각 구분·완전 출처 링크 게이트·누락/복수 출처 fallback');
+    await page.setViewportSize({width:375,height:812});
+    await page.locator('[data-policy="lee"]').click();
+    await page.locator('#timeline-events button').first().click();
+    await page.screenshot({path:path.join(root,'qa','policy-detail-source-provenance-375.png'),fullPage:false});
+    await page.locator('#event-provenance-empty').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'actual legacy timeline entry shows unknown/insufficient evidence');
+    await page.screenshot({path:path.join(root,'qa','policy-detail-source-fallback-375.png'),fullPage:false});
+    await page.keyboard.press('Escape');
+    pass('375px 상세 화면 및 실제 legacy 출처 fallback 브라우저 캡처');
 
     await page.locator('[data-policy="lee"]').click();
     await page.locator('#save-policy').click();

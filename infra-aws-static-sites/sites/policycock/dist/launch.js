@@ -83,7 +83,7 @@
   }
   document.addEventListener('click', event => {
     const link = event.target.closest('a');
-    if (link?.closest('#detail-links')) capture('case_source_opened');
+    if (link?.closest('#detail-links') || link?.matches('#event-source, .event-source-link')) capture('case_source_opened');
     if (link?.getAttribute('href') === '#launch') {
       link.closest('dialog[open]')?.close();
       capture('launch_cta_clicked');

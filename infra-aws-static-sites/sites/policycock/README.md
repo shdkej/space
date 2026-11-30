@@ -137,6 +137,12 @@ GA4 유입 분석은 PostHog와 같은 방문 분석 선택에 묶여 있지만 
 | `signup_request_accepted`, `signup_withdrawn`, `signup_cleanup_pending` | 전용 API가 접수 성공(중복 포함), 철회와 정리 통지 수락, 철회와 정리 통지 대기에 응답 |
 | `signup_failed` | 요청 처리 오류 또는 유효하지 않은 철회 요청 |
 
+### 상세 화면의 출처·시점 표기
+
+사례의 `year`/타임라인 `date`는 기록에 적힌 기준 시점이며 페이지 관측 시각이나 현재 효력·접수 가능 여부가 아닙니다. 출처 행은 타임라인 항목의 `sources[]`에 `{label, role, url, phrase, observedAtKst, evidenceStatus}`를 출처별로 넣습니다. 출처명·HTTP(S) 주소·원문 문구·`YYYY-MM-DD HH:MM:SS.mmm KST` 관측시각이 모두 있어야 해당 행의 링크를 표시합니다. 하나라도 빠지면 미기록 상태와 판단 보류를 보여주며 현재 시각을 대신 넣지 않습니다. 복수 출처는 각각 유지하고 표기 차이만으로 오류나 적용 우선순위를 판정하지 않습니다. 기존 자료에 관측시각이 없으면 그 행의 링크를 비활성화합니다.
+
+원문 주소를 연 경우에는 기존 동의 게이트의 `case_source_opened`만 기록하며 URL·출처명·정책명·원문 문구를 이벤트 속성에 추가하지 않습니다. 합성 fixture는 브라우저 검증에만 쓰고 제품 데이터나 운영 상태로 노출하지 않습니다.
+
 `node scripts/verify-launch.cjs`로 모바일 사례 모달·준비 중 상태·격리한 API 요청과 실패/중복/철회·PostHog 전송 속성을 확인합니다. `node scripts/verify-ga4.cjs`는 **모의 Google 전송**으로 무설정·거부·GPC·탭 간 철회·민감 URL 제거를 확인합니다. 모의 응답은 GA4의 실제 수신 증거가 아닙니다. PostHog 수집은 실제 운영 주소에서 `?qa=1`로 연 뒤 동일한 `qa_run_id`를 프로젝트에서 조회합니다. GA4는 전용 스트림 활성화 후 별도 운영 브라우저와 GA4 실시간 보고서에서 확인해야 합니다.
 
 ## 검색에 공개하는 정책 기록

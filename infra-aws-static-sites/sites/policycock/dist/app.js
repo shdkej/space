@@ -114,7 +114,52 @@ function renderPeople(){
     }
   }
 }
-function selectPolicy(id){const p=POLICY_DATA.find(p=>p.id===id);if(!p)return;selectedId=id;const person=$('#detail-person');person.replaceChildren(portrait(id),document.createTextNode(p.name),el('span','',p.party));$('#detail-meta').textContent=`${p.year} / ${p.stage} / ${p.region}`;$('#detail-title').textContent=p.policy;$('#detail-summary').textContent=p.summary;$('#detail-links').replaceChildren(outLink(p.sourceLabel+' ↗',p.source),outLink('관련 뉴스 ↗',p.news),outLink('관련 법령 검색 ↗','https://www.law.go.kr/LSW/unSc.do?query='+encodeURIComponent(p.law)));$('#source-note').textContent='위 링크는 발표 당시 자료입니다.'+(p.sourceNote?' '+p.sourceNote:'');const btn=$('#save-policy');btn.textContent=saved[id]?'내 지도에서 빼기 −':'내 지도에 저장 +';btn.setAttribute('aria-pressed',String(!!saved[id]));}
+function completeSourceRecord(record){
+  const observedAt=String(record?.observedAtKst||'');
+  let url;
+  try{url=new URL(String(record?.url||''));}catch{return false;}
+  return Boolean(String(record?.label||'').trim()&&String(record?.phrase||'').trim()&&
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} KST$/.test(observedAt)&&
+    ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password);
+}
+function sourceRowsFor(event){
+  if(Array.isArray(event?.sources))return event.sources;
+  if(event?.url||event?.sourceLabel||event?.sourcePhrase||event?.observedAtKst){
+    return [{label:event.sourceLabel||'',url:event.url||'',phrase:event.sourcePhrase||'',observedAtKst:event.observedAtKst||'',evidenceStatus:event.evidenceStatus||'reported_unverified'}];
+  }
+  return [];
+}
+function renderSourceRows(container,records){
+  container.replaceChildren();
+  const validRecords=records.filter(record=>record&&typeof record==='object');
+  const phrases=[...new Set(validRecords.map(record=>String(record.phrase||'').trim()).filter(Boolean))];
+  $('#event-provenance-empty').hidden=validRecords.length>0&&validRecords.every(completeSourceRecord);
+  $('#event-provenance-difference').hidden=phrases.length<2;
+  for(const record of validRecords){
+    const item=el('li','source-record');
+    item.append(el('p','source-record-label',String(record.label||'출처명 미기록')));
+    item.append(el('p','source-record-role',record.role?`출처 역할: ${record.role}`:'출처 역할 미기록'));
+    item.append(el('p','source-record-phrase',record.phrase?`기록된 표기: ${record.phrase}`:'기록된 원문 문구 미기록'));
+    item.append(el('p','source-record-time',record.observedAtKst?`관측 보고 시각: ${record.observedAtKst}`:'관측 시각 미기록'));
+    item.append(el('p','source-record-status',record.evidenceStatus==='reported_unverified'?'근거 상태: 보고된 관찰 · 미검증':record.evidenceStatus==='observed_public_text'?'근거 상태: 해당 시각 공개 페이지에서 관측한 표기':'근거 상태 미확인'));
+    if(completeSourceRecord(record)){
+      const link=el('a','event-source-link','기록된 원문 주소 열기 ↗');
+      link.href=record.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link);
+    }else item.append(el('p','source-record-fallback','출처명·주소·원문 문구·관측 시각이 모두 기록된 경우에만 주소를 열 수 있습니다.'));
+    container.append(item);
+  }
+}
+function selectPolicy(id){
+  const p=POLICY_DATA.find(p=>p.id===id);if(!p)return;selectedId=id;
+  const person=$('#detail-person');person.replaceChildren(portrait(id),document.createTextNode(p.name),el('span','',p.party));
+  $('#detail-meta').textContent=`자료 기준 연도: ${p.year||'미기록'} · 당시 단계(자료 표기): ${p.stage||'미기록'} · 지역: ${p.region||'미기록'}`;
+  $('#detail-title').textContent=p.policy;$('#detail-summary').textContent=p.summary;
+  const source=completeSourceRecord({label:p.sourceLabel,url:p.source,phrase:p.sourcePhrase,observedAtKst:p.observedAtKst})?outLink(p.sourceLabel+' ↗',p.source):null;
+  const related=[outLink('관련 뉴스 ↗',p.news),outLink('관련 법령 검색 ↗','https://www.law.go.kr/LSW/unSc.do?query='+encodeURIComponent(p.law))];
+  $('#detail-links').replaceChildren(...(source?[source]:[]),...related);
+  $('#source-note').textContent=source?'등록된 출처의 문구·주소·관측 시각을 함께 표시합니다. 현재 적용 여부나 신청 가능성을 보증하지 않습니다.':'출처의 관측 시각·문구가 기록되지 않아 출처 주소 열기를 표시하지 않습니다. 현재 적용 여부나 신청 가능성을 판단하지 않습니다.'+(p.sourceNote?' '+p.sourceNote:'');
+  const btn=$('#save-policy');btn.textContent=saved[id]?'내 지도에서 빼기 −':'내 지도에 저장 +';btn.setAttribute('aria-pressed',String(!!saved[id]));
+}
 const policyDialog=$('#policy-dialog');
 let dialogOpener=null,dialogPolicyId=null;
 const timelineList=$('#timeline-events');
@@ -132,7 +177,7 @@ function renderTimeline(id){
   difference.hidden=!difference.textContent;
   if(latest){
     for(const [name,event] of [['first',events[0]],['latest',latest]]){
-      $('#change-'+name+'-date').textContent=event.date.replaceAll('-','.').replace(' 기준','');
+      $('#change-'+name+'-date').textContent=String(event.date||'자료 기준일 미기록').replaceAll('-','.').replace(' 기준','');
       $('#change-'+name).textContent=event.summary||event.label;
     }
   }
@@ -140,8 +185,9 @@ function renderTimeline(id){
   const stars=events.map((event,index)=>{
     const item=el('li','timeline-event');
     const star=el('button','timeline-star');
-    const date=event.date.replaceAll('-','.');
-    star.append(el('span','timeline-date',event.scheduled?date+' · 예정':date),
+    const date=event.date?String(event.date).replaceAll('-','.'):event.scheduled?'일정 시점 미기록':'자료 기준일 미기록';
+    const timelineDate=event.scheduled&&event.date?date+' · 자료 표기: 예정':date;
+    star.append(el('span','timeline-date',timelineDate),
       el('span','timeline-title',event.title||event.label));
     star.type='button';
     star.setAttribute('aria-controls','event-label');
@@ -167,10 +213,12 @@ function renderTimeline(id){
       : centered;
     timelinePrev.disabled=index===0;
     timelineNext.disabled=index===events.length-1;
-    $('#event-kind').textContent=event.scheduled?(event.scheduleKind||'시행 확정'):index===latestIndex?'최근 기록':index===0?'최초 기록':'변경 기록';
-    $('#event-date').textContent=event.date.replaceAll('-','.');
-    $('#event-label').textContent=event.label;
-    $('#event-source').href=event.url;
+    $('#event-kind').textContent=!event.date?(event.scheduled?'일정 시점 미기록':'기록 시점 미기록'):event.scheduled?`자료 표기: ${event.scheduleKind||'예정'}`:index===latestIndex?'마지막 자료 기록':index===0?'최초 기록':'변경 기록';
+    $('#event-date').textContent=String(event.date||'자료 기준일 미기록').replaceAll('-','.');
+    $('#event-label').textContent=event.label||'기록된 설명 미기록';
+    renderSourceRows($('#event-source-rows'),sourceRowsFor(event));
+    $('#event-source').hidden=true;
+    $('#event-source').removeAttribute('href');
   }
   timelinePrev.onclick=()=>selectEvent(selected-1);
   timelineNext.onclick=()=>selectEvent(selected+1);

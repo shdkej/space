@@ -107,6 +107,18 @@ const server = createServer((request, response) => {
     await page.getByRole('button', {name:'방문 분석 설정'}).click();
     const [renewed] = await Promise.all([nextLanding(), page.getByRole('button', {name:'방문 분석 동의'}).click()]);
     assert.notEqual(renewed.postDataJSON().properties.$session_id, afterIdle, 'new consent starts a fresh visit');
+    const recordedSource={label:'합성 검증 출처',role:'기관 원문',url:'https://example.invalid/source',phrase:'검증용 기록 문구',observedAtKst:'2026-11-30 23:01:25.918 KST',evidenceStatus:'reported_unverified'};
+    await context.route('https://example.invalid/**', route => route.abort());
+    await page.evaluate(row => { POLICY_TIMELINES.lee[0].sources=[row]; },recordedSource);
+    await page.locator('[data-policy="lee"]').click();
+    await page.locator('#timeline-events button').first().click();
+    const sourceOpened = page.waitForRequest(request => request.url() === 'https://us.i.posthog.com/i/v0/e/' && request.postDataJSON().event === 'case_source_opened');
+    await page.locator('.event-source-link').click();
+    const sourceEvent=(await sourceOpened).postDataJSON();
+    assert.equal(sourceEvent.event,'case_source_opened');
+    for(const secret of [recordedSource.label,recordedSource.url,recordedSource.phrase]) assert.equal(JSON.stringify(sourceEvent).includes(secret),false,'source content is not added to existing analytics properties');
+    assert.deepEqual(Object.keys(sourceEvent.properties).sort(),['$geoip_disable','$process_person_profile','$session_id','app_id','qa_run_id','traffic_kind'].sort());
+    await page.locator('#policy-dialog').evaluate(dialog=>dialog.close());
     await page.getByRole('button', {name: '이메일 등록 준비 중'}).waitFor({timeout: 2500});
     assert.equal(await page.locator('#launch-pending button').isDisabled(), true);
     assert.equal(await page.locator('#launch a[href^="mailto:"]').count(), 0);

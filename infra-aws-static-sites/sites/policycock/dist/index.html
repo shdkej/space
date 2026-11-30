@@ -65,8 +65,15 @@
   <ol id="timeline-events" aria-label="시간순 정책 기록"></ol>
   <div class="event-detail" aria-live="polite" aria-atomic="true">
     <p class="event-meta"><span id="event-kind"></span> · <span id="event-date"></span></p>
+    <p class="event-date-context">기록에 적힌 시점입니다. 관측 시각이나 현재 적용 여부와 다를 수 있습니다.</p>
     <p id="event-label"></p>
-    <a id="event-source" target="_blank" rel="noopener noreferrer">이 기록의 출처 ↗</a>
+    <section id="event-provenance" class="event-provenance" aria-label="출처별 기록">
+      <p id="event-provenance-heading" class="provenance-heading">출처별 기록</p>
+      <p id="event-provenance-empty" class="provenance-fallback" hidden>출처 기록이 충분하지 않습니다. 현재 적용 여부를 판단할 근거가 부족합니다.</p>
+      <p id="event-provenance-difference" class="provenance-fallback" hidden>출처별 기록을 나란히 보여드립니다. 표기가 다르더라도 이 화면은 우열이나 현재 적용 여부를 판단하지 않습니다.</p>
+      <ol id="event-source-rows" class="source-record-list" aria-label="출처별 문구와 관측 시각"></ol>
+    </section>
+    <a id="event-source" target="_blank" rel="noopener noreferrer" hidden>기록된 원문 주소 열기 ↗</a>
   </div>
 </section><section id="change-overview" aria-labelledby="change-heading" hidden>
 <h3 id="change-heading">최초 발표와 마지막 기록</h3>

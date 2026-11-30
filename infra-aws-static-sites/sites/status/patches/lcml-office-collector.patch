@@ -7077,3 +7077,198 @@ index 41be97c..e6927fc 100644
 -- 
 2.43.0
 
+From 6385e653dbae53cffad92c46ac962b8ce0ad2212 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 21:16:16 +0000
+Subject: [PATCH 1/2] Extend remote snapshot without replacing existing task
+ label support
+
+---
+ collector/remote_hermes/README.md             |  6 ++-
+ .../remote_hermes/install_output_counts.py    | 42 ++++++++++++++++---
+ collector/tests/test_output_counts.py         | 17 ++++++++
+ 3 files changed, 59 insertions(+), 6 deletions(-)
+
+diff --git a/collector/remote_hermes/README.md b/collector/remote_hermes/README.md
+index a84a4d8..479dbfe 100644
+--- a/collector/remote_hermes/README.md
++++ b/collector/remote_hermes/README.md
+@@ -24,7 +24,11 @@ python3 install_output_counts.py --workspace /home/sam/workspace
+ 세 파일로 복구합니다. 출력에는 백업 경로·소스 SHA256·날짜별 개수만 포함합니다.
+ 원격 운영자의 설치 영수증과 서버의 제한된 SSH 직접 조회가 둘 다 필요합니다.
+ 설치된 handler가 검토한 이전/현재 버전의 SHA256과 다르면 덮어쓰지 않고 중단합니다.
+-원격에 별도 수정이 있다면 그 diff를 보존·검토한 후 설치 소스를 통합해야 합니다.
++원격에 별도 수정이 있다면 실제 해시와 변경을 확인한 뒤
++`--expected-handler-sha256 <확인한 해시>`를 명시합니다. 설치기는 bundled handler로
++전체 교체하지 않고 기존 snapshot의 크기 검사 직전에 집계 블록만 삽입합니다.
++기존 taskLabel 등 모든 코드를 그대로 보존하며, 함수/삽입 지점이 다르거나 준비 중
++파일이 바뀌면 중단합니다. 설치 후 백업과 diff로 집계 블록만 추가됐는지 확인합니다.
+ 
+ 수동 복구는 설치 출력의 백업 폴더에서 이전 handler와 설정/모듈을 복원합니다.
+ 이전 설정이 없었다면 `output-counts-workspace.json`만 백업 위치로 옮기면 파일 집계가
+diff --git a/collector/remote_hermes/install_output_counts.py b/collector/remote_hermes/install_output_counts.py
+index e7a5a8c..8658326 100644
+--- a/collector/remote_hermes/install_output_counts.py
++++ b/collector/remote_hermes/install_output_counts.py
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env python3
+ """Install the reviewed optional output counter into an existing Hermes snapshot hook."""
+ import argparse
++import ast
+ import datetime as dt
+ import hashlib
+ import json
+@@ -13,6 +14,27 @@ import tempfile
+ PREVIOUS_HANDLER_SHA256 = '9d3de6f3be32830f99fba3cd4bb8d34fb18dde5aafea7cf0687b915a71458af4'
+ 
+ 
++def extend_snapshot(installed, source):
++    """Insert only the reviewed counter block; preserve every existing handler byte."""
++    anchor = '    if len(json.dumps(result).encode()) >= MAX_BYTES:\n'
++    start = source.index("    output_config = Path(__file__)")
++    block = source[start:source.index(anchor, start)]
++    if block in installed:
++        return installed
++    if 'output-counts-workspace.json' in installed or installed.count(anchor) != 1:
++        raise ValueError('snapshot extension differs; review required')
++    functions = [node for node in ast.parse(installed).body if isinstance(node, ast.FunctionDef) and node.name == 'snapshot']
++    if len(functions) != 1:
++        raise ValueError('snapshot function unavailable')
++    function = functions[0]
++    body = ''.join(installed.splitlines(keepends=True)[function.lineno - 1:function.end_lineno])
++    if anchor not in body or 'return result' not in body:
++        raise ValueError('snapshot boundary differs; review required')
++    updated = installed.replace(anchor, block + anchor, 1)
++    ast.parse(updated)
++    return updated
++
++
+ def install(source, target):
+     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+         temp = Path(stream.name)
+@@ -24,6 +46,8 @@ def install(source, target):
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument('--workspace', type=Path, required=True)
++    parser.add_argument('--expected-handler-sha256', default=PREVIOUS_HANDLER_SHA256,
++                        help='Hash observed and reviewed on this remote host before installation')
+     args = parser.parse_args()
+     workspace = args.workspace
+     if not workspace.is_absolute() or workspace.resolve() != workspace or not workspace.is_dir():
+@@ -35,19 +59,27 @@ def main():
+     counter = source.parent / 'output_counts.py'
+     if not counter.is_file():
+         counter = source / 'output_counts.py'  # Flat release bundle.
+-    files = {'output_counts.py': counter.read_bytes(), 'handler.py': (source / 'handler.py').read_bytes(),
++    source_handler = (source / 'handler.py').read_text()
++    installed_handler = (target / 'handler.py').read_text()
++    installed_hash = hashlib.sha256(installed_handler.encode()).hexdigest()
++    if installed_hash not in {args.expected_handler_sha256, hashlib.sha256(source_handler.encode()).hexdigest()}:
++        parser.error('installed handler differs from the expected version; preserve and review its changes first')
++    try:
++        updated_handler = extend_snapshot(installed_handler, source_handler)
++    except (ValueError, SyntaxError):
++        parser.error('cannot safely extend this snapshot; no files changed')
++    files = {'output_counts.py': counter.read_bytes(), 'handler.py': updated_handler.encode(),
+              'output-counts-workspace.json': (json.dumps({'workspace': str(workspace)}) + '\n').encode()}
+     if target.resolve() != target or any((target / name).is_symlink() for name in files):
+         parser.error('symlink installation targets are not supported')
+-    installed_hash = hashlib.sha256((target / 'handler.py').read_bytes()).hexdigest()
+-    if installed_hash not in {PREVIOUS_HANDLER_SHA256, hashlib.sha256(files['handler.py']).hexdigest()}:
+-        parser.error('installed handler differs from reviewed versions; preserve and review its changes first')
+     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+     backup = Path.home() / '.hermes/backups' / ('output-counts-' + stamp)
+     backup.mkdir(parents=True, mode=0o700)
+     for name in files:
+         if (target / name).exists():
+             shutil.copy2(target / name, backup / name)
++    if hashlib.sha256((target / 'handler.py').read_bytes()).hexdigest() != installed_hash:
++        parser.error('handler changed during preparation; no files changed')
+     try:
+         for name, body in files.items():
+             install(body, target / name)
+@@ -64,7 +96,7 @@ def main():
+             else:
+                 (target / name).unlink(missing_ok=True)
+         raise RuntimeError('verification failed; previous hook restored') from None
+-    print(json.dumps({'status': 'ok', 'backup': str(backup), 'outputCounts': result,
++    print(json.dumps({'status': 'ok', 'backup': str(backup), 'previousHandlerSha256': installed_hash, 'outputCounts': result,
+                       'sha256': {name: hashlib.sha256(body).hexdigest() for name, body in files.items()}}, ensure_ascii=False))
+ 
+ 
+diff --git a/collector/tests/test_output_counts.py b/collector/tests/test_output_counts.py
+index e6927fc..75c78ff 100644
+--- a/collector/tests/test_output_counts.py
++++ b/collector/tests/test_output_counts.py
+@@ -149,6 +149,23 @@ class OutputCountsTests(unittest.TestCase):
+         self.assertNotEqual(proc.returncode, 0)
+         self.assertEqual((target / "handler.py").read_text(), "# unrelated remote change\n")
+ 
++    def test_snapshot_extension_preserves_existing_task_label_implementation(self):
++        import importlib.util
++        path = Path(__file__).resolve().parents[1] / "remote_hermes/install_output_counts.py"
++        spec = importlib.util.spec_from_file_location("output_installer", path)
++        installer = importlib.util.module_from_spec(spec)
++        spec.loader.exec_module(installer)
++        source = path.with_name("handler.py").read_text()
++        start = source.index("    output_config = Path(__file__)")
++        end = source.index("    if len(json.dumps(result).encode()) >= MAX_BYTES:", start)
++        original = source[:start] + source[end:]
++        original = original.replace("    if len(json.dumps(result).encode()) >= MAX_BYTES:",
++                                    "    result['taskLabelTest'] = 'preserve me'\n    if len(json.dumps(result).encode()) >= MAX_BYTES:")
++        updated = installer.extend_snapshot(original, source)
++        self.assertIn("result['taskLabelTest'] = 'preserve me'", updated)
++        self.assertEqual(updated.replace(source[start:end], ""), original)
++        self.assertEqual(installer.extend_snapshot(updated, source), updated)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+-- 
+2.43.0
+
+
+From c0eb9a2ca02776f23520da27c163911809848289 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 21:16:32 +0000
+Subject: [PATCH 2/2] Verify installation preserves a customized remote
+ snapshot end to end
+
+---
+ collector/tests/test_output_counts.py | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/collector/tests/test_output_counts.py b/collector/tests/test_output_counts.py
+index 75c78ff..fa94355 100644
+--- a/collector/tests/test_output_counts.py
++++ b/collector/tests/test_output_counts.py
+@@ -1,5 +1,6 @@
+ import datetime as dt
+ import json
++import hashlib
+ import os
+ from pathlib import Path
+ import tempfile
+@@ -165,6 +166,19 @@ class OutputCountsTests(unittest.TestCase):
+         self.assertIn("result['taskLabelTest'] = 'preserve me'", updated)
+         self.assertEqual(updated.replace(source[start:end], ""), original)
+         self.assertEqual(installer.extend_snapshot(updated, source), updated)
++        target = self.root / ".hermes/hooks/lcml-office"
++        target.mkdir(parents=True)
++        (target / "handler.py").write_text(original)
++        env = {**os.environ, "HOME": str(self.root), "LCML_ACTIVITY_STATE": str(self.root / "activity.json")}
++        proc = subprocess.run([sys.executable, str(path), "--workspace", str(self.workspace),
++                               "--expected-handler-sha256", hashlib.sha256(original.encode()).hexdigest()],
++                              env=env, capture_output=True, text=True)
++        self.assertEqual(proc.returncode, 0, proc.stderr)
++        result = subprocess.run([sys.executable, str(target / "handler.py"), "snapshot"],
++                                env=env, capture_output=True, text=True, check=True)
++        snapshot = json.loads(result.stdout)
++        self.assertEqual(snapshot["taskLabelTest"], "preserve me")
++        self.assertEqual(snapshot["outputCounts"]["status"], "ok")
+ 
+ 
+ if __name__ == "__main__":
+-- 
+2.43.0
+

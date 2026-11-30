@@ -63,7 +63,7 @@ function Actor({ session, question, index, data, now, tick, live, event, selecte
     <PhaseTools phase={phase} />
     {visual.sweat && <span className="sweat" aria-label="오래 진행 중">◦</span>}
     {visual.stars && <span key={event?.id} className="stars" aria-label="새 결과 보고">✦ <i>✧</i></span>}
-    <span className="actor-label"><span className="actor-name">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>{!isOwner && canMove && <small className="actor-state">{visual.label}</small>}{!isOwner && canMove && visual.phase && session.taskLabel && <small className="actor-task" title={session.taskLabel}>{session.taskLabel}</small>}</span>
+    <span className="actor-label"><span className="actor-name">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>{!isOwner && canMove && <small className="actor-state">{visual.label}</small>}</span>
     {event && <span className="speech">{visual.label}</span>}
     {!canMove && !isOwner && <span className="actor-unknown">{unknownSessionLabel(session)}</span>}
   </ActorTag>;
@@ -173,10 +173,10 @@ function RecentActivity({ data, floor, now }) {
     </li>)}</ol> : <Empty>최근 24시간에 기록된 활동이 없어요.</Empty>}
   </section>;
 }
-function InsightPanel({ data, floor, now, children }) {
+function InsightPanel({ data, floor, now, children, showRecentActivity = true }) {
   return <aside className="insight-panel" id="insight-panel" aria-label="화이트보드 상세">
     <div className="panel-top"><span>THE WHITEBOARD</span><span>0{floor} / 04</span></div>
-    {floor === 1 && <RecentActivity data={data} floor={floor} now={now} />}
+    {floor === 1 && showRecentActivity && <RecentActivity data={data} floor={floor} now={now} />}
     {children}
     <div className="insight-footer"><Coffee size={15} strokeWidth={1.3} /><span>여유가 생기는 쪽으로.</span></div>
   </aside>;
@@ -257,7 +257,7 @@ function App() {
         {overview ? <Overview data={data} live={live} go={go} now={now} tick={reducedMotion ? 0 : tick} eventQueue={eventQueue} thresholds={thresholds} project={project} /> : <OfficeScene floor={floor} data={data} now={now} tick={reducedMotion ? 0 : tick} live={live} eventQueue={eventQueue} selected={selected} select={setSelected} project={project} direction={direction} thresholds={thresholds} />}
         {!overview && <div className="room-bottom"><div><Dot live={live} /><span>{live ? '관측된 상태' : '확인 중'} <em>·</em> {live ? `${occupancy.residentCount}명 상주 · ${sessionCountLabel(occupancy, '개 실행 세션')}` : '세션 미확인'}</span></div><button onClick={() => document.getElementById('insight-panel')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })}>화이트보드 자세히 <ArrowUpRight size={14} /></button></div>}
       </main>
-      {!overview && <InsightPanel data={data} floor={floor} now={now}>{session ? <SessionDetail session={session} data={data} now={now} live={live} close={() => setSelected(null)} /> : floor === 1 ? <Repositories data={data} now={now} /> : floor === 2 ? <Metrics data={data} project={project} setProject={setProject} now={now} /> : floor === 3 ? <Strategy data={data} /> : <Owner data={data} now={now} thresholds={thresholds} setThresholds={setThresholds} />}<SessionList data={data} floor={floor} select={setSelected} now={now} live={live} eventQueue={eventQueue} /></InsightPanel>}
+      {!overview && <InsightPanel data={data} floor={floor} now={now} showRecentActivity={!session}>{session ? <SessionDetail session={session} data={data} now={now} live={live} close={() => setSelected(null)} /> : floor === 1 ? <Repositories data={data} now={now} /> : floor === 2 ? <Metrics data={data} project={project} setProject={setProject} now={now} /> : floor === 3 ? <Strategy data={data} /> : <Owner data={data} now={now} thresholds={thresholds} setThresholds={setThresholds} />}<SessionList data={data} floor={floor} select={setSelected} now={now} live={live} eventQueue={eventQueue} /></InsightPanel>}
     </div>
     <footer className="page-footer"><span>LCML OFFICE <i>—</i> A SMALL COMPANY, A FULLER LIFE.</span><span>관측 {feed?.observedAt ? `${elapsed(feed.observedAt, now)} 전` : '대기 중'}<i>·</i> 시간대 {data.day.timeZone || 'Asia/Seoul'}</span></footer>
   </div>;

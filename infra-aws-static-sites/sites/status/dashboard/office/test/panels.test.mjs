@@ -210,11 +210,22 @@ test('remote idle detail says waiting and source failures show last source obser
 });
 
 
-test('current public work is visible beside its actor and disappears when evidence is stale', () => {
+test('current public work stays in the detail panel instead of actor labels', () => {
   const ok = { state: 'ok', observedAt: at(0) };
   const session = { id: 'pio-work', agentId: 'genie', name: '피오', floor: 1, state: 'working', observedAt: at(0), startedAt: at(-60), phase: 'research', phaseObservedAt: at(0), taskLabel: '지표 불일치 원인 조사' };
   const fixture = normalizeSnapshot({ schemaVersion: 1, ...data({ repositories: [], sessions: [session], sources: { sessions: ok } }) });
-  const render = (atTime, live) => renderToStaticMarkup(createElement(components.OfficeScene, { floor: 1, data: fixture, now: atTime, tick: 0, live, eventQueue: [], thresholds: {}, select() {} }));
-  assert.match(render(now, true), /class="actor-task"[^>]*>지표 불일치 원인 조사<\/small>/);
-  assert.doesNotMatch(render(now + 721_000, false), /class="actor-task"/);
+  const scene = renderToStaticMarkup(createElement(components.OfficeScene, { floor: 1, data: fixture, now, tick: 0, live: true, eventQueue: [], thresholds: {}, select() {} }));
+  assert.doesNotMatch(scene, /actor-task|지표 불일치 원인 조사/);
+  assert.match(scene, /시장조사 중/);
+  const detail = renderToStaticMarkup(createElement(components.SessionDetail, { session, data: fixture, now, live: true, close() {} }));
+  assert.match(detail, /class="session-task">지표 불일치 원인 조사/);
+});
+
+test('selecting a product character replaces recent activity with that character detail', () => {
+  const session = { id: 'pio-work', name: '피오', floor: 1, state: 'working', observedAt: at(0), taskLabel: '지표 원인 조사' };
+  const fixture = data({ sessions: [session], sources: { sessions: { state: 'ok', observedAt: at(0) } } });
+  const html = renderToStaticMarkup(createElement(components.InsightPanel, { data: fixture, floor: 1, now, showRecentActivity: false }, createElement(components.SessionDetail, { session, data: fixture, now, live: true, close() {} })));
+  assert.doesNotMatch(html, /최근 활동|recent-activity/);
+  assert.match(html, /<h2>피오<\/h2>/);
+  assert.match(html, /지표 원인 조사/);
 });

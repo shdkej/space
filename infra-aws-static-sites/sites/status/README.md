@@ -1,5 +1,30 @@
 # Status Static Site
 
+## System — 일별 아웃풋
+
+System의 `일별 아웃풋`을 펼치면 에이전트별 생성 파일 수를 볼 수 있습니다.
+한국 시간 오늘 포함 최근 7일 중 날짜를 선택하며, 기존 목록의 글자·정렬·구분선을
+재사용합니다. 10분 수집·1분 화면 재조회이며 정상 0개·미수집·갱신 필요를 구분합니다.
+
+데이터는 등록된 에이전트 workspace의 `outputs/`와 원격 지니의 해당 폴더입니다.
+현재 남은 일반 파일의 파일시스템 생성일 기준이며, 숨김 메타데이터·격리 폴더·링크는
+제외합니다. 수정 시각으로 세지 않습니다. 이동·삭제된 파일은 빠지고 복사/재생성은
+새 생성일로 셉니다. 작업 완료나 보존된 누적 생산량 지표는 아닙니다.
+원격 집계 미설치는 `연결 필요`, 원격/로컬 접근 실패는 해당 행만 `미수집`입니다.
+
+소스: `dashboard/src/{OutputCounts.jsx,outputCounts.js}`, 수집기 `collector/output_counts.py`.
+피드: 기존 `agents-live.json.system.outputCounts`. 파일 이름·본문·경로를 공개하지 않습니다.
+새 DB·타이머·공개 endpoint·SSH 권한은 추가하지 않습니다. 원격은 기존 snapshot을
+확장하며 설치·백업·복구는 수집기의 `remote_hermes/README.md`가 소유합니다.
+수집기 원격 404에 따라 소스 증분은 기존 복구 패치열에 보관하고, 같은 소스로 만든
+`patches/remote-output-counts.tar.gz`를 원격 설치용으로 제공합니다.
+
+검증·배포: 수집기 전체 unittest → `dashboard/`의 `npm test`·`npm run build` →
+PC/모바일 날짜 선택·누락/오래된 피드 확인 → Space main push·기존 AWS 정적 배포 →
+운영 수집기 백업·증분 적용·공개 전용 게시 → 자동 회차·공개 피드와 화면 대조입니다.
+정적 배포는 수집기 JSON을 보존합니다. 복구는 이번 UI 커밋 revert 및 collector 증분
+역적용 후 재게시이며, 원격 설치는 출력된 백업으로 세 파일만 복원합니다.
+
 ## Agents
 
 ### 실제 업무 단계 동작 (2026-11-29)

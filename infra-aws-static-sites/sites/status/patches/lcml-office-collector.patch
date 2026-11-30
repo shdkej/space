@@ -6490,3 +6490,511 @@ index ca36f42..3488121 100644
 -- 
 2.43.0
 
+From f29fe3b9d748b035fd7d34ca359cfe5483d626d6 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 21:06:02 +0000
+Subject: [PATCH] Show daily workspace output file counts including remote
+ Genie
+
+---
+ README.md                                     |  26 +++
+ collector/collector.py                        |   3 +
+ collector/output_counts.py                    | 133 ++++++++++++++++
+ collector/remote_hermes/README.md             |  28 ++++
+ collector/remote_hermes/handler.py            |   7 +
+ .../remote_hermes/install_output_counts.py    |  65 ++++++++
+ collector/tests/test_output_counts.py         | 150 ++++++++++++++++++
+ 7 files changed, 412 insertions(+)
+ create mode 100644 collector/output_counts.py
+ create mode 100644 collector/remote_hermes/install_output_counts.py
+ create mode 100644 collector/tests/test_output_counts.py
+
+diff --git a/README.md b/README.md
+index 76582fd..91576b3 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,31 @@
+ # system-dashboard
+ 
++## 일별 아웃풋 파일 수 (2026-11-30)
++
++System의 `일별 아웃풋`은 등록된 OpenClaw 에이전트와 원격 지니의 `outputs/`에
++현재 남아 있는 일반 파일을 생성일별로 보여 줍니다. 한국 시간 오늘 포함 최근 7일이며,
++GNU stat의 파일 birth time을 사용합니다. 수정 시각/ctime으로 대신하지 않습니다.
++숨김 파일·숨김 폴더(관리 메타데이터·격리 포함)와 심볼릭 링크는 제외합니다.
++파일 내용·경로·이름은 전송하지 않고 날짜·개수·공개 에이전트 이름만 게시합니다.
++생성 시각을 확인할 수 없거나 접근 실패/5만 항목 상한에 걸리면 그 에이전트만 미수집입니다.
++존재하는 workspace에 outputs가 없으면 0개이며, workspace 자체가 없으면 미수집입니다.
++이동·삭제된 파일은 빠지고, 복사·재생성된 파일은 새 파일시스템 생성일을 갖습니다.
++이는 작업 완료 수나 삭제 후에도 남는 누적 생산량이 아닙니다.
++
++`collector/output_counts.py`가 집계하고 기존 10분 collector가
++`agents-live.json.system.outputCounts`에 게시합니다. 별도 DB·cron·타이머는 없습니다.
++원격 지니는 기존 제한된 SSH snapshot을 10분마다 한 번 더 조회하고, 원격 시각·7개 날짜·
++음이 아닌 정수 개수를 검증합니다. 원격 실패는 로컬 결과와 독립적입니다.
++기존 원격 snapshot에 `outputCounts`가 없으면 연결 필요, 오래됨/실패는 미수집입니다.
++화면은 1분 재조회, 2시간 넘게 오래되거나 미래인 관측을 갱신 필요로 구분합니다.
++
++원격 설치·복구는 `collector/remote_hermes/README.md`의 선택적 파일 집계를 따릅니다.
++소스와 회귀 테스트는 기존 Space `patches/lcml-office-collector.patch`에 증분 보관합니다.
++검증: `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`.
++게시: 운영 collector가 inactive일 때 변경 파일 백업·증분 적용 후
++`python3 collector/collector.py --publish-public-only`, 기존 자동 회차와 공개 피드 대조입니다.
++복구는 이번 증분만 역적용하고 공개 전용 재게시하며 다른 변경·타이머는 보존합니다.
++
+ ## Explicit work phases (2026-11-29)
+ 
+ The existing 30-second Office activity feed can include `phase` and
+diff --git a/collector/collector.py b/collector/collector.py
+index 1fbcac4..1caf823 100644
+--- a/collector/collector.py
++++ b/collector/collector.py
+@@ -19,6 +19,7 @@ from pathlib import Path
+ import yaml
+ 
+ import office
++from output_counts import collect_output_counts, public_output_counts
+ 
+ VERSION = "1.0.0"
+ BASE = Path(__file__).resolve().parent
+@@ -766,6 +767,7 @@ def build_snapshot(cfg, collect_crons_fn=None):
+         ("freshness", lambda: collect_freshness(cfg, now_ts)),
+         ("backlogs", lambda: collect_backlogs(cfg)),
+         ("knowledge_source", lambda: collect_knowledge_source(cfg)),
++        ("output_counts", lambda: collect_output_counts(cfg, now=started)),
+         ("layer_checks", lambda: collect_layer_checks(cfg["pdca"]["layer_check"])),
+         ("pdca", lambda: collect_pdca(cfg)),
+         ("effectiveness", lambda: collect_effectiveness(cfg["effectiveness"])),
+@@ -1090,6 +1092,7 @@ def public_system(snapshot):
+         "knowledgeSource": {key: value for key, value in
+                             (snapshot.get("knowledge_source") or {"status": "unavailable"}).items()
+                             if key in ("added24h", "added7d", "status")},
++        "outputCounts": public_output_counts(snapshot.get("output_counts")),
+         "intents": {"inbox": intents.get("inbox"), "active": intents.get("active"),
+                     "waiting": intents.get("waiting")},
+     }
+diff --git a/collector/output_counts.py b/collector/output_counts.py
+new file mode 100644
+index 0000000..a7b10d9
+--- /dev/null
++++ b/collector/output_counts.py
+@@ -0,0 +1,133 @@
++"""Count extant workspace outputs by filesystem birth date, without reading content."""
++import datetime as dt
++import json
++import os
++from pathlib import Path
++import stat
++import subprocess
++from zoneinfo import ZoneInfo
++
++KST = ZoneInfo("Asia/Seoul")
++
++
++def birth_times(paths):
++    # GNU stat reads Linux statx birth time. ctime/mtime are not creation times.
++    result = subprocess.run(["stat", "--printf=%W\\0", "--", *map(str, paths)],
++                            capture_output=True, timeout=5, check=True)
++    values = [int(value) for value in result.stdout.split(b"\0") if value]
++    if len(values) != len(paths):
++        raise ValueError("incomplete file timestamps")
++    return values
++
++
++def workspace_counts(workspace, dates, now):
++    root = Path(workspace)
++    if not root.is_absolute() or root.resolve() != root or not root.is_dir():
++        raise ValueError("workspace unavailable")
++    output = root / "outputs"
++    counts = dict.fromkeys(dates, 0)
++    try:
++        mode = output.lstat().st_mode
++    except FileNotFoundError:
++        return counts
++    if not stat.S_ISDIR(mode):
++        raise ValueError("output directory unavailable")
++    pending, paths, visited = [output], [], 0
++    while pending:
++        with os.scandir(pending.pop()) as entries:
++            for entry in entries:
++                visited += 1
++                if visited > 50000:
++                    raise ValueError("output scan limit")
++                if entry.name.startswith(".") or entry.is_symlink():
++                    continue
++                if entry.is_dir(follow_symlinks=False):
++                    pending.append(Path(entry.path))
++                elif entry.is_file(follow_symlinks=False):
++                    paths.append(Path(entry.path))
++    for start in range(0, len(paths), 200):
++        for timestamp in birth_times(paths[start:start + 200]):
++            if timestamp <= 0:
++                raise ValueError("creation time unavailable")
++            if timestamp > now.timestamp():
++                continue  # A file created after this observation belongs to the next scan.
++            day = dt.datetime.fromtimestamp(timestamp, KST).date().isoformat()
++            if day in counts:
++                counts[day] += 1
++    return counts
++
++
++def collect_output_counts(cfg, now=None):
++    now = now or dt.datetime.now(dt.timezone.utc)
++    today = now.astimezone(KST).date()
++    dates = [(today - dt.timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)]
++    result = {"status": "unavailable", "timeZone": "Asia/Seoul", "dates": dates,
++              "observedAt": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
++              "agents": []}
++    office = cfg.get("office") or {}
++    try:
++        config = json.loads(Path(office["openclaw_config"]).read_text())
++        entries = config["agents"]["entries"]
++        if not isinstance(entries, dict) or not entries:
++            return result
++    except (KeyError, OSError, ValueError, TypeError):
++        return result
++    names = {row["agentId"]: row["name"] for row in office.get("residents", [])
++             if row.get("kind") == "agent"}
++    for agent_id, settings in entries.items():
++        row = {"agentId": agent_id, "name": names.get(agent_id, agent_id), "status": "unavailable"}
++        try:
++            row["counts"] = workspace_counts(settings["workspace"], dates, now)
++            row["status"] = "ok"
++        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
++            pass  # Only this agent is unavailable. Do not publish paths or raw errors.
++        result["agents"].append(row)
++    result["status"] = "ok" if all(row["status"] == "ok" for row in result["agents"]) else "partial"
++    if office.get("hermes"):
++        result["agents"].append(collect_remote_counts(office["hermes"], dates, now))
++    return result
++
++
++def remote_output_counts(config_path, now):
++    """Local opt-in for the remote snapshot; the SSH client cannot select paths."""
++    result = {"status": "unavailable", "timeZone": "Asia/Seoul",
++              "observedAt": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
++    try:
++        config = json.loads(Path(config_path).read_text())
++        today = now.astimezone(KST).date()
++        dates = [(today - dt.timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)]
++        result["counts"] = workspace_counts(config["workspace"], dates, now)
++        result["status"] = "ok"
++    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
++        pass
++    return result
++
++
++def collect_remote_counts(settings, dates, now):
++    from hermes_activity import fetch_snapshot
++    row = {"agentId": "genie-remote", "name": "지니", "status": "unavailable"}
++    try:
++        data = fetch_snapshot(settings).get("outputCounts")
++        if data is None:
++            return {**row, "status": "unconnected"}
++        observed = dt.datetime.fromisoformat(data["observedAt"].replace("Z", "+00:00"))
++        if (data.get("status") != "ok" or data.get("timeZone") != "Asia/Seoul" or
++                not -60 <= (now - observed).total_seconds() <= 720):
++            return row
++        counts = data["counts"]
++        if not isinstance(counts, dict) or len(counts) != 7:
++            return row
++        if any(type(counts.get(day)) is not int or not 0 <= counts[day] <= 50000 for day in dates):
++            return row
++        return {**row, "status": "ok", "counts": {day: counts[day] for day in dates}}
++    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
++        return row
++
++
++def public_output_counts(value):
++    if not isinstance(value, dict):
++        return {"status": "unavailable"}
++    public = {key: value[key] for key in ("status", "timeZone", "dates", "observedAt") if key in value}
++    public["agents"] = [{key: row[key] for key in ("agentId", "name", "status", "counts") if key in row}
++                        for row in value.get("agents", [])]
++    return public
+diff --git a/collector/remote_hermes/README.md b/collector/remote_hermes/README.md
+index d1524df..0d9899a 100644
+--- a/collector/remote_hermes/README.md
++++ b/collector/remote_hermes/README.md
+@@ -1,5 +1,33 @@
+ # Hermes → LCML office activity
+ 
++## 선택적 일별 파일 집계
++
++사용자가 2026-11-30 원격 지니도 System 파일 집계에 포함하도록 요청했습니다.
++기존 forced-command와 전용 키는 유지합니다. 설치된 handler 옆에
++`output-counts-workspace.json`이 있을 때만 그 파일에 지정한 로컬 workspace의
++`outputs/`를 읽고, snapshot에 `outputCounts`를 추가합니다. SSH 요청·stdin으로
++경로를 고를 수 없고 파일명·본문·경로는 출력하지 않습니다.
++
++서버와 같은 `output_counts.py`를 설치해 KST 최근 7일·birth time·일반 파일 기준을
++공유합니다. 생성 시각 미지원/접근 실패는 미수집이며 활동 상태는 그대로 제공됩니다.
++기존 30초 활동 조회 때도 읽기 집계하므로 현재 파일 규모에서 지연을 확인해야 합니다.
++별도 캐시·cron·서비스·Gateway 재시작은 없고 snapshot은 상태 파일을 쓰지 않습니다.
++
++검증한 배포 묶음을 푼 폴더에서 원격 운영자가 실행합니다.
++
++```sh
++python3 install_output_counts.py --workspace /home/sam/workspace
++```
++
++설치기는 기존 hook을 요구하고 세 파일을 `~/.hermes/backups/output-counts-<UTC>/`에
++백업한 다음 원자 교체합니다. 실제 snapshot의 `status: ok`를 확인하며 실패하면 이전
++세 파일로 복구합니다. 출력에는 백업 경로·소스 SHA256·날짜별 개수만 포함합니다.
++원격 운영자의 설치 영수증과 서버의 제한된 SSH 직접 조회가 둘 다 필요합니다.
++
++수동 복구는 설치 출력의 백업 폴더에서 이전 handler와 설정/모듈을 복원합니다.
++이전 설정이 없었다면 `output-counts-workspace.json`만 백업 위치로 옮기면 파일 집계가
++즉시 꺼집니다. 활동 상태·phase sidecar·SSH 키·예약 작업은 변경하지 않습니다.
++
+ ## Explicit work phases
+ 
+ The current Hermes turn can declare market research, planning, or execution with
+diff --git a/collector/remote_hermes/handler.py b/collector/remote_hermes/handler.py
+index 75e078d..62d3d2a 100644
+--- a/collector/remote_hermes/handler.py
++++ b/collector/remote_hermes/handler.py
+@@ -333,6 +333,13 @@ def snapshot(path=None, now=None):
+                 for row in value['sessions']]
+     result = {'schemaVersion': 1, 'generatedAt': iso(now),
+               'sessions': sessions, 'events': value['events']}
++    output_config = Path(__file__).with_name('output-counts-workspace.json')
++    if output_config.is_file():
++        try:
++            from output_counts import remote_output_counts
++            result['outputCounts'] = remote_output_counts(output_config, now)
++        except Exception:
++            result['outputCounts'] = {'status': 'unavailable'}
+     if len(json.dumps(result).encode()) >= MAX_BYTES:
+         raise ValueError('activity snapshot too large')
+     return result
+diff --git a/collector/remote_hermes/install_output_counts.py b/collector/remote_hermes/install_output_counts.py
+new file mode 100644
+index 0000000..c4682c2
+--- /dev/null
++++ b/collector/remote_hermes/install_output_counts.py
+@@ -0,0 +1,65 @@
++#!/usr/bin/env python3
++"""Install the reviewed optional output counter into an existing Hermes snapshot hook."""
++import argparse
++import datetime as dt
++import hashlib
++import json
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import tempfile
++
++
++def install(source, target):
++    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
++        temp = Path(stream.name)
++        stream.write(source)
++    os.chmod(temp, 0o600)
++    os.replace(temp, target)
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--workspace', type=Path, required=True)
++    args = parser.parse_args()
++    workspace = args.workspace
++    if not workspace.is_absolute() or workspace.resolve() != workspace or not workspace.is_dir():
++        parser.error('an existing, non-symlink absolute workspace is required')
++    target = Path.home() / '.hermes/hooks/lcml-office'
++    if not (target / 'handler.py').is_file() or target.is_symlink():
++        parser.error('existing lcml-office hook required')
++    source = Path(__file__).resolve().parent
++    counter = source.parent / 'output_counts.py'
++    if not counter.is_file():
++        counter = source / 'output_counts.py'  # Flat release bundle.
++    files = {'output_counts.py': counter.read_bytes(), 'handler.py': (source / 'handler.py').read_bytes(),
++             'output-counts-workspace.json': (json.dumps({'workspace': str(workspace)}) + '\n').encode()}
++    stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
++    backup = Path.home() / '.hermes/backups' / ('output-counts-' + stamp)
++    backup.mkdir(parents=True, mode=0o700)
++    for name in files:
++        if (target / name).exists():
++            shutil.copy2(target / name, backup / name)
++    try:
++        for name, body in files.items():
++            install(body, target / name)
++        run = subprocess.run(['/usr/bin/python3', str(target / 'handler.py'), 'snapshot'],
++                             capture_output=True, timeout=8, check=True)
++        result = json.loads(run.stdout).get('outputCounts', {})
++        if result.get('status') != 'ok':
++            raise RuntimeError('output counter unavailable')
++    except Exception:
++        for name in files:
++            previous = backup / name
++            if previous.exists():
++                install(previous.read_bytes(), target / name)
++            else:
++                (target / name).unlink(missing_ok=True)
++        raise RuntimeError('verification failed; previous hook restored') from None
++    print(json.dumps({'status': 'ok', 'backup': str(backup), 'outputCounts': result,
++                      'sha256': {name: hashlib.sha256(body).hexdigest() for name, body in files.items()}}, ensure_ascii=False))
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/collector/tests/test_output_counts.py b/collector/tests/test_output_counts.py
+new file mode 100644
+index 0000000..41be97c
+--- /dev/null
++++ b/collector/tests/test_output_counts.py
+@@ -0,0 +1,150 @@
++import datetime as dt
++import json
++import os
++from pathlib import Path
++import tempfile
++import subprocess
++import sys
++import unittest
++from unittest import mock
++
++import collector
++
++
++class OutputCountsTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.root = Path(self.tmp.name)
++        self.workspace = self.root / "workspace"
++        self.workspace.mkdir()
++        self.config = self.root / "config.json"
++        self.config.write_text(json.dumps({"agents": {"entries": {
++            "main": {"workspace": str(self.workspace)},
++            "missing": {"workspace": str(self.root / "missing")},
++        }}}))
++        self.cfg = {"office": {"openclaw_config": str(self.config), "residents": [
++            {"agentId": "main", "name": "SAM", "kind": "agent"},
++            {"agentId": "missing", "name": "누락", "kind": "agent"},
++        ]}}
++
++    def collect(self, now=None):
++        return collector.collect_output_counts(self.cfg, now=now)
++
++    def write(self, relative):
++        p = self.workspace / "outputs" / relative
++        p.parent.mkdir(parents=True, exist_ok=True)
++        p.write_text("private content")
++        return p
++
++    def test_available_as_collector_section(self):
++        self.assertTrue(callable(getattr(collector, "collect_output_counts", None)))
++
++    def test_real_birthtime_not_mtime_and_nested_files_only(self):
++        p = self.write("managed/report.md")
++        os.utime(p, (1, 1))
++        self.write("한글\n자료.txt")
++        self.write("managed/.managed-output.json")
++        self.write(".managed-quarantine/old.md")
++        (p.parent / "alias.md").symlink_to(p)
++        (p.parent / "linked-folder").symlink_to(self.root, target_is_directory=True)
++        payload = self.collect()
++        row = payload["agents"][0]
++        self.assertEqual(row["status"], "ok")
++        self.assertEqual(row["counts"][payload["dates"][-1]], 2)
++        p.write_text("changed")
++        self.assertEqual(self.collect()["agents"][0]["counts"], row["counts"])
++        public = json.dumps(payload)
++        self.assertNotIn(str(self.workspace), public)
++        self.assertNotIn("report.md", public)
++        self.assertNotIn("private content", public)
++
++    def test_kst_day_boundary(self):
++        self.write("before.md")
++        self.write("after.md")
++        now = dt.datetime(2026, 11, 30, 16, tzinfo=dt.timezone.utc)
++        stamps = {"before.md": dt.datetime(2026, 11, 30, 14, 59, 59, tzinfo=dt.timezone.utc).timestamp(),
++                  "after.md": dt.datetime(2026, 11, 30, 15, tzinfo=dt.timezone.utc).timestamp()}
++        with mock.patch("output_counts.birth_times", side_effect=lambda paths: [stamps[p.name] for p in paths]):
++            result = self.collect(now)
++        self.assertEqual(result["dates"][-1], "2026-12-01")
++        self.assertEqual(result["agents"][0]["counts"]["2026-11-30"], 1)
++        self.assertEqual(result["agents"][0]["counts"]["2026-12-01"], 1)
++
++    def test_missing_outputs_is_zero_missing_workspace_is_unavailable(self):
++        result = self.collect()
++        self.assertEqual(set(result["agents"][0]["counts"].values()), {0})
++        self.assertEqual(result["agents"][1]["status"], "unavailable")
++        self.assertNotIn("counts", result["agents"][1])
++
++    def test_unknown_birthtime_is_not_reported_as_zero(self):
++        self.write("report.md")
++        with mock.patch("output_counts.birth_times", return_value=[0]):
++            self.assertEqual(self.collect()["agents"][0]["status"], "unavailable")
++
++    def test_symlink_output_root_is_unavailable(self):
++        (self.workspace / "outputs").symlink_to(self.root, target_is_directory=True)
++        self.assertEqual(self.collect()["agents"][0]["status"], "unavailable")
++
++    def test_public_payload_exposes_only_counts(self):
++        self.assertEqual(collector.public_system({})["outputCounts"]["status"], "unavailable")
++        payload = self.collect()
++        payload["secret"] = "private"
++        payload["agents"][0]["workspace"] = str(self.workspace)
++        published = collector.public_system({"output_counts": payload})["outputCounts"]
++        self.assertNotIn("secret", published)
++        self.assertNotIn("workspace", published["agents"][0])
++
++    def test_remote_counts_are_validated_and_connection_failure_is_isolated(self):
++        self.cfg["office"]["hermes"] = {"configured": True}
++        now = dt.datetime(2026, 11, 30, 16, tzinfo=dt.timezone.utc)
++        remote = {"status": "ok", "observedAt": now.isoformat(), "timeZone": "Asia/Seoul",
++                  "counts": {day: 3 for day in self.collect(now)["dates"]}, "path": "private"}
++        with mock.patch("hermes_activity.fetch_snapshot", return_value={"outputCounts": remote}):
++            row = self.collect(now)["agents"][-1]
++        self.assertEqual(row["status"], "ok")
++        self.assertEqual(row["counts"]["2026-12-01"], 3)
++        self.assertNotIn("path", row)
++        remote["counts"]["2026-12-01"] = True
++        with mock.patch("hermes_activity.fetch_snapshot", return_value={"outputCounts": remote}):
++            self.assertEqual(self.collect(now)["agents"][-1]["status"], "unavailable")
++        with mock.patch("hermes_activity.fetch_snapshot", side_effect=OSError("private failure")):
++            result = self.collect(now)
++        self.assertEqual(result["agents"][0]["status"], "ok")
++        self.assertEqual(result["agents"][-1]["status"], "unavailable")
++
++    def test_remote_missing_module_and_stale_counts_are_not_zero(self):
++        self.cfg["office"]["hermes"] = {"configured": True}
++        with mock.patch("hermes_activity.fetch_snapshot", return_value={}):
++            self.assertEqual(self.collect()["agents"][-1]["status"], "unconnected")
++        with mock.patch("hermes_activity.fetch_snapshot", return_value={"outputCounts": {
++                "status": "ok", "observedAt": "2000-01-01T00:00:00Z", "timeZone": "Asia/Seoul", "counts": {}}}):
++            self.assertEqual(self.collect()["agents"][-1]["status"], "unavailable")
++
++    def test_remote_installer_verifies_real_snapshot_and_preserves_activity(self):
++        self.write("report.md")
++        source = Path(__file__).resolve().parents[1] / "remote_hermes"
++        target = self.root / ".hermes/hooks/lcml-office"
++        target.mkdir(parents=True)
++        original = (source / "handler.py").read_bytes()
++        (target / "handler.py").write_bytes(original)
++        env = {**os.environ, "HOME": str(self.root), "LCML_ACTIVITY_STATE": str(self.root / "activity.json")}
++        args = [sys.executable, str(source / "install_output_counts.py"), "--workspace", str(self.workspace)]
++        proc = subprocess.run(args, env=env, capture_output=True, text=True)
++        self.assertEqual(proc.returncode, 0, proc.stderr)
++        receipt = json.loads(proc.stdout)
++        self.assertEqual(sum(receipt["outputCounts"]["counts"].values()), 1)
++        self.assertFalse((self.root / "activity.json").exists())
++        self.assertEqual((Path(receipt["backup"]) / "handler.py").read_bytes(), original)
++        before = {p.name: p.read_bytes() for p in target.iterdir() if p.is_file()}
++        # A bad local output source must restore the previous successful installation.
++        bad = self.root / "bad-workspace"
++        bad.mkdir()
++        (bad / "outputs").symlink_to(self.root, target_is_directory=True)
++        proc = subprocess.run([*args[:-1], str(bad)], env=env, capture_output=True, text=True)
++        self.assertNotEqual(proc.returncode, 0)
++        self.assertEqual({p.name: p.read_bytes() for p in target.iterdir() if p.is_file()}, before)
++
++
++if __name__ == "__main__":
++    unittest.main()
+-- 
+2.43.0
+

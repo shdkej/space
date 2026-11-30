@@ -1048,6 +1048,12 @@ body:has(.dialog-content) .bottom-nav {
 .collection-details { list-style: none; padding: 0; margin: 0; }
 .collection-details li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: baseline; min-height: 56px; padding: 10px 0; }
 .collection-details li + li { border-top: 1px solid var(--line); }
+.output-counts-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 12px; }
+.output-counts-toolbar label small { margin-left: 6px; color: var(--muted); }
+.output-counts-toolbar select { min-height: 44px; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.output-counts-toolbar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.output-counts-note { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 12px 0; }
+.output-counts .history-item-chevron { max-width: 100%; }
 .collection-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 620px) {
   .surface-tiles { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 6px; margin-inline: -12px; }

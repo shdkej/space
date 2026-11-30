@@ -1,5 +1,6 @@
 import { KnowledgeMap } from "./KnowledgeMap.jsx";
 import { ArtifactTimeline } from "./ArtifactTimeline.jsx";
+import { OutputCounts } from "./OutputCounts.jsx";
 import { useWorkflowHistory, workflowChart, workflowLayer } from "./workflowHistory.js";
 import { fetchPublicCommitTimes, systemLayers } from "./systemLayers.js";
 import { attentionItems } from "./attention.js";
@@ -318,7 +319,7 @@ function App() {
             </li>)}
           </ul>}
         </HistoryItem>;
-      }) : detailRows.map((row, i) => <DetailRow row={row} index={i} onOpen={setSelected} key={`${row.name}-${i}`} />)}</div></section>} </main><footer><span>Space status</span></footer><nav className="bottom-nav" aria-label="주요 메뉴"><button className={clsx("bottom-nav-item", view === "home" && "active")} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}><Sparkles size={16} /><span>Home</span></button>{tabs.map(({ id, label, icon: Icon }) => <button className={clsx("bottom-nav-item", view === id && "active")} aria-current={view === id ? "page" : undefined} key={id} onClick={() => navigate(id)}><Icon size={16} /><span>{label}</span></button>)}</nav><DetailDialog item={selected?.attention ? { ...selected, name: `확인 필요 ${attention.length}건`, state: attentionState, items: attention } : selected} onClose={() => setSelected(null)} onNavigate={navigate} /></div></Tooltip.Provider>;
+      }) : detailRows.map((row, i) => <DetailRow row={row} index={i} onOpen={setSelected} key={`${row.name}-${i}`} />)}{hasHistoryView && <OutputCounts payload={live?.system?.outputCounts} />}</div></section>} </main><footer><span>Space status</span></footer><nav className="bottom-nav" aria-label="주요 메뉴"><button className={clsx("bottom-nav-item", view === "home" && "active")} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}><Sparkles size={16} /><span>Home</span></button>{tabs.map(({ id, label, icon: Icon }) => <button className={clsx("bottom-nav-item", view === id && "active")} aria-current={view === id ? "page" : undefined} key={id} onClick={() => navigate(id)}><Icon size={16} /><span>{label}</span></button>)}</nav><DetailDialog item={selected?.attention ? { ...selected, name: `확인 필요 ${attention.length}건`, state: attentionState, items: attention } : selected} onClose={() => setSelected(null)} onNavigate={navigate} /></div></Tooltip.Provider>;
 }
 
 createRoot(document.getElementById("root")).render(<App />);

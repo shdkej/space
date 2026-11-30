@@ -185,3 +185,7 @@
 @media(prefers-reduced-motion:reduce){.phase-tools *{animation:none!important}.phase-research .sprite{transform:none}}
 /* Match the narrow-screen shell's 15px gutters without horizontal overflow. */
 @media(max-width:360px){.scene-wrapper{width:calc(100% + 30px);margin-left:-15px;margin-right:-15px}}
+
+/* Only current, explicitly published work is shown beside the actor. */
+.actor-task{display:block;max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85em;font-weight:400;color:var(--ink)}
+.building-scene .actor-task{max-width:14ch}

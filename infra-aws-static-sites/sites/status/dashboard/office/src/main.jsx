@@ -63,7 +63,7 @@ function Actor({ session, question, index, data, now, tick, live, event, selecte
     <PhaseTools phase={phase} />
     {visual.sweat && <span className="sweat" aria-label="오래 진행 중">◦</span>}
     {visual.stars && <span key={event?.id} className="stars" aria-label="새 결과 보고">✦ <i>✧</i></span>}
-    <span className="actor-label"><span className="actor-name">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>{!isOwner && canMove && <small className="actor-state">{visual.label}</small>}</span>
+    <span className="actor-label"><span className="actor-name">{!isOwner && <Dot live={canMove && session.state !== 'idle'} />}{session.name || session.agentId || '실행 세션'}</span>{!isOwner && canMove && <small className="actor-state">{visual.label}</small>}{!isOwner && canMove && visual.phase && session.taskLabel && <small className="actor-task" title={session.taskLabel}>{session.taskLabel}</small>}</span>
     {event && <span className="speech">{visual.label}</span>}
     {!canMove && !isOwner && <span className="actor-unknown">{unknownSessionLabel(session)}</span>}
   </ActorTag>;

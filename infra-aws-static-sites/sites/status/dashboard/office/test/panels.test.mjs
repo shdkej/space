@@ -208,3 +208,13 @@ test('remote idle detail says waiting and source failures show last source obser
   assert.match(html, /11:57/);
   assert.doesNotMatch(html, /쉬는 중/);
 });
+
+
+test('current public work is visible beside its actor and disappears when evidence is stale', () => {
+  const ok = { state: 'ok', observedAt: at(0) };
+  const session = { id: 'pio-work', agentId: 'genie', name: '피오', floor: 1, state: 'working', observedAt: at(0), startedAt: at(-60), phase: 'research', phaseObservedAt: at(0), taskLabel: '지표 불일치 원인 조사' };
+  const fixture = normalizeSnapshot({ schemaVersion: 1, ...data({ repositories: [], sessions: [session], sources: { sessions: ok } }) });
+  const render = (atTime, live) => renderToStaticMarkup(createElement(components.OfficeScene, { floor: 1, data: fixture, now: atTime, tick: 0, live, eventQueue: [], thresholds: {}, select() {} }));
+  assert.match(render(now, true), /class="actor-task"[^>]*>지표 불일치 원인 조사<\/small>/);
+  assert.doesNotMatch(render(now + 721_000, false), /class="actor-task"/);
+});

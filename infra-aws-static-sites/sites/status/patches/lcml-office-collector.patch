@@ -6215,3 +6215,178 @@ index 0000000..f6f7b66
 -- 
 2.43.0
 
+From ea2df6920f2463b39f4ae093566ae1b7309e25bc Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 03:30:10 +0000
+Subject: [PATCH] Show explicit public task labels for current office runs
+
+---
+ README.md                           |  7 ++++++
+ collector/office.py                 |  5 +++-
+ collector/remote_hermes/handler.py  | 12 ++++++++--
+ collector/tests/test_work_phases.py | 37 +++++++++++++++++++++++++++++
+ collector/work_phases.py            | 11 ++++++---
+ 5 files changed, 66 insertions(+), 6 deletions(-)
+
+diff --git a/README.md b/README.md
+index bb0fc8b..6e946fd 100644
+--- a/README.md
++++ b/README.md
+@@ -256,3 +256,10 @@ SSH 테스트는 임시 키 경로와 실제 로컬 자식 프로세스를 사
+ 2026-11-27 `shdkej/system-dashboard`의 원격 Git/API가 Repository not found/404를 반환했습니다. 운영 checkout의 별개 `collect_crons` 최적화 수정은 보존하고 요청 변경만 격리 checkout에서 검증했습니다. 기존 Space `infra-aws-static-sites/sites/status/patches/lcml-office-collector.patch`에 이번 변경을 마지막 패치로 추가해 Space main에 보관합니다. 새 저장소나 서버는 만들지 않습니다.
+ 
+ 검증은 `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`, Python 구문 검사, 공개 전용 발행, 실제 공개 피드의 evidence/상태 6종 및 Status PC·모바일입니다. 전환 전 코드·설정·역사 파일을 보존하며 되돌릴 때 이번 마지막 패치만 역적용하고 보존한 역사 파일을 복원합니다. 기존 Office·크론 수집 변경을 포함한 전체 reset은 하지 않습니다.
++
++
++### 현재 업무명 발행
++
++OpenClaw 작업자는 `collector/work_phases.py planning --session-key '<현재 키>' --begin --task-label '고객 근거 분석 · 개선 우선순위'`처럼 첫 단계와 공개 가능한 업무명(표시 최대80자)을 함께 발행합니다. 같은 실행의 단계 전환에는 반환 `runToken`을 `--expect-run`으로 넘깁니다. `--task-label`을 생략하면 그 실행의 업무명을 유지하고, 새 업무면 명시적으로 갱신합니다. clear·종료·단계 만료·실행 교체 때 업무명이 현재 실행에 남지 않습니다. 대화나 도구 인자를 자동 추출하지 않으며 이메일·경로·자격증명은 저장/공개 전 정제합니다.
++
++기존 30초 활동 수집과10초 화면 확인을 사용합니다. 원격 Hermes의 업무명 전송 계약은 바꾸지 않으며, 서버 sidecar의 추가 업무명은 원격 snapshot에서 내보내지 않습니다. 검증은 `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`입니다. 이전3개 파일(work_phases.py, office.py, remote_hermes/handler.py)을 복원할 때는 업무명 필드가 있는 서버 sidecar도 백업 후 이전 형식으로 복구해야 합니다. 다른 실행 상태·예약은 초기화하지 않습니다.
+diff --git a/collector/office.py b/collector/office.py
+index 82ac200..be58d7a 100644
+--- a/collector/office.py
++++ b/collector/office.py
+@@ -328,7 +328,10 @@ def collect_sessions(settings, now):
+                          'parentId': opaque(parents[key]) if parents.get(key) else None,
+                          'taskLabel': f'{name} 실행', 'endedAt': iso(end)})
+         phase = phases.get(run_key(agent, key, row['run'], iso(start)), {})
+-        sessions[-1].update(phase_fields(dict(sessions[-1], **phase), now))
++        declared = phase_fields(dict(sessions[-1], **phase), now)
++        sessions[-1].update(declared)
++        if declared and phase.get('taskLabel'):
++            sessions[-1]['taskLabel'] = public_text(phase['taskLabel'], 80)
+         for kind, at in [('arrived', start), ('departed', end), ('reported', end if status in SUCCESS else None)]:
+             if at and status and 0 <= (now - at).total_seconds() <= CADENCE:
+                 eid = opaque(f'{sid}:{row["run"] or iso(start)}:{kind}:{iso(at)}')
+diff --git a/collector/remote_hermes/handler.py b/collector/remote_hermes/handler.py
+index 798eab1..75e078d 100644
+--- a/collector/remote_hermes/handler.py
++++ b/collector/remote_hermes/handler.py
+@@ -68,7 +68,10 @@ def read_phase_registry(path, strict=False):
+             raise ValueError('invalid phase registry')
+         for key, entry in value['entries'].items():
+             if (not re.fullmatch('[0-9a-f]{64}', key) or not isinstance(entry, dict)
+-                    or set(entry) != {'phase', 'phaseObservedAt'}
++                    or not {'phase', 'phaseObservedAt'} <= set(entry)
++                    or set(entry) - {'phase', 'phaseObservedAt', 'taskLabel'}
++                    or ('taskLabel' in entry and (not isinstance(entry['taskLabel'], str)
++                                                 or not 1 <= len(entry['taskLabel']) <= 80))
+                     or (entry['phase'] is not None and
+                         (not isinstance(entry['phase'], str) or entry['phase'] not in PHASES))):
+                 raise ValueError('invalid phase registry')
+@@ -80,16 +83,21 @@ def read_phase_registry(path, strict=False):
+         return {}
+ 
+ 
+-def store_phase(path, key, phase, now):
++def store_phase(path, key, phase, now, task_label=None):
+     """Caller holds the owner lock. No session identifiers enter this sidecar."""
+     if not isinstance(phase, str) or phase not in PHASES | {'clear'}:
+         raise ValueError('invalid phase')
++    if task_label is not None and (not isinstance(task_label, str) or not 1 <= len(task_label) <= 80):
++        raise ValueError('invalid public task label')
+     entries = read_phase_registry(path, strict=True)
+     if key in entries and parse_time(entries[key]['phaseObservedAt']) > now:
+         raise ValueError('older phase observation')
+     entries = {k: v for k, v in entries.items() if now - parse_time(v['phaseObservedAt']) <= RETENTION}
+     # A clear tombstone prevents a delayed older update from resurrecting a phase.
++    label = task_label if task_label is not None else entries.get(key, {}).get('taskLabel')
+     entries[key] = {'phase': None if phase == 'clear' else phase, 'phaseObservedAt': iso(now)}
++    if phase != 'clear' and label:
++        entries[key]['taskLabel'] = label
+     entries = dict(sorted(entries.items(), key=lambda item: item[1]['phaseObservedAt'])[-MAX_SESSIONS:])
+     write_state(Path(path), {'schemaVersion': 1, 'entries': entries})
+ 
+diff --git a/collector/tests/test_work_phases.py b/collector/tests/test_work_phases.py
+index 03f5271..af76e62 100644
+--- a/collector/tests/test_work_phases.py
++++ b/collector/tests/test_work_phases.py
+@@ -144,5 +144,42 @@ class WorkPhasesTest(unittest.TestCase):
+         self.assertNotIn('phase', self.sessions()[0])
+ 
+ 
++    def test_explicit_task_label_reaches_only_the_current_live_run(self):
++        result = self.phases.publish_phase(self.cfg, 'research', agent='main', now=NOW,
++                                          begin=True, task_label='고객 근거 분석 · 개선 우선순위')
++        self.assertEqual(self.sessions()[0]['taskLabel'], '고객 근거 분석 · 개선 우선순위')
++        self.phases.publish_phase(self.cfg, 'planning', agent='main', now=NOW,
++                                 expect_run=result['runToken'])
++        self.assertEqual(self.sessions()[0]['taskLabel'], '고객 근거 분석 · 개선 우선순위')
++        self.entry('private-session-A', 'next-run', startedAt=at())
++        self.assertEqual(self.sessions()[0]['taskLabel'], 'SAM 실행')
++
++    def test_task_label_clears_expires_and_never_leaks_private_details(self):
++        raw = '진단 sample@example.com /home/private/file token=hidden-value'
++        first = self.phases.publish_phase(self.cfg, 'research', agent='main', now=NOW,
++                                         begin=True, task_label=raw)
++        for secret in ['sample@example.com', '/home/private', 'hidden-value']:
++            self.assertNotIn(secret, self.registry.read_text())
++            self.assertNotIn(secret, json.dumps(self.sessions()))
++        self.phases.publish_phase(self.cfg, 'planning', agent='main', now=NOW,
++                                 expect_run=first['runToken'], task_label='제품 지표 원인 조사')
++        self.entry('private-session-A', 'private-run-A', lastActivityAt=at(720))
++        self.assertEqual(self.sessions(NOW + dt.timedelta(seconds=721))[0]['taskLabel'], 'SAM 실행')
++        self.entry('private-session-A', 'private-run-A')
++        self.phases.publish_phase(self.cfg, 'clear', agent='main', now=NOW,
++                                 expect_run=first['runToken'])
++        self.assertEqual(self.sessions()[0]['taskLabel'], 'SAM 실행')
++        self.assertNotIn('제품 지표 원인 조사', self.registry.read_text())
++
++    def test_invalid_task_label_cannot_poison_existing_phase_registry(self):
++        self.publish('research', agent='main')
++        before = self.registry.read_bytes()
++        for bad in [{}, [], 'x' * 1000]:
++            with self.assertRaises(ValueError):
++                self.phases.publish_phase(self.cfg, 'planning', agent='main', now=NOW,
++                                         expect_run=self.run_token, task_label=bad)
++            self.assertEqual(self.registry.read_bytes(), before)
++
++
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/collector/work_phases.py b/collector/work_phases.py
+index f6f7b66..9c332fa 100644
+--- a/collector/work_phases.py
++++ b/collector/work_phases.py
+@@ -20,8 +20,12 @@ def run_key(agent, session_key, run_id, started_at):
+     return hashlib.sha256(json.dumps([agent, session_key, run_id, started_at], separators=(',', ':')).encode()).hexdigest()
+ 
+ 
+-def publish_phase(cfg, phase, agent=None, session_key=None, now=None, begin=False, expect_run=None):
++def publish_phase(cfg, phase, agent=None, session_key=None, now=None, begin=False, expect_run=None, task_label=None):
+     import office
++    if task_label is not None:
++        if not isinstance(task_label, str) or not 1 <= len(task_label.strip()) <= 240 or phase == 'clear':
++            raise ValueError('short public task label required')
++        task_label = office.public_text(task_label, 80)
+     if (not isinstance(phase, str) or phase not in PHASES | {'clear'}
+             or (agent is not None and not re.fullmatch('[a-z][a-z0-9_-]{0,63}', agent))
+             or (session_key is not None and (not isinstance(session_key, str) or not 1 <= len(session_key) <= 1024))
+@@ -50,7 +54,7 @@ def publish_phase(cfg, phase, agent=None, session_key=None, now=None, begin=Fals
+         token = run_key(row['agent'], key, row['run'], office.iso(start))
+         if expect_run is not None and expect_run != token:
+             raise ValueError('execution changed')
+-        store_phase(path, token, phase, now)
++        store_phase(path, token, phase, now, task_label=task_label)
+     return {'status': 'cleared', 'runToken': token} if phase == 'clear' else {
+         'status': 'ok', 'phase': phase, 'phaseObservedAt': office.iso(now), 'runToken': token}
+ 
+@@ -62,12 +66,13 @@ def main(argv=None):
+     parser.add_argument('--session-key', help='Exact current OpenClaw session key')
+     parser.add_argument('--begin', action='store_true', help='Bind the first phase to the current live run')
+     parser.add_argument('--expect-run', help='Opaque runToken returned by --begin; required for follow-up phases and clear')
++    parser.add_argument('--task-label', help='Explicit public work summary; no private details (max 80 displayed characters)')
+     parser.add_argument('--config', default=str(Path(__file__).with_name('manifest.yaml')))
+     args = parser.parse_args(argv)
+     try:
+         cfg = yaml.safe_load(Path(args.config).read_text())
+         print(json.dumps(publish_phase(cfg, args.phase, agent=args.agent, session_key=args.session_key,
+-                                       begin=args.begin, expect_run=args.expect_run)))
++                                       begin=args.begin, expect_run=args.expect_run, task_label=args.task_label)))
+         return 0
+     except Exception:
+         print(json.dumps({'status': 'unavailable', 'reason': 'explicit phase requires one verified live run and a valid registry'}))
+-- 
+2.43.0
+

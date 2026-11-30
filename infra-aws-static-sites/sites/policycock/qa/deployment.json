@@ -1,18 +1,18 @@
 {
-  "verifiedAt": "2026-11-30T14:42:05.330Z",
+  "verifiedAt": "2026-11-30T21:50:22.481Z",
   "status": "deployed-and-verified",
   "url": "https://policy.minimalcollector.com/",
   "sourceRepository": "https://github.com/shdkej/space",
   "sourcePath": "infra-aws-static-sites/sites/policycock",
-  "sourceCommit": "055664dc508a62a587c5a7c2623c24dc98dbd068",
+  "sourceCommit": "2252b03d0d7ae1880d7c194cff2b57a7b1997d2b",
   "workflow": {
     "name": "Deploy static site to AWS",
-    "runId": 46441616588,
+    "runId": 46520623970,
     "conclusion": "success",
-    "url": "https://github.com/shdkej/space/actions/runs/46441616588"
+    "url": "https://github.com/shdkej/space/actions/runs/46520623970"
   },
   "verification": {
-    "browserChecks": "53개 dist 파일 검증(배포 시 주입한 설정 포함)·세 경로 바이트 일치·출산지원금 지도 접근·구형 자산 3개 비노출; 국가 지도 기관별 정책 사례 2~3개·키보드 열기·Escape·포커스 복귀; HTTPS 200·새 CSS·정책 10건·국가 지도; 1440×900 탐색 히어로·정책 사례 범위·은하 렌더러 로딩 실패 시 정책 목록 접근; 정책 10건 상세 및 legacy 출처의 unknown fallback 전수; 375px 라이브 상세 화면의 실제 legacy 출처 unknown 안내; 관심 정책 저장·메모 복원·삭제; 무스크립트 정책 10건 및 국가 지도; 320–1280px: 탐색 표제·정책 목록·국가 지도 바로가기·화면 너비와 마지막 기관 접근; 출처 페이지 설명 10건·HTML 대체 탐색 스크립트 오류 없음",
+    "browserChecks": "53개 dist 파일 검증(배포 시 주입한 설정 포함)·세 경로 바이트 일치·출산지원금 지도 접근·구형 자산 3개 비노출; 국가 지도 기관별 정책 사례 2~3개·키보드 열기·Escape·포커스 복귀; HTTPS 200·새 CSS·정책 10건·국가 지도; 1440×900 탐색 히어로·정책 사례 범위·은하 렌더러 로딩 실패 시 정책 목록 접근; 정책 10건의 안전한 원문 링크 및 legacy 메타 unknown fallback 전수; 375px live policy detail: safe source URL remains accessible with dated source metadata; 375px 라이브 상세 화면의 실제 legacy 출처 unknown 안내; 관심 정책 저장·메모 복원·삭제; 무스크립트 정책 10건 및 국가 지도; 320–1280px: 탐색 표제·정책 목록·국가 지도 바로가기·화면 너비와 마지막 기관 접근; 출처 페이지 설명 10건·HTML 대체 탐색 스크립트 오류 없음",
     "distFiles": 53,
     "matchedRoutes": [
       "/",
@@ -20,29 +20,42 @@
       "/birth-grant-map",
       "/privacy"
     ],
-    "localChecks": "npm test and npm run check passed; local Chromium browser regressions passed. Existing consented case_source_opened event retained without source content properties.",
+    "localChecks": "With shared installed Playwright Core and CHROME_PATH=/opt/google/chrome/chrome: npm test, npm run check, and git diff --check passed. Real local Chromium assertions include a valid-link legacy row with one compact unknown-metadata line, no repeated missing-field rows, populated dated-source metadata, URL safety and unchanged consent-gated event contract.",
     "liveScreenshot": "qa/live-policy-detail-source-fallback-375.png",
-    "liveScreenshotSha256": "c4e7b96ee33d40034fcb57b51a2bc7b42bc930854fe79b07b38fcbd453357998",
-    "limits": "Saved policy timeline rows lack source label, exact phrase and observed-at metadata. Live UI therefore shows unknown/incomplete and suppresses the source link. Conflict comparison is synthetic fixture coverage only; no current policy status, application availability, customer behavior or demand was verified."
+    "liveScreenshotSha256": "04fc1cdcf463bf401a8c8cc14023ccbac73d5017a481cbbf7e3cc659def1ee63",
+    "liveSourceLinkScreenshot": "qa/live-policy-source-link-375.png",
+    "liveSourceLinkScreenshotSha256": "25553beb415927600ab3dc477b567606396d6b20a9d2b2c1ff93ab1778c97711",
+    "liveVerificationJsonSha256": "841947aaa8b41a2451e07388ca56835e7e883eb5aa8b5e921a3fcc3693a0ae45"
   },
-  "infrastructure": "Existing S3/CloudFront static site workflow only; no Terraform, permissions, cost, or consent/event-contract changes.",
+  "infrastructure": "Existing S3/CloudFront static-site workflow only; no Terraform, permissions, cost, or consent/event-contract changes.",
+  "limits": "Most legacy timeline rows lack source label, exact phrase, observed-at metadata and/or evidence status. Safe HTTP(S) source links remain available where URL is valid; missing metadata is shown compactly as unknown and is not inferred. Two policy-level historical public-release titles and observation times are sourced from a preserved local observation artifact; neither those records nor the saved reported-unverified source pairs establish current policy force, application availability, or customer behavior/demand. No external source fetch or customer research was performed for this release.",
   "previousDeploymentRecord": {
-    "verifiedAt": "2026-11-27T12:33:16.911868+00:00",
+    "verifiedAt": "2026-11-30T14:42:05.330Z",
     "status": "deployed-and-verified",
     "url": "https://policy.minimalcollector.com/",
     "sourceRepository": "https://github.com/shdkej/space",
     "sourcePath": "infra-aws-static-sites/sites/policycock",
-    "sourceCommit": "e98d2299df3bd259ca818dcfa60671e7ce3d3bf8",
+    "sourceCommit": "055664dc508a62a587c5a7c2623c24dc98dbd068",
     "workflow": {
       "name": "Deploy static site to AWS",
-      "runId": 45999411452,
-      "conclusion": "success"
+      "runId": 46441616588,
+      "conclusion": "success",
+      "url": "https://github.com/shdkej/space/actions/runs/46441616588"
     },
     "verification": {
-      "browserChecks": "Production mobile Chromium displayed the retention notice and followed its link to the privacy policy with the Seoul database location. Both live HTML files matched their source bytes.",
-      "localChecks": "npm run check and the mocked signup/withdrawal browser checks passed."
+      "browserChecks": "53개 dist 파일 검증(배포 시 주입한 설정 포함)·세 경로 바이트 일치·출산지원금 지도 접근·구형 자산 3개 비노출; 국가 지도 기관별 정책 사례 2~3개·키보드 열기·Escape·포커스 복귀; HTTPS 200·새 CSS·정책 10건·국가 지도; 1440×900 탐색 히어로·정책 사례 범위·은하 렌더러 로딩 실패 시 정책 목록 접근; 정책 10건 상세 및 legacy 출처의 unknown fallback 전수; 375px 라이브 상세 화면의 실제 legacy 출처 unknown 안내; 관심 정책 저장·메모 복원·삭제; 무스크립트 정책 10건 및 국가 지도; 320–1280px: 탐색 표제·정책 목록·국가 지도 바로가기·화면 너비와 마지막 기관 접근; 출처 페이지 설명 10건·HTML 대체 탐색 스크립트 오류 없음",
+      "distFiles": 53,
+      "matchedRoutes": [
+        "/",
+        "/sources",
+        "/birth-grant-map",
+        "/privacy"
+      ],
+      "localChecks": "npm test and npm run check passed; local Chromium browser regressions passed. Existing consented case_source_opened event retained without source content properties.",
+      "liveScreenshot": "qa/live-policy-detail-source-fallback-375.png",
+      "liveScreenshotSha256": "c4e7b96ee33d40034fcb57b51a2bc7b42bc930854fe79b07b38fcbd453357998",
+      "limits": "Saved policy timeline rows lack source label, exact phrase and observed-at metadata. Live UI therefore shows unknown/incomplete and suppresses the source link. Conflict comparison is synthetic fixture coverage only; no current policy status, application availability, customer behavior or demand was verified."
     },
-    "infrastructure": "The existing distribution serves both aliases. Retain the Cloudflare ACM validation record for renewal. See README before the next Terraform apply.",
-    "previousDeployment": "https://github.com/shdkej/space/blob/01203f117308da2c4e6c0911a6502ffc62261c54/infra-aws-static-sites/sites/policycock/qa/deployment.json"
+    "infrastructure": "Existing S3/CloudFront static site workflow only; no Terraform, permissions, cost, or consent/event-contract changes."
   }
 }

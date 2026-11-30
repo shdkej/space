@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-11-30T14:42:05.330Z",
+  "verifiedAt": "2026-11-30T21:50:22.481Z",
   "url": "https://policy.minimalcollector.com/",
   "status": "passed",
   "checks": [
@@ -7,7 +7,8 @@
     "국가 지도 기관별 정책 사례 2~3개·키보드 열기·Escape·포커스 복귀",
     "HTTPS 200·새 CSS·정책 10건·국가 지도",
     "1440×900 탐색 히어로·정책 사례 범위·은하 렌더러 로딩 실패 시 정책 목록 접근",
-    "정책 10건 상세 및 legacy 출처의 unknown fallback 전수",
+    "정책 10건의 안전한 원문 링크 및 legacy 메타 unknown fallback 전수",
+    "375px live policy detail: safe source URL remains accessible with dated source metadata",
     "375px 라이브 상세 화면의 실제 legacy 출처 unknown 안내",
     "관심 정책 저장·메모 복원·삭제",
     "무스크립트 정책 10건 및 국가 지도",

@@ -6390,3 +6390,103 @@ index f6f7b66..9c332fa 100644
 -- 
 2.43.0
 
+From 3ca5e33949b036035a214a66bf8e6ef99796c482 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 03:36:57 +0000
+Subject: [PATCH] Keep long native office runs fresh from exact runtime event
+ metadata
+
+---
+ README.md                      |  2 ++
+ collector/office.py            | 21 +++++++++++++++++++--
+ collector/tests/test_office.py | 25 +++++++++++++++++++++++++
+ 3 files changed, 46 insertions(+), 2 deletions(-)
+
+diff --git a/README.md b/README.md
+index 6e946fd..76582fd 100644
+--- a/README.md
++++ b/README.md
+@@ -263,3 +263,5 @@ SSH 테스트는 임시 키 경로와 실제 로컬 자식 프로세스를 사
+ OpenClaw 작업자는 `collector/work_phases.py planning --session-key '<현재 키>' --begin --task-label '고객 근거 분석 · 개선 우선순위'`처럼 첫 단계와 공개 가능한 업무명(표시 최대80자)을 함께 발행합니다. 같은 실행의 단계 전환에는 반환 `runToken`을 `--expect-run`으로 넘깁니다. `--task-label`을 생략하면 그 실행의 업무명을 유지하고, 새 업무면 명시적으로 갱신합니다. clear·종료·단계 만료·실행 교체 때 업무명이 현재 실행에 남지 않습니다. 대화나 도구 인자를 자동 추출하지 않으며 이메일·경로·자격증명은 저장/공개 전 정제합니다.
+ 
+ 기존 30초 활동 수집과10초 화면 확인을 사용합니다. 원격 Hermes의 업무명 전송 계약은 바꾸지 않으며, 서버 sidecar의 추가 업무명은 원격 snapshot에서 내보내지 않습니다. 검증은 `PYTHONPATH=collector python3 -m unittest discover -s collector/tests`입니다. 이전3개 파일(work_phases.py, office.py, remote_hermes/handler.py)을 복원할 때는 업무명 필드가 있는 서버 sidecar도 백업 후 이전 형식으로 복구해야 합니다. 다른 실행 상태·예약은 초기화하지 않습니다.
++
++긴 native 실행은 `lastActivityAt`가 갱신되지 않을 수 있으므로 현재 session window·writer run에 일치하는 `trajectory_runtime_events.created_at`만 추가로 확인합니다. 본문/payload는 읽지 않습니다. 이전 실행·미래·시작 전 이벤트는 제외하며 기존 720초 실행/단계 만료는 유지합니다. 구버전 DB에 표가 없으면 기존 메타데이터 판정으로 돌아갑니다.
+diff --git a/collector/office.py b/collector/office.py
+index be58d7a..2d8a167 100644
+--- a/collector/office.py
++++ b/collector/office.py
+@@ -261,6 +261,22 @@ def collect_session_evidence(settings, now):
+                   FROM session_nodes''')
+             windows = {row['session_id']: row for row in read_rows(path, '''
+                 SELECT session_id,started_at,ended_at,parent_session_key FROM session_windows''')}
++            try:
++                # Native Codex turns may not advance lastActivityAt. Use only
++                # indexed event timestamps for this exact window and writer run;
++                # never load runtime payloads or transcript content.
++                runtime_activity = {row['session_key']: row['observed_at'] for row in read_rows(path, f'''
++                    SELECT n.session_key, MAX(e.created_at) AS observed_at
++                      FROM session_nodes n JOIN trajectory_runtime_events e
++                        ON e.session_id = n.current_session_id
++                       AND e.run_id = json_extract(n.entry_json,'$.activeWriterRunId')
++                     WHERE e.created_at >= json_extract(n.entry_json,'$.startedAt')
++                       AND e.created_at <= {int(now.timestamp() * 1000)}
++                     GROUP BY n.session_key''')}
++            except sqlite3.Error:
++                # Older schemas have no runtime event table; keep conservative
++                # lifecycle/start evidence and the existing inactivity timeout.
++                runtime_activity = {}
+             for row in rows:
+                 window = windows.get(row['current_session_id']) or {}
+                 key = row['session_key']
+@@ -279,8 +295,9 @@ def collect_session_evidence(settings, now):
+                         and row['writer'] == row['lifecycle_run'] and start and start <= now
+                         and row['run_end'] is None and not row['aborted']):
+                     status = 'running'
+-                    activity = max([start] + [observed for value in (row['run_activity'], row['last_activity_at'])
+-                                              if (observed := timestamp(value)) and observed >= start])
++                    activity = max([start] + [observed for value in (row['run_activity'], row['last_activity_at'],
++                                                                     runtime_activity.get(key))
++                                              if (observed := timestamp(value)) and start <= observed <= now])
+                 candidates.append({'key': key, 'agent': path.parts[-3], 'status': status,
+                                    'start': row['run_start'] or window.get('started_at') or row['session_started_at'],
+                                    'end': row['run_end'] or window.get('ended_at'),
+diff --git a/collector/tests/test_office.py b/collector/tests/test_office.py
+index ca36f42..3488121 100644
+--- a/collector/tests/test_office.py
++++ b/collector/tests/test_office.py
+@@ -253,6 +253,31 @@ class OfficeTest(unittest.TestCase):
+         self.assertEqual(sessions[0]['observedAt'], '2026-11-11T11:40:00Z')
+         self.assertEqual(events, [])
+ 
++    def test_long_native_run_uses_only_current_run_runtime_event_time(self):
++        keys = ['fresh', 'old-run', 'old-window', 'future', 'before-start', 'stale']
++        p = self.database([(key, {'startedAt': ms(-20), 'activeWriterRunId': 'current',
++                                 'lifecycleRunId': 'current'}) for key in keys])
++        with sqlite3.connect(p) as conn:
++            # No event payload or transcript columns: collector needs metadata only.
++            conn.execute('create table trajectory_runtime_events(session_id text,run_id text,created_at integer)')
++            conn.executemany('insert into trajectory_runtime_events values(?,?,?)', [
++                ('fresh-window', 'current', ms(-1)),
++                ('fresh-window', 'current', ms(1)),
++                ('old-run-window', 'previous', ms(-1)),
++                ('previous-window', 'current', ms(-1)),
++                ('future-window', 'current', ms(1)),
++                ('before-start-window', 'current', ms(-21)),
++                ('stale-window', 'current', ms(-13)),
++            ])
++        sessions, events, source = office.collect_sessions(self.settings, NOW)
++        by_id = {row['id']: row for row in sessions}
++        self.assertEqual(source['state'], 'ok')
++        self.assertEqual(by_id[office.opaque('fresh')]['state'], 'working')
++        self.assertEqual(by_id[office.opaque('fresh')]['observedAt'], '2026-11-11T11:59:00Z')
++        for key in keys[1:]:
++            self.assertEqual(by_id[office.opaque(key)]['state'], 'unknown', key)
++        self.assertEqual(events, [])
++
+     def test_writer_without_matching_live_lifecycle_is_never_working(self):
+         base = {'startedAt': ms(-1), 'lastActivityAt': ms(), 'activeWriterRunId': 'writer',
+                 'updatedAt': ms(), 'lastInteractionAt': ms()}
+-- 
+2.43.0
+

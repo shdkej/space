@@ -79,7 +79,7 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
     assert.equal(await sceneFallback.locator('a[href="#policies"]').isVisible(),true);
     pass('3D 모듈 실패 시 정책 목록 진입');
 
-    const policies=await page.evaluate(()=>POLICY_DATA.map(p=>({id:p.id,title:p.policy,source:p.source})));
+    const policies=await page.evaluate(()=>POLICY_DATA.map(p=>({id:p.id,title:p.policy,source:p.source,sourceLabel:p.sourceLabel||'',sourcePhrase:p.sourcePhrase||'',observedAtKst:p.observedAtKst||''})));
     for(const selector of ['.person-name img','.orbit-label img']){
       const images=page.locator(selector);
       assert.equal(await images.count(),10);
@@ -89,9 +89,17 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
     for(const policy of policies){
       await page.locator(`[data-policy="${policy.id}"]`).click();
       assert.equal(await page.locator('#detail-title').textContent(),policy.title);
-      assert.equal(await page.locator('#detail-links a').count(),2,'only related references remain while the source row lacks observed provenance');
-      assert.notEqual(await page.locator('#detail-links a').evaluateAll((nodes,source)=>nodes.map(n=>n.href).includes(source),policy.source),true);
-      assert.match(await page.locator('#source-note').textContent(),/관측 시각·문구가 기록되지 않아/);
+      assert.equal(await page.locator('#detail-links a').count(),3,'a safe source URL remains accessible without observation metadata');
+      const sourceLink=page.locator('#detail-links a').filter({hasText:policy.sourceLabel||'원문 주소 열기'}).first();
+      assert.equal(await sourceLink.getAttribute('href'),policy.source);
+      assert.equal(await sourceLink.getAttribute('target'),'_blank');
+      assert.match(await sourceLink.getAttribute('rel'),/noopener/);
+      const sourceNote=await page.locator('#source-note').textContent();
+      assert.match(sourceNote,/최신성·현재 효력·신청 가능성은 확인되지 않았습니다/);
+      if(policy.sourcePhrase){
+        assert.ok(sourceNote.includes(policy.sourcePhrase),'verified source title is shown verbatim');
+        assert.ok(sourceNote.includes(policy.observedAtKst),'source observation time is separate from historical policy date');
+      }else assert.match(sourceNote,/미기록\/확인 불가: 원문 문구·관측 시각/,'missing source metadata remains explicit without hiding the link');
       const timeline=page.locator('#timeline-events');
       const cards=timeline.locator('li');
       assert.ok(await cards.count()>=3,policy.id+' timeline history');
@@ -128,16 +136,34 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
         assert.equal(await page.locator('#event-label').textContent(),event.label);
         assert.equal(await stars.nth(index).locator('.timeline-title').textContent(),event.title);
         assert.equal(await page.locator('#change-difference').innerText(),difference);
-        assert.equal(await page.locator('#event-source').isHidden(),true,'legacy timeline URL is not opened without label, exact phrase and observed time');
-        assert.equal(await page.locator('.event-source-link').count(),0);
-        assert.match(await page.locator('#event-source-rows').textContent(),/관측 시각 미기록/);
-        assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy URL-only evidence is explicitly incomplete');
-        assert.match(await page.locator('#event-source-rows').textContent(),/근거 상태 미확인/,'legacy URL does not imply a reported observation');
+        assert.equal(await page.locator('#event-source').isHidden(),true,'retired event link remains hidden');
+        const sourceLinks=page.locator('.event-source-link');
+        assert.equal(await sourceLinks.count(),event.url?1:0,'safe URL access is independent from missing metadata');
+        if(event.url){
+          assert.equal(await sourceLinks.first().getAttribute('href'),event.url);
+          assert.match(await sourceLinks.first().getAttribute('rel'),/noopener/);
+        }
+        assert.match(await page.locator('#event-source-rows').textContent(),/미기록\/확인 불가: 출처명 · 원문 문구 · 관측 시각 · 근거 상태/);
+        assert.equal(await page.locator('.source-record-unknown').count(),1,'missing legacy metadata is consolidated into one concise line');
+        assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy source metadata remains incomplete even when its URL opens');
         assert.equal(await page.locator('#timeline-prev').isDisabled(),index===0);
         assert.deepEqual(await page.locator('#change-overview dd').allTextContents(),summaries);
       }
       await page.keyboard.press('Escape');
     }
+    await page.evaluate(()=>{const p=POLICY_DATA.find(item=>item.id==='lee');window.__safeSource=p.source;p.source='javascript:alert(1)';});
+    await page.locator('[data-policy="lee"]').click();
+    assert.equal(await page.locator('#detail-links a').count(),2,'unsafe policy source URL is suppressed');
+    assert.match(await page.locator('#source-note').textContent(),/원문 링크가 없거나 안전하지 않아 열 수 없습니다/);
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{POLICY_DATA.find(item=>item.id==='lee').source=window.__safeSource;delete window.__safeSource;});
+    await page.evaluate(()=>{const p=POLICY_DATA.find(item=>item.id==='lee');window.__sourceLabel=p.sourceLabel;p.sourceLabel='';});
+    await page.locator('[data-policy="lee"]').click();
+    assert.equal(await page.locator('#detail-links a').count(),3,'valid policy source URL is not hidden when its label is missing');
+    assert.equal(await page.locator('#detail-links a').first().textContent(),'원문 주소 열기 ↗');
+    assert.match(await page.locator('#source-note').textContent(),/미기록\/확인 불가: 출처명/);
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{POLICY_DATA.find(item=>item.id==='lee').sourceLabel=window.__sourceLabel;delete window.__sourceLabel;});
     // Exercise source-row content separately from production history data. These are recorded-text fixtures, not live eligibility signals.
     const completeRows=[
       {label:'K-Startup 상세(포털)',role:'포털 상세',url:'https://www.k-startup.go.kr/web/contents/bizpbanc-ongoing.do?pbancClssCd=PBC010&schStr=%EC%98%88%EB%B9%84%EC%B0%BD%EC%97%85&schM=view&pbancSn=178445',phrase:'상시 (사업예산 소진 시 접수 마감)',observedAtKst:'2026-11-30 13:49:38.355 KST',evidenceStatus:'reported_unverified'},
@@ -159,13 +185,21 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
     assert.equal(await page.locator('.source-record').count(),2,'matching source rows stay separate');
     assert.equal(await page.locator('#event-provenance-difference').isHidden(),true,'matching wording does not show a difference notice');
     const complete=completeRows[0];
-    for(const field of ['label','url','phrase','observedAtKst']){
+    for(const [field,expectedText] of [['observedAtKst','미기록/확인 불가: 관측 시각'],['phrase','미기록/확인 불가: 원문 문구'],['label','미기록/확인 불가: 출처명']]){
       const incomplete={...complete,[field]:''};
       await page.evaluate(row=>{POLICY_TIMELINES.lee[0].sources=[row];},incomplete);
       await page.locator('#timeline-events button').first().click();
-      assert.equal(await page.locator('.event-source-link').count(),0,'source link suppressed when '+field+' is missing');
-      assert.match(await page.locator('.source-record-fallback').textContent(),/모두 기록된 경우에만/);
-      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'partial source fields remain unknown');
+      assert.equal(await page.locator('.event-source-link').count(),1,'valid URL remains accessible when '+field+' is missing');
+      assert.match(await page.locator('#event-source-rows').textContent(),new RegExp(expectedText));
+      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'partial provenance stays unverified');
+    }
+    for(const url of ['', 'javascript:alert(1)', 'ftp://example.test/source', 'https://user:pass@example.test/source']){
+      const invalid={...complete,url};
+      await page.evaluate(row=>{POLICY_TIMELINES.lee[0].sources=[row];},invalid);
+      await page.locator('#timeline-events button').first().click();
+      assert.equal(await page.locator('.event-source-link').count(),0,'missing or unsafe URL suppresses the source link');
+      assert.match(await page.locator('.source-record-fallback').textContent(),/없거나 안전하지 않아/);
+      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true);
     }
     await page.evaluate(()=>{POLICY_TIMELINES.lee[0].sources=[];});
     await page.locator('#timeline-events button').first().click();
@@ -179,10 +213,10 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
     assert.equal(await page.locator('#event-date').textContent(),'자료 기준일 미기록');
     assert.equal(await page.locator('#event-kind').textContent(),'일정 시점 미기록');
     assert.equal(await page.locator('#timeline-events .timeline-date').first().textContent(),'일정 시점 미기록','missing schedule date must not be labeled upcoming');
-    assert.match(await page.locator('#event-provenance-empty').textContent(),/현재 적용 여부를 판단할 근거가 부족합니다/);
+    assert.match(await page.locator('#event-provenance-empty').textContent(),/현재 적용 여부는 확인되지 않았습니다/);
     await page.evaluate(()=>{const p=POLICY_DATA.find(x=>x.id==='lee');p.year='2019';p.stage='시행 사례';POLICY_TIMELINES.lee[0].date='2018-12-04';POLICY_TIMELINES.lee[0].scheduled=false;POLICY_TIMELINES.lee[0].scheduleKind='';delete POLICY_TIMELINES.lee[0].sources;});
     await page.keyboard.press('Escape');
-    pass('정책 상세의 기준일/관측시각 구분·완전 출처 링크 게이트·누락/복수 출처 fallback');
+    pass('정책 상세의 안전한 원문 URL 독립 열람·출처/시점 메타 fallback·복수 출처 검증');
     await page.setViewportSize({width:375,height:812});
     await page.locator('[data-policy="lee"]').click();
     await page.locator('#timeline-events button').first().click();
@@ -193,6 +227,16 @@ const pass=label=>{results.push(label);console.log('PASS',label)};
     await page.screenshot({path:path.join(root,'qa','policy-detail-source-fallback-375.png'),fullPage:false});
     await page.keyboard.press('Escape');
     pass('375px 상세 화면 및 실제 legacy 출처 fallback 브라우저 캡처');
+
+    await page.locator('[data-policy="lee"]').click();
+    await page.locator('#source-note').scrollIntoViewIfNeeded();
+    const primarySource=page.locator('#detail-links a').first();
+    assert.equal(await primarySource.getAttribute('href'),'https://gnews.gg.go.kr/news/news_detail.do?number=201812041024027055C059&s_code=C059');
+    assert.ok((await page.locator('#source-note').textContent()).includes('복지의 새로운 패러다임, ‘이재명표 복지’ 본격 시동'));
+    assert.ok((await page.locator('#source-note').textContent()).includes('2026-12-01 06:21:33.024 KST'));
+    await page.screenshot({path:path.join(root,'qa','policy-detail-source-link-375.png'),fullPage:false});
+    await page.keyboard.press('Escape');
+    pass('375px 상세의 실제 원문 링크와 별도 관측시각 안내');
 
     await page.locator('[data-policy="lee"]').click();
     await page.locator('#save-policy').click();

@@ -114,13 +114,15 @@ function renderPeople(){
     }
   }
 }
-function completeSourceRecord(record){
-  const observedAt=String(record?.observedAtKst||'');
+function safeSourceUrl(record){
   let url;
   try{url=new URL(String(record?.url||''));}catch{return false;}
-  return Boolean(String(record?.label||'').trim()&&String(record?.phrase||'').trim()&&
-    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} KST$/.test(observedAt)&&
-    ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password);
+  return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password;
+}
+function completeSourceRecord(record){
+  const observedAt=String(record?.observedAtKst||'');
+  return Boolean(String(record?.label||'').trim()&&safeSourceUrl(record)&&String(record?.phrase||'').trim()&&
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} KST$/.test(observedAt));
 }
 function sourceRowsFor(event){
   if(Array.isArray(event?.sources))return event.sources;
@@ -137,15 +139,22 @@ function renderSourceRows(container,records){
   $('#event-provenance-difference').hidden=phrases.length<2;
   for(const record of validRecords){
     const item=el('li','source-record');
-    item.append(el('p','source-record-label',String(record.label||'출처명 미기록')));
-    item.append(el('p','source-record-role',record.role?`출처 역할: ${record.role}`:'출처 역할 미기록'));
-    item.append(el('p','source-record-phrase',record.phrase?`기록된 표기: ${record.phrase}`:'기록된 원문 문구 미기록'));
-    item.append(el('p','source-record-time',record.observedAtKst?`관측 보고 시각: ${record.observedAtKst}`:'관측 시각 미기록'));
-    item.append(el('p','source-record-status',record.evidenceStatus==='reported_unverified'?'근거 상태: 보고된 관찰 · 미검증':record.evidenceStatus==='observed_public_text'?'근거 상태: 해당 시각 공개 페이지에서 관측한 표기':'근거 상태 미확인'));
-    if(completeSourceRecord(record)){
-      const link=el('a','event-source-link','기록된 원문 주소 열기 ↗');
+    const missing=[];
+    if(record.label)item.append(el('p','source-record-label',String(record.label)));
+    else missing.push('출처명');
+    if(record.role)item.append(el('p','source-record-role',`출처 역할: ${record.role}`));
+    if(record.phrase)item.append(el('p','source-record-phrase',`기록된 표기: ${record.phrase}`));
+    else missing.push('원문 문구');
+    if(record.observedAtKst)item.append(el('p','source-record-time',`관측 보고 시각: ${record.observedAtKst}`));
+    else missing.push('관측 시각');
+    const evidenceStatus=record.evidenceStatus==='reported_unverified'?'보고된 관찰 · 미검증':record.evidenceStatus==='observed_public_text'?'해당 시각 공개 페이지에서 관측한 표기':'';
+    if(evidenceStatus)item.append(el('p','source-record-status',`근거 상태: ${evidenceStatus}`));
+    else missing.push('근거 상태');
+    if(missing.length)item.append(el('p','source-record-unknown',`미기록/확인 불가: ${missing.join(' · ')}`));
+    if(safeSourceUrl(record)){
+      const link=el('a','event-source-link','원문 주소 열기 ↗');
       link.href=record.url;link.target='_blank';link.rel='noopener noreferrer';item.append(link);
-    }else item.append(el('p','source-record-fallback','출처명·주소·원문 문구·관측 시각이 모두 기록된 경우에만 주소를 열 수 있습니다.'));
+    }else item.append(el('p','source-record-fallback','원문 주소가 없거나 안전하지 않아 열 수 없습니다.'));
     container.append(item);
   }
 }
@@ -154,10 +163,19 @@ function selectPolicy(id){
   const person=$('#detail-person');person.replaceChildren(portrait(id),document.createTextNode(p.name),el('span','',p.party));
   $('#detail-meta').textContent=`자료 기준 연도: ${p.year||'미기록'} · 당시 단계(자료 표기): ${p.stage||'미기록'} · 지역: ${p.region||'미기록'}`;
   $('#detail-title').textContent=p.policy;$('#detail-summary').textContent=p.summary;
-  const source=completeSourceRecord({label:p.sourceLabel,url:p.source,phrase:p.sourcePhrase,observedAtKst:p.observedAtKst})?outLink(p.sourceLabel+' ↗',p.source):null;
+  const source=safeSourceUrl({url:p.source})?outLink(p.sourceLabel||'원문 주소 열기 ↗',p.source):null;
   const related=[outLink('관련 뉴스 ↗',p.news),outLink('관련 법령 검색 ↗','https://www.law.go.kr/LSW/unSc.do?query='+encodeURIComponent(p.law))];
   $('#detail-links').replaceChildren(...(source?[source]:[]),...related);
-  $('#source-note').textContent=source?'등록된 출처의 문구·주소·관측 시각을 함께 표시합니다. 현재 적용 여부나 신청 가능성을 보증하지 않습니다.':'출처의 관측 시각·문구가 기록되지 않아 출처 주소 열기를 표시하지 않습니다. 현재 적용 여부나 신청 가능성을 판단하지 않습니다.'+(p.sourceNote?' '+p.sourceNote:'');
+  const metadata=[];
+  const missing=[];
+  if(p.sourceLabel)metadata.push(`출처: ${p.sourceLabel}`);else missing.push('출처명');
+  if(p.sourcePhrase)metadata.push(`원문 표기: ${p.sourcePhrase}`);else missing.push('원문 문구');
+  if(p.observedAtKst)metadata.push(`관측 시각: ${p.observedAtKst}`);else missing.push('관측 시각');
+  const provenance=[metadata.join(' · '),missing.length?`미기록/확인 불가: ${missing.join('·')}`:''].filter(Boolean).join(' · ');
+  const sourceNote=source
+    ?`${provenance}. 링크는 열 수 있지만 최신성·현재 효력·신청 가능성은 확인되지 않았습니다.`
+    :'원문 링크가 없거나 안전하지 않아 열 수 없습니다. 최신성·현재 효력·신청 가능성은 확인되지 않았습니다.';
+  $('#source-note').textContent=[sourceNote,p.sourceNote].filter(Boolean).join(' ');
   const btn=$('#save-policy');btn.textContent=saved[id]?'내 지도에서 빼기 −':'내 지도에 저장 +';btn.setAttribute('aria-pressed',String(!!saved[id]));
 }
 const policyDialog=$('#policy-dialog');

@@ -133,17 +133,30 @@ function listFiles(dir=dist,prefix=''){
     for(const p of policies){
       await page.locator(`[data-policy="${p.id}"]`).click();
       assert.equal(await page.locator('#detail-title').textContent(),p.title);
-      assert.equal(await page.locator('#detail-links a').count(),2,'related references remain while source observation provenance is missing');
-      assert.equal(await page.locator('#detail-links a').evaluateAll((nodes,source)=>nodes.some(node=>node.href===source),p.source),false,'legacy source URL is not linked without phrase/time provenance');
-      assert.match(await page.locator('#source-note').textContent(),/관측 시각·문구가 기록되지 않아/);
+      assert.equal(await page.locator('#detail-links a').count(),3,'safe source URL remains accessible with missing source metadata');
+      assert.equal(await page.locator('#detail-links a').evaluateAll((nodes,source)=>nodes.some(node=>node.href===source),p.source),true,'source link does not require observed time or phrase');
+      assert.match(await page.locator('#source-note').textContent(),/최신성·현재 효력·신청 가능성은 확인되지 않았습니다/);
       await page.locator('#timeline-events button').first().click();
-      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy timeline source stays unknown/incomplete');
-      assert.equal(await page.locator('.event-source-link').count(),0);
-      assert.match(await page.locator('#event-source-rows').textContent(),/근거 상태 미확인/,'legacy source URL is not a reported observation');
+      const firstEvent=await page.evaluate(id=>POLICY_TIMELINES[id][0],p.id);
+      assert.equal(await page.locator('#event-provenance-empty').isVisible(),true,'legacy source metadata stays unknown/incomplete');
+      assert.equal(await page.locator('.event-source-link').count(),firstEvent.url?1:0,'event source URL is available independently from observation metadata');
+      if(firstEvent.url)assert.equal(await page.locator('.event-source-link').first().getAttribute('href'),firstEvent.url);
+      assert.match(await page.locator('#event-source-rows').textContent(),/미기록\/확인 불가: .*근거 상태/,'legacy source URL is not a reported observation');
       await page.keyboard.press('Escape');
     }
-    pass('정책 10건 상세 및 legacy 출처의 unknown fallback 전수');
+    pass('정책 10건의 안전한 원문 링크 및 legacy 메타 unknown fallback 전수');
     await page.setViewportSize({width:375,height:812});
+    await page.locator('[data-policy="lee"]').click();
+    const leeSource='https://gnews.gg.go.kr/news/news_detail.do?number=201812041024027055C059&s_code=C059';
+    assert.equal(await page.locator('#detail-links a').evaluateAll((nodes,source)=>nodes.some(node=>node.href===source),leeSource),true);
+    const leeSourceNote=await page.locator('#source-note').textContent();
+    assert.match(leeSourceNote,/복지의 새로운 패러다임, ‘이재명표 복지’ 본격 시동/);
+    assert.match(leeSourceNote,/2026-12-01 06:21:33\.024 KST/);
+    assert.match(leeSourceNote,/최신성·현재 효력·신청 가능성은 확인되지 않았습니다/);
+    await page.locator('#source-note').scrollIntoViewIfNeeded();
+    if(isProduction)await page.screenshot({path:path.join(root,'qa/live-policy-source-link-375.png')});
+    pass('375px live policy detail: safe source URL remains accessible with dated source metadata');
+    await page.keyboard.press('Escape');
     await page.locator('[data-policy="lee"]').click();
     await page.locator('#timeline-events button').first().click();
     await page.locator('#event-provenance-empty').scrollIntoViewIfNeeded();

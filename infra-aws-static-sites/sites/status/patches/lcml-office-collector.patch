@@ -7272,3 +7272,307 @@ index 75c78ff..fa94355 100644
 -- 
 2.43.0
 
+From 6d09683592f85f0f29a2503cb5bf3667658db284 Mon Sep 17 00:00:00 2001
+From: shdkej <shdkej@gmail.com>
+Date: Mon, 30 Nov 2026 21:38:55 +0000
+Subject: [PATCH] Cache remote output counts for ten minutes across snapshot
+ requests
+
+---
+ README.md                                     |  3 +
+ collector/output_counts.py                    | 76 +++++++++++++++++-
+ collector/remote_hermes/README.md             | 20 ++++-
+ .../remote_hermes/install_output_counts.py    |  8 +-
+ collector/tests/test_output_counts.py         | 79 +++++++++++++++++++
+ 5 files changed, 178 insertions(+), 8 deletions(-)
+
+diff --git a/README.md b/README.md
+index 91576b3..caeb281 100644
+--- a/README.md
++++ b/README.md
+@@ -16,6 +16,9 @@ GNU stat의 파일 birth time을 사용합니다. 수정 시각/ctime으로 대
+ `agents-live.json.system.outputCounts`에 게시합니다. 별도 DB·cron·타이머는 없습니다.
+ 원격 지니는 기존 제한된 SSH snapshot을 10분마다 한 번 더 조회하고, 원격 시각·7개 날짜·
+ 음이 아닌 정수 개수를 검증합니다. 원격 실패는 로컬 결과와 독립적입니다.
++원격 snapshot의 파일 집계는 600초 동안 디스크 캐시를 재사용합니다. 기존 30초 활동
++조회는 유지하며, 캐시 조회로 파일 집계의 observedAt을 새로 쓰지 않습니다. KST 날짜나
++설정이 바뀌면 즉시 재집계합니다. 중복 요청은 잠금으로 스캔을 한 번만 실행합니다.
+ 기존 원격 snapshot에 `outputCounts`가 없으면 연결 필요, 오래됨/실패는 미수집입니다.
+ 화면은 1분 재조회, 2시간 넘게 오래되거나 미래인 관측을 갱신 필요로 구분합니다.
+ 
+diff --git a/collector/output_counts.py b/collector/output_counts.py
+index a7b10d9..bcc4b11 100644
+--- a/collector/output_counts.py
++++ b/collector/output_counts.py
+@@ -1,10 +1,13 @@
+ """Count extant workspace outputs by filesystem birth date, without reading content."""
+ import datetime as dt
++import fcntl
++import hashlib
+ import json
+ import os
+ from pathlib import Path
+ import stat
+ import subprocess
++import tempfile
+ from zoneinfo import ZoneInfo
+ 
+ KST = ZoneInfo("Asia/Seoul")
+@@ -88,12 +91,11 @@ def collect_output_counts(cfg, now=None):
+     return result
+ 
+ 
+-def remote_output_counts(config_path, now):
++def _scan_remote_counts(config, now):
+     """Local opt-in for the remote snapshot; the SSH client cannot select paths."""
+     result = {"status": "unavailable", "timeZone": "Asia/Seoul",
+               "observedAt": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+     try:
+-        config = json.loads(Path(config_path).read_text())
+         today = now.astimezone(KST).date()
+         dates = [(today - dt.timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)]
+         result["counts"] = workspace_counts(config["workspace"], dates, now)
+@@ -103,6 +105,76 @@ def remote_output_counts(config_path, now):
+     return result
+ 
+ 
++def _cached_remote_counts(path, key, now):
++    try:
++        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
++    except FileNotFoundError:
++        return None
++    with os.fdopen(fd) as stream:
++        info = os.fstat(stream.fileno())
++        if not stat.S_ISREG(info.st_mode) or info.st_size > 16384:
++            raise ValueError("invalid output cache")
++        try:
++            cached = json.load(stream)
++            result = cached["result"]
++            observed = dt.datetime.fromisoformat(result["observedAt"].replace("Z", "+00:00"))
++            age = (now - observed).total_seconds()
++            if (cached["key"] != key or not 0 <= age < 600 or
++                    observed.astimezone(KST).date() != now.astimezone(KST).date() or
++                    result["timeZone"] != "Asia/Seoul"):
++                return None
++            public = {field: result[field] for field in ("status", "timeZone", "observedAt")}
++            if result["status"] == "unavailable":
++                return public
++            today = now.astimezone(KST).date()
++            dates = [(today - dt.timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)]
++            counts = result["counts"]
++            if (result["status"] != "ok" or not isinstance(counts, dict) or len(counts) != 7 or
++                    any(type(counts.get(day)) is not int or not 0 <= counts[day] <= 50000 for day in dates)):
++                return None
++            return {**public, "counts": {day: counts[day] for day in dates}}
++        except (ValueError, TypeError, KeyError, AttributeError):
++            return None
++
++
++def remote_output_counts(config_path, now):
++    """Share a ten-minute cache across SSH processes without blocking activity."""
++    unavailable = {"status": "unavailable", "timeZone": "Asia/Seoul",
++                   "observedAt": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
++    config_path = Path(config_path)
++    cache = config_path.with_name("output-counts-cache.json")
++    lock = cache.with_suffix(".lock")
++    temp = None
++    try:
++        config_text = config_path.read_text()
++        key = hashlib.sha256(("v1:" + config_text).encode()).hexdigest()
++        config = json.loads(config_text)
++        cached = _cached_remote_counts(cache, key, now)
++        if cached is not None:
++            return cached
++        fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
++        with os.fdopen(fd, "r+") as stream:
++            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
++                return unavailable
++            # A simultaneous snapshot keeps its activity response; it must not scan or wait.
++            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            cached = _cached_remote_counts(cache, key, now)
++            if cached is not None:
++                return cached
++            with tempfile.NamedTemporaryFile(mode="w", dir=cache.parent, delete=False) as out:
++                temp = Path(out.name)
++                result = _scan_remote_counts(config, now)
++                json.dump({"key": key, "result": result}, out, separators=(",", ":"))
++            os.replace(temp, cache)
++            return result
++    except (OSError, ValueError, TypeError, KeyError):
++        # No uncached fallback: cache/lock failures must not trigger repeated folder scans.
++        return unavailable
++    finally:
++        if temp is not None:
++            temp.unlink(missing_ok=True)
++
++
+ def collect_remote_counts(settings, dates, now):
+     from hermes_activity import fetch_snapshot
+     row = {"agentId": "genie-remote", "name": "지니", "status": "unavailable"}
+diff --git a/collector/remote_hermes/README.md b/collector/remote_hermes/README.md
+index 479dbfe..2b37d66 100644
+--- a/collector/remote_hermes/README.md
++++ b/collector/remote_hermes/README.md
+@@ -10,8 +10,21 @@
+ 
+ 서버와 같은 `output_counts.py`를 설치해 KST 최근 7일·birth time·일반 파일 기준을
+ 공유합니다. 생성 시각 미지원/접근 실패는 미수집이며 활동 상태는 그대로 제공됩니다.
+-기존 30초 활동 조회 때도 읽기 집계하므로 현재 파일 규모에서 지연을 확인해야 합니다.
+-별도 캐시·cron·서비스·Gateway 재시작은 없고 snapshot은 상태 파일을 쓰지 않습니다.
++기존 30초 활동 조회는 유지하고, 파일 집계만 `output-counts-cache.json`에 600초 캐시합니다.
++캐시는 서로 다른 SSH 프로세스가 공유하며 0600·원자적 교체로 저장합니다. 관측 시각은
++실제 스캔 시각을 유지합니다. 600초 만료·KST 날짜 변경·설정 변경·시계 역행이면 재집계합니다.
++접근 실패도 같은 기간 캐시해 반복 스캔을 막습니다. `output-counts-cache.lock`의
++비차단 잠금으로 동시 재집계를 막고, 다른 요청이 집계 중이면 파일 수만 미수집으로
++응답합니다. 잠금·캐시 접근 실패 시 무캐시 스캔으로 우회하지 않습니다.
++별도 cron·서비스·Gateway 재시작은 없고 기존 활동 상태 파일에는 쓰지 않습니다.
++
++캐시 추가 버전도 아래 설치기를 재사용합니다. 현재 원격 handler 해시를 확인해
++`--expected-handler-sha256`에 지정하면 handler의 기존 구현을 그대로 유지합니다.
++설치기는 기존 캐시까지 백업하고 비운 뒤 실제 snapshot을 확인하며, 검증 실패 시 복원합니다.
++설치 후 별도 프로세스의 snapshot 두 회차에서 `generatedAt`은 바뀌고 파일 집계의
++`observedAt`과 캐시 mtime은 유지되는지 확인합니다. 만료 경계·날짜 변경·동시 요청은
++`test_output_counts.py`가 검증합니다. 복구는 백업의 모듈·설정·handler·캐시를 복원합니다.
++기존 무캐시 버전으로 복원하면 남아 있는 캐시·잠금 파일은 사용되지 않습니다.
+ 
+ 검증한 배포 묶음을 푼 폴더에서 원격 운영자가 실행합니다.
+ 
+@@ -110,7 +123,8 @@ or testing these files.
+ - Snapshot output contains `schemaVersion: 1`, `generatedAt`, `sessions`,
+   and `events`, plus optional `outputCounts` after the explicit installation above. Session fields are `id`, `state`, `startedAt`, `observedAt`,
+   `endedAt`; event fields are `id`, `sessionId`, `type`, `occurredAt`.
+-- Snapshot generation changes no state and does not refresh activity timestamps.
++- Snapshot generation does not change activity state or refresh activity timestamps.
++  The opt-in output counter writes only its separate ten-minute cache and lock.
+   Missing state exports a valid empty snapshot. Corrupt state produces no stdout,
+   a fixed non-sensitive stderr message, and exit status 1. Corrupt state is never
+   silently replaced by the hook.
+diff --git a/collector/remote_hermes/install_output_counts.py b/collector/remote_hermes/install_output_counts.py
+index 8658326..d1ec580 100644
+--- a/collector/remote_hermes/install_output_counts.py
++++ b/collector/remote_hermes/install_output_counts.py
+@@ -70,12 +70,13 @@ def main():
+         parser.error('cannot safely extend this snapshot; no files changed')
+     files = {'output_counts.py': counter.read_bytes(), 'handler.py': updated_handler.encode(),
+              'output-counts-workspace.json': (json.dumps({'workspace': str(workspace)}) + '\n').encode()}
+-    if target.resolve() != target or any((target / name).is_symlink() for name in files):
++    restore_names = [*files, 'output-counts-cache.json']
++    if target.resolve() != target or any((target / name).is_symlink() for name in restore_names):
+         parser.error('symlink installation targets are not supported')
+     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+     backup = Path.home() / '.hermes/backups' / ('output-counts-' + stamp)
+     backup.mkdir(parents=True, mode=0o700)
+-    for name in files:
++    for name in restore_names:
+         if (target / name).exists():
+             shutil.copy2(target / name, backup / name)
+     if hashlib.sha256((target / 'handler.py').read_bytes()).hexdigest() != installed_hash:
+@@ -83,13 +84,14 @@ def main():
+     try:
+         for name, body in files.items():
+             install(body, target / name)
++        (target / 'output-counts-cache.json').unlink(missing_ok=True)
+         run = subprocess.run(['/usr/bin/python3', str(target / 'handler.py'), 'snapshot'],
+                              capture_output=True, timeout=8, check=True)
+         result = json.loads(run.stdout).get('outputCounts', {})
+         if result.get('status') != 'ok':
+             raise RuntimeError('output counter unavailable')
+     except Exception:
+-        for name in files:
++        for name in restore_names:
+             previous = backup / name
+             if previous.exists():
+                 install(previous.read_bytes(), target / name)
+diff --git a/collector/tests/test_output_counts.py b/collector/tests/test_output_counts.py
+index fa94355..ae177eb 100644
+--- a/collector/tests/test_output_counts.py
++++ b/collector/tests/test_output_counts.py
+@@ -122,6 +122,85 @@ class OutputCountsTests(unittest.TestCase):
+                 "status": "ok", "observedAt": "2000-01-01T00:00:00Z", "timeZone": "Asia/Seoul", "counts": {}}}):
+             self.assertEqual(self.collect()["agents"][-1]["status"], "unavailable")
+ 
++    def remote_config(self):
++        config = self.root / "output-counts-workspace.json"
++        config.write_text(json.dumps({"workspace": str(self.workspace)}))
++        return config
++
++    def test_remote_cache_reuses_real_counts_until_ten_minutes_then_refreshes(self):
++        from output_counts import remote_output_counts
++        self.write("one.md")
++        now = dt.datetime.now(dt.timezone.utc)
++        config = self.remote_config()
++        first = remote_output_counts(config, now)
++        self.write("two.md")
++        for seconds in (30, 599):
++            self.assertEqual(remote_output_counts(config, now + dt.timedelta(seconds=seconds)), first)
++        refreshed = remote_output_counts(config, now + dt.timedelta(seconds=600))
++        self.assertEqual(sum(refreshed["counts"].values()), 2)
++        self.assertNotEqual(refreshed["observedAt"], first["observedAt"])
++        self.assertEqual((self.root / "output-counts-cache.json").stat().st_mode & 0o777, 0o600)
++
++    def test_remote_cache_reloads_across_processes(self):
++        self.write("one.md")
++        config = self.remote_config()
++        program = ("import datetime,json,sys; from output_counts import remote_output_counts; "
++                   "print(json.dumps(remote_output_counts(sys.argv[1], datetime.datetime.now(datetime.timezone.utc))))")
++        def read():
++            return json.loads(subprocess.check_output([sys.executable, "-c", program, str(config)]))
++        first = read()
++        self.write("two.md")
++        self.assertEqual(read(), first)
++
++    def test_remote_cache_invalidates_on_kst_day_config_change_and_clock_reversal(self):
++        from output_counts import remote_output_counts
++        config = self.remote_config()
++        now = dt.datetime(2026, 11, 30, 14, 59, tzinfo=dt.timezone.utc)
++        first = remote_output_counts(config, now)
++        next_day = remote_output_counts(config, now + dt.timedelta(minutes=2))
++        self.assertIn("2026-12-01", next_day["counts"])
++        self.assertNotEqual(first["observedAt"], next_day["observedAt"])
++        self.assertEqual(remote_output_counts(config, now), first)
++        config.write_text(json.dumps({"workspace": str(self.root / "missing")}))
++        self.assertEqual(remote_output_counts(config, now)["status"], "unavailable")
++
++    def test_remote_cache_caches_errors_and_recovers_after_expiry(self):
++        from output_counts import remote_output_counts
++        config = self.remote_config()
++        (self.workspace / "outputs").symlink_to(self.root, target_is_directory=True)
++        now = dt.datetime.now(dt.timezone.utc)
++        first = remote_output_counts(config, now)
++        self.assertEqual(first["status"], "unavailable")
++        (self.workspace / "outputs").unlink()
++        self.write("recovered.md")
++        self.assertEqual(remote_output_counts(config, now + dt.timedelta(seconds=30)), first)
++        self.assertEqual(remote_output_counts(config, now + dt.timedelta(seconds=600))["status"], "ok")
++
++    def test_remote_cache_lock_contention_does_not_scan_or_wait(self):
++        import fcntl
++        from output_counts import remote_output_counts
++        config = self.remote_config()
++        with (self.root / "output-counts-cache.lock").open("w") as lock:
++            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            with mock.patch("output_counts.workspace_counts", side_effect=AssertionError("duplicate scan")):
++                result = remote_output_counts(config, dt.datetime.now(dt.timezone.utc))
++        self.assertEqual(result["status"], "unavailable")
++
++    def test_remote_cache_corruption_recovers_and_symlinks_are_not_followed(self):
++        from output_counts import remote_output_counts
++        config = self.remote_config()
++        self.write("one.md")
++        now = dt.datetime.now(dt.timezone.utc)
++        cache = self.root / "output-counts-cache.json"
++        cache.write_text("broken json")
++        self.assertEqual(remote_output_counts(config, now)["status"], "ok")
++        cache.unlink()
++        private = self.root / "private"
++        private.write_text("must stay unchanged")
++        cache.symlink_to(private)
++        self.assertEqual(remote_output_counts(config, now)["status"], "unavailable")
++        self.assertEqual(private.read_text(), "must stay unchanged")
++
+     def test_remote_installer_verifies_real_snapshot_and_preserves_activity(self):
+         self.write("report.md")
+         source = Path(__file__).resolve().parents[1] / "remote_hermes"
+-- 
+2.43.0
+

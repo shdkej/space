@@ -28,4 +28,6 @@ test("stale, future, invalid and missing dates never appear as today's zero", ()
   assert.deepEqual(outputRows(null, "2026-12-01", now), []);
   const broken = { ...payload, agents: [{ ...payload.agents[0], counts: { "2026-12-01": -1 } }] };
   assert.equal(outputRows(broken, "2026-12-01", now)[0].value, "미수집");
+  assert.equal(outputRows({ ...payload, dates: 7 }, "2026-12-01", now)[0].value, "미수집");
+  assert.equal(outputRows({ ...payload, agents: [{ ...payload.agents[0], name: {} }] }, "2026-12-01", now)[0].name, "main");
 });

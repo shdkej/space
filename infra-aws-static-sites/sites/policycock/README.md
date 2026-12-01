@@ -67,7 +67,7 @@ Hallmark, Blender, OpenPencil 스킬 원본은 Prompt Archive의 `skills/externa
 
 정책과 기관의 담당·집행 관계는 검증 자료가 없어 연결하지 않습니다. 공간의 위치·크기·색은 지리 위치, 정책 중요도, 지지율, 정부 지휘 관계를 나타내지 않습니다.
 
-저장 키는 `modu-policy-map-v1`이며 `{정책ID: {note: 문자열}}`을 localStorage에 둡니다. 데이터는 브라우저·출처별로 분리되고 서버로 전송되지 않습니다. 내보내기에는 정책·출처 URL·메모·내보낸 시각이 포함됩니다. Pretendard는 SIL OFL 1.1, Three.js는 동봉된 MIT 라이선스를 따릅니다.
+저장 키는 `modu-policy-map-v1`이며 `{정책ID: {note: 문자열}}`을 localStorage에 둡니다. 데이터는 브라우저·출처별로 분리되고 서버로 전송되지 않습니다. 내보내기에는 정책·출처 URL과 이름·관측 시각·근거 상태·메모·내보낸 시각이 포함됩니다. 관측 시각과 근거 상태는 최신성·현재 효력·신청 가능 여부를 보증하지 않으며, 원본에 없는 메타데이터는 채워 넣지 않습니다. Pretendard는 SIL OFL 1.1, Three.js는 동봉된 MIT 라이선스를 따릅니다.
 
 ## 검증
 

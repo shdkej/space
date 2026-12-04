@@ -7,7 +7,7 @@
 ## 사용자 문제와 핵심 기능
 
 - CMS에는 System·Flow 상세 탭을 두지 않습니다. 공개 Status 대시보드가 운영 레이어와 실행 흐름의 집계 상태만 보여 줍니다.
-- CMS는 Status 구성, Surface Registry, 원본 이미지, 활동 기록을 관리합니다.
+- CMS는 Status 구성, Surface Registry, 원본 이미지, 활동 기록을 관리합니다. 관리자용 [유저 탭](https://cms.oracle.shdkej.com/?tab=users)에서 서비스별 고객 기록을 최근 CRM 등록일 순으로 조회합니다.
 - 공개 Status 상세 화면은 운영 레이어와 역할 관찰 수만 집계합니다. 원본 시스템 스냅샷, 프롬프트, 인텐트 내용, 개별 실행 로그는 CMS에서 공개 Status로 복사하지 않습니다.
 
 ## 실행·개발
@@ -24,6 +24,8 @@ pnpm dev
 - Supabase `system_snapshots`, `system_actions`, `control_center_*` 테이블
 - 로컬 수집기 `/home/ubuntu/workspace/system-dashboard/collector/`
 - 기본 인증 미들웨어와 Supabase service key 환경변수
+
+유저 탭을 열면 인증된 서버 경로 `GET /api/customers?page=1`이 서울 CRM의 `public.customers`를 50건씩 조회합니다. 서버는 Kubernetes Secret `control-center-cms-crm`의 `CRM_DATABASE_URL`로 연결합니다. 전용 로그인 `cms_customers_reader`에는 목록용 열(id, app_id, name, email, status, created_at) 조회 권한과 해당 역할 전용 SELECT 정책이 필요합니다. 접속 문자열에는 서울 프로젝트의 트랜잭션 풀러를 사용하며 TLS 인증서를 검증합니다.
 
 ## 테스트·배포
 

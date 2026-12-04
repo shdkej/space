@@ -19,9 +19,11 @@ import {
   Rows3,
   Square,
   Sun,
-  Trash2
+  Trash2,
+  Users
 } from "lucide-react";
 
+import { CustomersPanel } from "@/components/customers-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -388,6 +390,9 @@ export default function Page() {
             <TabsTrigger value="images">
               <Image className="h-3.5 w-3.5" /> Original Images
             </TabsTrigger>
+            <TabsTrigger value="users">
+              <Users className="h-3.5 w-3.5" /> 유저
+            </TabsTrigger>
             <TabsTrigger value="activity">
               <Activity className="h-3.5 w-3.5" /> Activity
             </TabsTrigger>
@@ -439,6 +444,10 @@ export default function Page() {
               onDelete={softDeleteImage}
               busy={busy}
             />
+          </TabsContent>
+
+          <TabsContent value="users">
+            <CustomersPanel />
           </TabsContent>
 
           <TabsContent value="activity">

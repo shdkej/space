@@ -26,7 +26,7 @@ async function readRecords() {
         if (!use) {
           const result = await store.download("records/" + file.name);
           if (result.error) throw result.error;
-          use = { where: (await result.data.json()).where, date: file.created_at };
+          use = { where: JSON.parse(await result.data.text()).where, date: file.created_at };
           usageCache.set(file.name, use);
         }
         record.uses.push(use);

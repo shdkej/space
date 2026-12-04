@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { WorkspaceShell } from "@/components/workspace-shell";
+import { NoteMap } from "@/components/note-map";
 import { CustomersPanel } from "@/components/customers-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -89,7 +90,7 @@ export default function Page() {
   const [tab, setTab] = useState("composition");
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (["composition", "registry", "images", "users", "activity"].includes(t)) setTab(t);
+    if (["composition", "registry", "images", "users", "activity", "notes"].includes(t)) setTab(t);
   }, []);
   const [nodes, setNodes] = useState([]);
   const [items, setItems] = useState([]);
@@ -423,6 +424,7 @@ export default function Page() {
             />
           </>}
 
+          {tab === "notes" && <NoteMap />}
           {tab === "users" && <>
             <CustomersPanel />
           </>}

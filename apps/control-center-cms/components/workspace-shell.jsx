@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   Activity, ArrowUpRight, ChevronRight, CircleAlert, Eye, FileText, GalleryVerticalEnd,
-  Image, Layers, Menu, Moon, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Square, Sun, Users
+  Image, BookOpen, Layers, Menu, Moon, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, RefreshCw, Square, Sun, Users
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 const sections = [
   { id: "composition", label: "페이지 구성", icon: PanelsTopLeft },
   { id: "registry", label: "서비스 문구", icon: FileText },
+  { id: "notes", label: "노트 지도", icon: BookOpen },
   { id: "images", label: "이미지 보관함", icon: Image },
   { id: "users", label: "유저 관리", icon: Users },
   { id: "activity", label: "활동 기록", icon: Activity }

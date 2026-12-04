@@ -13,6 +13,7 @@ import {
   Layers,
   Link2,
   Moon,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -91,7 +92,7 @@ export default function Page() {
   const [tab, setTab] = useState("composition");
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
-    if (t) setTab(t);
+    if (["composition", "registry", "images", "users", "activity"].includes(t)) setTab(t);
   }, []);
   const [nodes, setNodes] = useState([]);
   const [items, setItems] = useState([]);
@@ -368,33 +369,39 @@ export default function Page() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden">
+    <div className="cms-shell min-h-screen">
       <Header
         stats={stats}
         dark={dark}
         onToggleDark={() => setDark((d) => !d)}
         onRefresh={loadAll}
-        onNewSurface={() => openCreate("surface", null)}
+        showRefresh={["composition", "registry", "activity"].includes(tab)}
         busy={busy || loading}
       />
 
-      <main className="container max-w-[1320px] overflow-x-hidden pb-20 pt-4 sm:pt-6">
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
+      <main className="cms-main container max-w-[1320px] py-5 md:py-7">
+        <Tabs value={tab} onValueChange={(next) => {
+          setTab(next);
+          const url = new URL(window.location.href);
+          url.searchParams.set("tab", next);
+          window.history.replaceState(null, "", url);
+          window.scrollTo(0, 0);
+        }}>
+          <TabsList aria-label="CMS 메뉴" className="cms-nav">
             <TabsTrigger value="composition">
-              <Layers className="h-3.5 w-3.5" /> Status 구성
+              <Layers className="h-3.5 w-3.5" /> 구성
             </TabsTrigger>
             <TabsTrigger value="registry">
-              <Square className="h-3.5 w-3.5" /> Surface Registry
+              <Square className="h-3.5 w-3.5" /> 문구
             </TabsTrigger>
             <TabsTrigger value="images">
-              <Image className="h-3.5 w-3.5" /> Original Images
+              <Image className="h-3.5 w-3.5" /> 이미지
             </TabsTrigger>
             <TabsTrigger value="users">
               <Users className="h-3.5 w-3.5" /> 유저
             </TabsTrigger>
             <TabsTrigger value="activity">
-              <Activity className="h-3.5 w-3.5" /> Activity
+              <Activity className="h-3.5 w-3.5" /> 활동
             </TabsTrigger>
           </TabsList>
 
@@ -468,7 +475,7 @@ export default function Page() {
       {message ? (
         <div
           className={cn(
-            "fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-md border px-4 py-2 text-sm shadow-lg",
+            "fixed bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-md border px-4 py-2 text-sm shadow-lg",
             message.tone === "error"
               ? "border-destructive/30 bg-destructive text-destructive-foreground"
               : "border-border bg-card text-foreground"
@@ -489,7 +496,7 @@ function OriginalImages({ images, cursor, loading, onRefresh, onLoadMore, onCopy
       <Card>
         <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <CardTitle>Original Images</CardTitle>
+            <CardTitle>원본 이미지</CardTitle>
             <CardDescription>업로드된 원본 이미지를 모아 보고, 카드뉴스나 시안 작업에 쓸 URL을 복사합니다.</CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={onRefresh} disabled={loading}>
@@ -497,7 +504,7 @@ function OriginalImages({ images, cursor, loading, onRefresh, onLoadMore, onCopy
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="cms-image-stats mb-4 grid grid-cols-3 gap-2">
             <div className="rounded-md border bg-background px-3 py-2">
               <div className="text-lg font-semibold tabular-nums">{images.length}</div>
               <div className="text-[11px] text-muted-foreground">불러온 원본</div>
@@ -593,7 +600,7 @@ function formatDate(value) {
   });
 }
 
-function Header({ stats, dark, onToggleDark, onRefresh, onNewSurface, busy }) {
+function Header({ stats, dark, onToggleDark, onRefresh, showRefresh, busy }) {
   const pills = [
     { label: "Surface", value: stats.surface },
     { label: "Card", value: stats.card },
@@ -601,56 +608,34 @@ function Header({ stats, dark, onToggleDark, onRefresh, onNewSurface, busy }) {
     { label: "이슈", value: stats.down }
   ];
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-      <div className="container max-w-[1320px] py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Layers className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Control Center
-              </p>
-              <h1 className="text-base font-semibold leading-tight">Status 구성 · 운영 CMS</h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-1.5 sm:flex">
-              {pills.map((p) => (
-                <div
-                  key={p.label}
-                  className="rounded-md border bg-card px-2.5 py-1 text-center leading-none"
-                >
-                  <div className="text-sm font-semibold tabular-nums">{p.value}</div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    {p.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <Button variant="outline" size="icon" onClick={onToggleDark} aria-label="테마 전환">
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
-            <Button variant="outline" size="icon" onClick={onRefresh} disabled={busy} aria-label="새로고침">
-              <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <a href="https://status.aws.shdkej.com" target="_blank" rel="noreferrer">
-                Status <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </Button>
-            <Button size="sm" onClick={onNewSurface}>
-              <Plus className="h-4 w-4" /> Surface
-            </Button>
-          </div>
+    <header className="border-b bg-card">
+      <div className="cms-header container flex max-w-[1320px] items-center justify-between gap-3 py-2 md:py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Layers size={19} /></div>
+          <h1 className="text-lg font-semibold tracking-tight">운영 CMS</h1>
+        </div>
+        <div className="flex items-center gap-1 md:gap-2">
+          <dl className="mr-3 hidden items-center gap-4 lg:flex">
+            {pills.map(p => <div key={p.label} className="flex items-baseline gap-1.5">
+              <dt className="text-xs text-muted-foreground">{p.label}</dt>
+              <dd className="text-sm font-semibold tabular-nums">{p.value}</dd>
+            </div>)}
+          </dl>
+          <Button variant="ghost" size="icon" onClick={onToggleDark} aria-label="테마 전환">{dark ? <Sun /> : <Moon />}</Button>
+          {showRefresh && <Button variant="ghost" size="icon" onClick={onRefresh} disabled={busy} aria-label="새로고침">
+            <RefreshCw className={cn(busy && "animate-spin")} />
+          </Button>}
+          <Button asChild variant="outline" size="sm"><a href="https://status.aws.shdkej.com" target="_blank" rel="noreferrer">
+            Status <ExternalLink />
+          </a></Button>
         </div>
       </div>
     </header>
   );
 }
 
-function NodeRow({ node, depth, onAddChild, onEdit, onDelete, onToggle, onMove }) {
+function NodeRow({ node, onAddChild, onEdit, onDelete, onToggle, onMove }) {
+  const [actionsOpen, setActionsOpen] = useState(false);
   const Icon = KIND_ICON[node.kind] || Square;
   const childKind = CHILD_KIND[node.kind];
   const meta = STATUS_META[node.status] || STATUS_META.none;
@@ -658,16 +643,16 @@ function NodeRow({ node, depth, onAddChild, onEdit, onDelete, onToggle, onMove }
     <div>
       <div
         className={cn(
-          "group flex items-start gap-2 rounded-md border border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-accent/50",
+          "cms-tree-row group flex items-start gap-2 rounded-md border border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-accent/50",
           !node.visible && "opacity-55"
         )}
-        style={{ marginLeft: depth * 16 }}
+
       >
         <div className="mt-0.5 flex items-center gap-1.5">
           <StatusDot status={node.status} />
           <Icon className="h-3.5 w-3.5 text-muted-foreground" />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="break-words text-sm font-medium">{node.title}</span>
             <Badge variant="muted" className="text-[10px]">
@@ -692,21 +677,24 @@ function NodeRow({ node, depth, onAddChild, onEdit, onDelete, onToggle, onMove }
             </a>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <Button size="icon" variant="ghost" className="md:hidden" aria-expanded={actionsOpen} aria-controls={`actions-${node.id}`} aria-label={`${node.title} 작업`} onClick={() => setActionsOpen(!actionsOpen)}>
+          <MoreHorizontal />
+        </Button>
+        <div id={`actions-${node.id}`} className={cn("cms-tree-actions shrink-0 items-center gap-0.5 md:flex", actionsOpen ? "grid" : "hidden")}>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onMove(node, -1)} aria-label="위로">
-            <ChevronUp className="h-3.5 w-3.5" />
+            <ChevronUp className="h-3.5 w-3.5" /><span className="md:hidden">위로</span>
           </Button>
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onMove(node, 1)} aria-label="아래로">
-            <ChevronDown className="h-3.5 w-3.5" />
+            <ChevronDown className="h-3.5 w-3.5" /><span className="md:hidden">아래로</span>
           </Button>
           <Button
             variant="ghost"
             size="icon"
             className="h-7 w-7"
             onClick={() => onToggle(node)}
-            aria-label="노출 전환"
+            aria-label={node.visible ? "숨기기" : "보이기"}
           >
-            {node.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            {node.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}<span className="md:hidden">{node.visible ? "숨기기" : "보이기"}</span>
           </Button>
           {childKind ? (
             <Button
@@ -716,11 +704,11 @@ function NodeRow({ node, depth, onAddChild, onEdit, onDelete, onToggle, onMove }
               onClick={() => onAddChild(childKind, node.id)}
               aria-label={`${childKind} 추가`}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" /><span className="md:hidden">하위 추가</span>
             </Button>
           ) : null}
           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(node)} aria-label="편집">
-            <Pencil className="h-3.5 w-3.5" />
+            <Pencil className="h-3.5 w-3.5" /><span className="md:hidden">편집</span>
           </Button>
           <Button
             variant="ghost"
@@ -729,17 +717,16 @@ function NodeRow({ node, depth, onAddChild, onEdit, onDelete, onToggle, onMove }
             onClick={() => onDelete(node)}
             aria-label="삭제"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5" /><span className="md:hidden">삭제</span>
           </Button>
         </div>
       </div>
       {node.children?.length ? (
-        <div className="border-l border-dashed border-border/60" style={{ marginLeft: depth * 16 + 9 }}>
+        <div className="ml-2 border-l border-dashed border-border/70 pl-1 md:ml-4 md:pl-2">
           {node.children.map((child) => (
             <NodeRow
               key={child.id}
               node={child}
-              depth={depth + 1}
               onAddChild={onAddChild}
               onEdit={onEdit}
               onDelete={onDelete}
@@ -759,8 +746,9 @@ function Composition({ tree, loading, onAddChild, onEdit, onDelete, onToggle, on
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div>
           <CardTitle>Status 구성</CardTitle>
-          <CardDescription>surface → section → card → link 계층을 구성합니다.</CardDescription>
+          <CardDescription>공개 상태 페이지의 항목과 순서를 관리합니다.</CardDescription>
         </div>
+        <Button size="sm" onClick={() => onAddChild("surface", null)}><Plus /> Surface 추가</Button>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -780,7 +768,6 @@ function Composition({ tree, loading, onAddChild, onEdit, onDelete, onToggle, on
               <NodeRow
                 key={node.id}
                 node={node}
-                depth={0}
                 onAddChild={onAddChild}
                 onEdit={onEdit}
                 onDelete={onDelete}
@@ -1022,16 +1009,27 @@ function NodeEditor({ editor, onOpenChange, setDraft, onSave, busy }) {
 }
 
 function Registry({ items, form, setForm, editId, onSubmit, onEdit, onCancel, onDelete, busy }) {
+  const [formOpen, setFormOpen] = useState(false);
+  function editRecord(item) {
+    setFormOpen(true);
+    onEdit(item);
+    requestAnimationFrame(() => document.getElementById("r-surface")?.focus());
+  }
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[0.9fr_1.1fr]">
       <Card>
         <CardHeader>
-          <CardTitle>{editId ? "Record 편집" : "Record 추가"}</CardTitle>
-          <CardDescription>표면별 텍스트 값(control_center_items) 원장입니다.</CardDescription>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>{editId ? "문구 편집" : "문구 추가"}</CardTitle>
+            <Button size="sm" variant="outline" className="md:hidden" aria-expanded={formOpen} aria-controls="registry-form" onClick={() => setFormOpen(!formOpen)}>
+              {formOpen ? "접기" : "열기"}
+            </Button>
+          </div>
+          <CardDescription>서비스 화면에 표시할 문구를 관리합니다.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent id="registry-form" className={cn(!formOpen && "hidden md:block")}>
           <form className="space-y-3" onSubmit={onSubmit}>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="r-surface">Surface</Label>
                 <Input
@@ -1092,12 +1090,12 @@ function Registry({ items, form, setForm, editId, onSubmit, onEdit, onCancel, on
 
       <Card>
         <CardHeader>
-          <CardTitle>Records · {items.length}</CardTitle>
+          <CardTitle>등록된 문구 <span className="text-muted-foreground">{items.length}</span></CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           {items.length === 0 ? (
             <div className="rounded-md border border-dashed py-10 text-center text-sm text-muted-foreground">
-              record가 없습니다.
+              등록된 문구가 없습니다.
             </div>
           ) : (
             items.map((it) => (
@@ -1112,13 +1110,14 @@ function Registry({ items, form, setForm, editId, onSubmit, onEdit, onCancel, on
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(it)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="레코드 편집" onClick={() => editRecord(it)}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-destructive"
+                      aria-label="레코드 삭제"
                       onClick={() => onDelete(it.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1139,7 +1138,7 @@ function ActivityFeed({ activity }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Activity Log</CardTitle>
+        <CardTitle>활동 기록</CardTitle>
         <CardDescription>구성/record 변경 감사 로그 (최근 40건)</CardDescription>
       </CardHeader>
       <CardContent>
@@ -1150,7 +1149,7 @@ function ActivityFeed({ activity }) {
         ) : (
           <div className="divide-y">
             {activity.map((a) => (
-              <div key={a.id} className="flex items-start gap-3 py-2.5">
+              <div key={a.id} className="cms-activity-row flex items-start gap-3 py-2.5">
                 <Badge variant="muted" className="mt-0.5 shrink-0 text-[10px]">
                   {a.entity}·{a.action}
                 </Badge>

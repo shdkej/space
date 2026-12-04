@@ -294,3 +294,51 @@
     }
   }
 }
+
+/* CMS navigation and touch layouts use the existing light/dark palette. */
+.cms-shell { min-height: 100dvh; }
+.cms-nav [role="tab"][data-state="active"] {
+  color: hsl(var(--primary));
+  font-weight: 700;
+}
+.cms-main [role="tabpanel"] { min-width: 0; }
+@media (max-width: 767px) {
+  .cms-header, .cms-main { padding-inline: 14px; }
+  .cms-main { padding-top: 14px; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .cms-nav {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    width: 100%;
+    border-top: 1px solid hsl(var(--border));
+    border-radius: 0;
+    background: hsl(var(--card));
+    padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .cms-nav [role="tab"] {
+    min-width: 0; min-height: 50px; flex-direction: column; gap: 3px;
+    padding: 4px 0; font-size: 12px; line-height: 16px;
+  }
+  .cms-nav [role="tab"] svg { width: 19px; height: 19px; }
+  .cms-nav [role="tab"][data-state="active"] { background: hsl(var(--accent)); box-shadow: none; }
+  .cms-main [role="tabpanel"] { margin-top: 0; }
+  .cms-shell button:not([role="switch"]), .cms-shell a.inline-flex, [role="dialog"] button { min-height: 44px; }
+  .cms-shell button[aria-label], [role="dialog"] button[aria-label] { min-width: 44px; }
+  .cms-shell :is(input,textarea), [role="dialog"] :is(input,textarea) { font-size: 16px; }
+  [role="dialog"] { max-height: 100dvh; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .cms-tree-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 44px; align-items: start; gap: 6px; padding: 8px 0; border-bottom-color: hsl(var(--border) / .6); }
+  .cms-tree-row > :first-child { margin-top: 5px; }
+  .cms-tree-actions { grid-column: 1/-1; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; border-radius: 8px; background: hsl(var(--muted)); padding: 4px; }
+  .cms-tree-actions button { width: 100%; gap: 4px; padding: 0 2px; font-size: 12px; }
+  .cms-activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 8px; }
+  .cms-activity-row > :first-child { justify-self: start; }
+  .cms-activity-row > :nth-child(2) { grid-column: 1/-1; grid-row: 2; overflow-wrap: anywhere; }
+  .cms-image-stats > div { padding: 8px; }
+  .cms-image-stats .text-lg { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cms-shell *, [role="dialog"] * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

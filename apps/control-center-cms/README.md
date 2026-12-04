@@ -2,7 +2,7 @@
 
 ## 목적
 
-운영 상태와 콘텐츠 관리 화면을 제공하는 Next.js 앱입니다. 상태 구성·Surface Registry·원본 이미지·활동 기록을 관리합니다. System·Flow 요약은 공개 Status 대시보드에서 확인하며, 이 CMS에서는 원본 스냅샷 화면을 노출하지 않습니다. 헤더의 `Status` 링크에서 `https://status.aws.shdkej.com`을 엽니다.
+운영 상태와 콘텐츠 관리 화면을 제공하는 Next.js 앱입니다. 상태 구성·Surface Registry·원본 이미지·활동 기록을 관리합니다. System·Flow 요약은 공개 Status 대시보드에서 확인하며, 이 CMS에서는 원본 스냅샷 화면을 노출하지 않습니다. 탐색 메뉴의 `공개 Status 열기` 링크에서 `https://status.aws.shdkej.com`을 엽니다.
 
 ## 사용자 문제와 핵심 기능
 
@@ -10,7 +10,9 @@
 - CMS는 Status 구성, Surface Registry, 원본 이미지, 활동 기록을 관리합니다. 관리자용 [유저 탭](https://cms.oracle.shdkej.com/?tab=users)에서 서비스별 고객 기록을 최근 CRM 등록일 순으로 조회합니다.
 - 공개 Status 상세 화면은 운영 레이어와 역할 관찰 수만 집계합니다. 원본 시스템 스냅샷, 프롬프트, 인텐트 내용, 개별 실행 로그는 CMS에서 공개 Status로 복사하지 않습니다.
 
-모바일에서는 하단 메뉴에서 구성·문구·이미지·유저·활동 화면으로 이동합니다. 유저 정보는 한 명씩 세로로 표시하며, 구성 항목의 작업 버튼에서 편집·순서 변경 등의 동작을 엽니다. 데스크톱에서는 유저 정보를 표로 비교할 수 있습니다.
+Next.js App Router에서 데스크톱은 접을 수 있는 사이드바, 모바일과 태블릿은 상단 메뉴 버튼과 왼쪽 Sheet로 화면을 이동합니다. 유저 정보는 한 명씩 세로로 표시하며, 구성 항목의 작업 버튼에서 편집·순서 변경 등의 동작을 엽니다. 데스크톱에서는 유저 정보를 표로 비교할 수 있습니다.
+
+화면 구조는 21st.dev의 [App Dashboard Layout](https://21st.dev/@shadcnstore/components/app-1)과 [Sidebar](https://21st.dev/@shadcn/components/sidebar)의 탐색·본문 분할을 적용했습니다. 목록은 [shadcn/ui Table](https://ui.shadcn.com/docs/components/table)을 사용하며 모바일 메뉴와 편집창은 Radix 기반 shadcn/ui Sheet를 공유합니다.
 
 ## 실행·개발
 

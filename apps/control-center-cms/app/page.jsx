@@ -12,18 +12,16 @@ import {
   Image,
   Layers,
   Link2,
-  Moon,
   MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
   Rows3,
   Square,
-  Sun,
   Trash2,
-  Users
 } from "lucide-react";
 
+import { WorkspaceShell } from "@/components/workspace-shell";
 import { CustomersPanel } from "@/components/customers-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,7 +31,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
   SelectTrigger,
@@ -370,43 +367,16 @@ export default function Page() {
 
   return (
     <div className="cms-shell min-h-screen">
-      <Header
-        stats={stats}
-        dark={dark}
-        onToggleDark={() => setDark((d) => !d)}
-        onRefresh={loadAll}
-        showRefresh={["composition", "registry", "activity"].includes(tab)}
-        busy={busy || loading}
-      />
-
-      <main className="cms-main container max-w-[1320px] py-5 md:py-7">
-        <Tabs value={tab} onValueChange={(next) => {
+      <WorkspaceShell tab={tab} dark={dark} stats={stats} loading={busy || loading} refresh={loadAll}
+        toggleDark={() => setDark(d => !d)} select={next => {
           setTab(next);
           const url = new URL(window.location.href);
           url.searchParams.set("tab", next);
           window.history.replaceState(null, "", url);
           window.scrollTo(0, 0);
         }}>
-          <TabsList aria-label="CMS 메뉴" className="cms-nav">
-            <TabsTrigger value="composition">
-              <Layers className="h-3.5 w-3.5" /> 구성
-            </TabsTrigger>
-            <TabsTrigger value="registry">
-              <Square className="h-3.5 w-3.5" /> 문구
-            </TabsTrigger>
-            <TabsTrigger value="images">
-              <Image className="h-3.5 w-3.5" /> 이미지
-            </TabsTrigger>
-            <TabsTrigger value="users">
-              <Users className="h-3.5 w-3.5" /> 유저
-            </TabsTrigger>
-            <TabsTrigger value="activity">
-              <Activity className="h-3.5 w-3.5" /> 활동
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="composition">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+          {tab === "composition" && <>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_0.9fr]">
               <Composition
                 tree={tree}
                 loading={loading}
@@ -418,9 +388,9 @@ export default function Page() {
               />
               <Preview tree={tree} activity={activity} />
             </div>
-          </TabsContent>
+          </>}
 
-          <TabsContent value="registry">
+          {tab === "registry" && <>
             <Registry
               items={items}
               form={itemForm}
@@ -438,9 +408,9 @@ export default function Page() {
               onDelete={removeItem}
               busy={busy}
             />
-          </TabsContent>
+          </>}
 
-          <TabsContent value="images">
+          {tab === "images" && <>
             <OriginalImages
               images={originalImages}
               cursor={originalCursor}
@@ -451,18 +421,17 @@ export default function Page() {
               onDelete={softDeleteImage}
               busy={busy}
             />
-          </TabsContent>
+          </>}
 
-          <TabsContent value="users">
+          {tab === "users" && <>
             <CustomersPanel />
-          </TabsContent>
+          </>}
 
-          <TabsContent value="activity">
+          {tab === "activity" && <>
             <ActivityFeed activity={activity} />
-          </TabsContent>
+          </>}
 
-        </Tabs>
-      </main>
+      </WorkspaceShell>
 
       <NodeEditor
         editor={editor}
@@ -475,7 +444,7 @@ export default function Page() {
       {message ? (
         <div
           className={cn(
-            "fixed bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-md border px-4 py-2 text-sm shadow-lg",
+            "fixed bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 z-[60] -translate-x-1/2 rounded-md border px-4 py-2 text-sm shadow-lg",
             message.tone === "error"
               ? "border-destructive/30 bg-destructive text-destructive-foreground"
               : "border-border bg-card text-foreground"
@@ -600,40 +569,6 @@ function formatDate(value) {
   });
 }
 
-function Header({ stats, dark, onToggleDark, onRefresh, showRefresh, busy }) {
-  const pills = [
-    { label: "Surface", value: stats.surface },
-    { label: "Card", value: stats.card },
-    { label: "노출", value: stats.visible },
-    { label: "이슈", value: stats.down }
-  ];
-  return (
-    <header className="border-b bg-card">
-      <div className="cms-header container flex max-w-[1320px] items-center justify-between gap-3 py-2 md:py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Layers size={19} /></div>
-          <h1 className="text-lg font-semibold tracking-tight">운영 CMS</h1>
-        </div>
-        <div className="flex items-center gap-1 md:gap-2">
-          <dl className="mr-3 hidden items-center gap-4 lg:flex">
-            {pills.map(p => <div key={p.label} className="flex items-baseline gap-1.5">
-              <dt className="text-xs text-muted-foreground">{p.label}</dt>
-              <dd className="text-sm font-semibold tabular-nums">{p.value}</dd>
-            </div>)}
-          </dl>
-          <Button variant="ghost" size="icon" onClick={onToggleDark} aria-label="테마 전환">{dark ? <Sun /> : <Moon />}</Button>
-          {showRefresh && <Button variant="ghost" size="icon" onClick={onRefresh} disabled={busy} aria-label="새로고침">
-            <RefreshCw className={cn(busy && "animate-spin")} />
-          </Button>}
-          <Button asChild variant="outline" size="sm"><a href="https://status.aws.shdkej.com" target="_blank" rel="noreferrer">
-            Status <ExternalLink />
-          </a></Button>
-        </div>
-      </div>
-    </header>
-  );
-}
-
 function NodeRow({ node, onAddChild, onEdit, onDelete, onToggle, onMove }) {
   const [actionsOpen, setActionsOpen] = useState(false);
   const Icon = KIND_ICON[node.kind] || Square;
@@ -745,7 +680,7 @@ function Composition({ tree, loading, onAddChild, onEdit, onDelete, onToggle, on
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div>
-          <CardTitle>Status 구성</CardTitle>
+          <CardTitle>페이지 구조</CardTitle>
           <CardDescription>공개 상태 페이지의 항목과 순서를 관리합니다.</CardDescription>
         </div>
         <Button size="sm" onClick={() => onAddChild("surface", null)}><Plus /> Surface 추가</Button>
@@ -875,7 +810,7 @@ function Preview({ tree, activity }) {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Preview</CardTitle>
+          <CardTitle>공개 화면 미리보기</CardTitle>
           <CardDescription>노출(visible) 항목만 Status 페이지 형태로 미리 봅니다.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -1016,7 +951,7 @@ function Registry({ items, form, setForm, editId, onSubmit, onEdit, onCancel, on
     requestAnimationFrame(() => document.getElementById("r-surface")?.focus());
   }
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.9fr_1.1fr]">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
@@ -1138,8 +1073,8 @@ function ActivityFeed({ activity }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>활동 기록</CardTitle>
-        <CardDescription>구성/record 변경 감사 로그 (최근 40건)</CardDescription>
+        <CardTitle>최근 변경</CardTitle>
+        <CardDescription>페이지 구성과 문구의 최근 변경 40건</CardDescription>
       </CardHeader>
       <CardContent>
         {activity.length === 0 ? (

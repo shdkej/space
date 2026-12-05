@@ -1,13 +1,29 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f9f9f7">
+<meta charset="utf-8"><base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#403b32">
+<meta name="description" content="돌계단을 지나 흰 스튜디오로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
 <title>서랍 · Minimal Collector</title>
-<link rel="stylesheet" href="style.css"><script src="studio.js" defer></script>
-</head>
-<body class="studio">
-<header class="room-header"><a href="./" aria-label="입구로 돌아가기"><span aria-hidden="true">←</span> Minimal Collector</a><nav class="room-nav" aria-label="메뉴"><h1>서랍</h1><a href="reels.html">미니멀 모으기</a></nav></header>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
+<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script>
+</head><body class="studio">
+<main class="foyer" hidden>
+<div class="scenery" aria-hidden="true">
+  <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>
+</div>
+<div class="shade"></div>
+<a class="threshold" href="studio.html" aria-label="목문을 열고 스튜디오로 들어가기"></a>
+<div class="credit">사진 <a href="https://commons.wikimedia.org/wiki/File:Biblioteca_medicea_laurenziana,_vestibolo_e_scala_di_michelangelo,_03.jpg" rel="external">Francesco Bini</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> · 목문 합성</div>
+<footer class="entry-caption">
+<div><p class="location" lang="it">Biblioteca Medicea Laurenziana <span> / </span> Firenze</p>
+<h1 lang="en">Minimal Collector</h1></div>
+<a class="enter" href="studio.html">문 열기 <span aria-hidden="true">⟶</span></a>
+</footer>
+</main>
+<div class="room" >
+<header class="room-header"><a href="./" aria-label="입구로 돌아가기"><span aria-hidden="true">←</span> Minimal Collector</a><h1 tabindex="-1">서랍</h1></header>
 <main class="cabinet" aria-label="주제별 서랍"></main>
 <dialog class="viewing" aria-labelledby="piece-title">
   <button class="close-view" type="button" aria-label="감상 종료">닫기 ×</button>
@@ -17,5 +33,12 @@
     </figcaption>
   </figure>
 </dialog>
-<noscript><p>서랍을 열려면 자바스크립트를 켜 주세요.</p></noscript>
-</body></html>
+
+<dialog class="reel-view" aria-labelledby="reel-title">
+<button class="reel-close" type="button">닫기 ×</button>
+<div class="reel-spread"><div class="screen"></div><article class="reel-copy">
+<p class="reel-meta"></p><h2 id="reel-title"></h2><h3></h3><div class="reel-text"></div><footer></footer>
+<nav aria-label="릴스 이동"><button type="button" class="reel-prev">이전 릴스</button>
+<button type="button" class="reel-next">다음 릴스</button></nav>
+</article></div></dialog></div>
+<noscript><h2>미니멀 모으기</h2><ol><li><a href="reels/01.html">01 책상에 조명 둘 자리도 없던 디자이너가 택한 방법</a></li><li><a href="reels/02.html">02 레코드플레이어 뚜껑은 왜 투명할까?</a></li></ol></noscript></body></html>

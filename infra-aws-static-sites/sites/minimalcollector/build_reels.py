@@ -1,60 +1,46 @@
-"""Generate the public archive and stable episode pages from episodes.json."""
+"""Build the shared room and its direct links from the published episodes."""
 from html import escape
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
-episodes = sorted(json.loads((ROOT / "episodes.json").read_text()), key=lambda e: (not e.get("featured", False), -e["number"]))
+template = (ROOT / "room-template.html").read_text()
+episodes = sorted(json.loads((ROOT / "episodes.json").read_text()),
+                  key=lambda e: (not e.get("featured", False), -e["number"]))
 
 
-def page(title, content, prefix=""):
-    return f"""<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{escape(title)} · Minimal Collector</title>
-<link rel="stylesheet" href="{prefix}style.css"><link rel="stylesheet" href="{prefix}reels.css"></head>
-<body class="archive"><header><a class="brand" href="{prefix}index.html">Minimal Collector</a>
-<nav aria-label="메뉴"><a href="{prefix}studio.html">서랍</a><a href="{prefix}reels.html">미니멀 모으기</a></nav></header>
-<main>{content}</main></body></html>
-"""
+def write_page(path, title, fallback, entrance=False):
+    html = template.replace("{{scene}}", "entrance" if entrance else "studio")
+    html = html.replace("{{foyer_hidden}}", "" if entrance else "hidden")
+    html = html.replace("{{room_hidden}}", "hidden" if entrance else "")
+    path.write_text(html.replace("{{title}}", escape(title)).replace("{{fallback}}", fallback))
 
 
-rows = []
+links = []
 seen = set()
 for episode in episodes:
     number = episode["number"]
-    if number in seen or not isinstance(number, int) or number < 1:
+    if not isinstance(number, int) or number < 1 or number in seen:
         raise ValueError(f"Invalid episode number {number}")
     seen.add(number)
-    label = f"{number:02}"
-    title, subject, category = (escape(episode[k]) for k in ("title", "subject", "category"))
-    video = episode.get("video")
-    status = "영상과 글" if video else "글"
-    rows.append(f'<li><a href="reels/{label}.html"><span class="number">{label}</span>'
-                f'<span><small>{subject}</small><strong>{title}</strong></span>'
-                f'<span class="format">{status} ↗</span></a></li>')
-    player = ""
-    if video:
-        for asset in (video, episode["poster"]):
-            if not (DIST / "reels" / asset).is_file():
-                raise FileNotFoundError(asset)
-        player = (f'<video controls playsinline preload="none" poster="{escape(episode["poster"])}" '
-                  f'aria-label="{subject} 릴스" src="{escape(video)}"></video>')
-    paragraphs = "".join(f"<p>{escape(p)}</p>" for p in episode["paragraphs"])
-    credit = ""
-    for item in episode.get("credits", []):
-        credit += (f'<div>{escape(item["text"])} <a href="{escape(item["source"])}">사진 원본</a> · '
-                   f'<a href="{escape(item["license"])}">{escape(item["label"])}</a></div>')
-    if credit:
-        credit = f"<footer>{credit}</footer>"
-    content = f"""<a class="back" href="../reels.html">← 전체 목록</a>
-<article class="{'with-video' if video else 'text-only'}">{player}<div class="copy">
-<p class="meta">미니멀 모으기 {label} / {category}</p><h1>{title}</h1>
-<h2>{subject}</h2>{paragraphs}{credit}</div></article>"""
-    (DIST / "reels" / f"{label}.html").write_text(page(title, content, "../"))
+    path = f"reels/{number:02}.html"
+    title = escape(episode["title"])
+    links.append(f'<li><a href="{path}">{number:02} {title}</a></li>')
+    content = f"<h2>{title}</h2>"
+    if episode.get("video"):
+        for key in ("video", "poster"):
+            if not (DIST / "reels" / episode[key]).is_file():
+                raise FileNotFoundError(episode[key])
+        content += f'<video controls preload="none" src="reels/{escape(episode["video"])}"></video>'
+    content += "".join(f"<p>{escape(p)}</p>" for p in episode["paragraphs"])
+    for credit in episode.get("credits", []):
+        content += (f'<p>{escape(credit["text"])} <a href="{escape(credit["source"])}">사진 원본</a> · '
+                    f'<a href="{escape(credit["license"])}">{escape(credit["label"])}</a></p>')
+    write_page(DIST / path, episode["title"] + " · Minimal Collector", content)
 
-intro = f"""<section class="intro"><h1>미니멀 모으기</h1>
-<p>일상에서 미니멀리즘을 발견할 때마다 하나씩 모아 소개합니다.</p></section>
-<div class="count">모은 기록 {len(rows)}편 / 목표 100편</div>
-<ol class="entries">{''.join(rows)}</ol>"""
-(DIST / "reels.html").write_text(page("미니멀 모으기", intro))
+listing = '<h2>미니멀 모으기</h2><ol>' + "".join(links) + "</ol>"
+write_page(DIST / "index.html", "Minimal Collector", "", entrance=True)
+write_page(DIST / "studio.html", "서랍 · Minimal Collector", listing)
+write_page(DIST / "reels.html", "미니멀 모으기 · Minimal Collector", listing)
+(DIST / "collection.js").write_text("const episodes = " + json.dumps(episodes, ensure_ascii=False, indent=2) + ";\n")

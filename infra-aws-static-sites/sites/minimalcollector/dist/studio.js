@@ -97,19 +97,23 @@ viewing.addEventListener('keydown', e => {
     stepPiece(e.key === 'ArrowLeft' ? -1 : 1);
   }
 });
-for (const [index, [name, english, items]] of drawers.entries()) {
+const collection = ['미니멀 모으기', 'Reels', episodes.map(e => [e.subject])];
+const shelves = [collection, ...drawers];
+for (const [position, [name, english, items]] of shelves.entries()) {
+  const index = position - 1;
+  const isReel = position === 0;
   const row = element('section', 'row');
   row.setAttribute('aria-label', name + ' 서랍');
   row.tabIndex = 0;
   const tray = element('div', 'tray');
   const handle = element('button', 'handle');
   const plate = element('span', 'plate');
-  const sub = element('small', '', english);
+  const sub = element('small', '', isReel ? episodes.length + ' / 100' : english);
   sub.lang = 'en';
   plate.append(element('b', '', name), sub);
   handle.append(plate, element('span', 'grip'));
   const contents = element('div', 'contents');
-  contents.id = 'drawer-' + index;
+  contents.id = isReel ? 'reel-drawer' : 'drawer-' + index;
   handle.setAttribute('aria-controls', contents.id);
   for (const [item, [title]] of items.entries()) {
     const card = element('article', 'card');
@@ -118,14 +122,21 @@ for (const [index, [name, english, items]] of drawers.entries()) {
     button.setAttribute('aria-label', title + ' 작품 감상');
     button.setAttribute('aria-haspopup', 'dialog');
     const img = element('img', 'study');
-    img.alt = imageSubjects[index][item];
+    img.alt = isReel ? '' : imageSubjects[index][item];
     img.draggable = false;
     img.loading = 'lazy';
-    img.dataset.src = imagePath(index, item);
+    if (!isReel) img.dataset.src = imagePath(index, item);
+    else if (episodes[item].poster) img.dataset.src = 'reels/' + episodes[item].poster;
     const caption = element('span', 'caption');
-    caption.append(element('strong', '', title), element('small', '', studyTypes[index]));
+    caption.append(element('strong', '', title), element('small', '', isReel
+      ? String(episodes[item].number).padStart(2, '0') : studyTypes[index]));
     button.append(img, caption);
-    button.onclick = () => showPiece(index, item);
+    if (isReel) {
+      card.classList.add('reel-card');
+      button.dataset.number = episodes[item].number;
+      button.setAttribute('aria-label', title + ' 감상');
+      button.onclick = () => visitScene(reelPath(episodes[item]));
+    } else button.onclick = () => showPiece(index, item);
     card.append(button);
     contents.append(card);
   }
@@ -137,7 +148,7 @@ for (const [index, [name, english, items]] of drawers.entries()) {
     const opened = row.scrollLeft > 30;
     contents.inert = !opened;
     if (opened && !contents.dataset.loaded) {
-      contents.querySelectorAll('img').forEach(img => { img.src = img.dataset.src; });
+      contents.querySelectorAll('img[data-src]').forEach(img => { img.src = img.dataset.src; });
       contents.dataset.loaded = 'true';
     }
     handle.setAttribute('aria-expanded', String(opened));

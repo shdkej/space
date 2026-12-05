@@ -1,30 +1,27 @@
-.archive{--ink:#302d28;--paper:#faf9f5;--line:#d5d0c5;--muted:#665f52;background:var(--paper);color:var(--ink)}
-.archive header{padding:24px 5vw;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:12px}
-.archive a{text-underline-offset:4px}
-.archive header a{text-decoration:none}
-.archive .brand{font:normal clamp(19px,3vw,25px) Georgia,serif;letter-spacing:-.055em}
-.archive nav{display:flex;gap:clamp(12px,3vw,34px);font-size:14px}
-.archive nav a:last-child{text-decoration:underline}
-.archive main{max-width:1100px;margin:auto;padding:clamp(32px,7vw,90px) 5vw 12vh}
-.archive h1,.entries strong{word-break:keep-all;overflow-wrap:anywhere}
-.intro h1{font:normal clamp(40px,6vw,76px)/1.15 Georgia,"Batang",serif;letter-spacing:-.07em}
-.intro p,.copy p{line-height:1.8;word-break:keep-all}
-.count,.meta,.back,.entries small,.format,.copy footer{font-size:13px;color:var(--muted)}
-.count{margin:clamp(38px,6vw,76px) 0 12px}
-.entries{margin:0;padding:0;list-style:none;border-top:1px solid var(--ink)}
-.entries li{border-bottom:1px solid var(--line)}
-.entries a{display:grid;grid-template-columns:clamp(32px,7vw,76px) minmax(0,1fr) auto;align-items:center;gap:14px;text-decoration:none;padding:24px 0}
-.entries a:hover strong,.archive header a:hover{text-decoration:underline}
-.number{font:italic clamp(24px,4vw,40px) Georgia,serif}
-.entries strong{display:block;margin-top:6px;font-size:clamp(17px,2.6vw,26px);line-height:1.4}
-.format{white-space:nowrap}
-.back{display:inline-block;margin-bottom:30px}
-.with-video{display:grid;grid-template-columns:minmax(0, .78fr) minmax(0,1fr);gap:clamp(24px,5vw,68px);align-items:start}
-.archive video{width:100%;aspect-ratio:9/16;max-height:78vh;background:#211f1b}
-.copy{max-width:660px}
-.copy h1{font:normal clamp(30px,3.6vw,48px)/1.25 Georgia,"Batang",serif;letter-spacing:-.055em}
-.copy h2{font-size:18px;margin:30px 0 14px}
-.copy p{font-size:16px}
-.copy .meta{font-size:13px;margin-top:0}
-.copy footer{border-top:1px solid var(--line);padding:18px 0;line-height:1.8}
-@media(max-width:650px){.with-video{display:flex;flex-direction:column}.archive video{width:auto;max-width:100%;height:min(58dvh,500px);align-self:center}.entries a{gap:8px}.archive nav,.format{font-size:12px}}
+[hidden]{display:none!important}
+.room{min-height:100vh}
+.room-header h1:focus{outline:none}
+.reel-card .study{object-fit:contain;background:#ede8df}
+.reel-view{width:min(900px,94vw);max-height:90dvh;padding:0;color:#302b26;background:#faf8f2;border:0;box-shadow:0 16px 70px #21181140;overflow:auto;overscroll-behavior:contain}
+.reel-view::backdrop{background:#342d25a8}
+body:has(.reel-view[open]){overflow:hidden}
+.reel-spread{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);align-items:start}
+.screen{position:sticky;top:0;min-width:0;background:#eae5db;display:grid;place-items:center}
+.screen video{display:block;width:100%;max-height:86dvh;aspect-ratio:9/16}
+.reel-copy{padding:46px clamp(20px,4vw,48px) 32px;line-height:1.8;word-break:keep-all;overflow-wrap:anywhere}
+.reel-copy h2{margin:4px 0 20px;font:normal clamp(24px,3vw,38px)/1.3 Georgia,"Batang",serif;letter-spacing:-.045em}
+.reel-meta,.reel-copy footer{color:#675d4e;font-size:12px}
+.reel-copy h3{font-size:16px}.reel-text{font-size:15px}
+.reel-view button{min-height:40px;font:inherit;color:inherit;background:#faf8f2;border:1px solid #c8bdab;cursor:pointer}
+.reel-view .reel-close{position:sticky;z-index:1;float:right;top:8px;margin:8px 10px -48px 0;padding:5px 12px;font-size:13px}
+.reel-copy nav{display:flex;gap:10px}.reel-copy nav button{font-size:13px;padding:6px 12px}
+.reel-copy button:disabled{opacity:.45;cursor:default}
+@media(max-width:640px){.reel-spread{display:block}.screen{position:static}.screen video{width:auto;height:min(58dvh,510px);max-width:100%}.reel-copy{padding:16px 22px 28px}}
+@media(prefers-reduced-motion:no-preference){
+.reel-view[open]{animation:reel-open .32s cubic-bezier(.2,.75,.2,1) both}
+.reel-view[open]::backdrop{animation:reel-shade .32s ease-out}
+.reel-view.closing{animation:reel-close .18s ease-in both}
+@keyframes reel-open{from{opacity:0;transform:translateY(18px) scale(.975)}to{opacity:1;transform:none}}
+@keyframes reel-close{to{opacity:0;transform:translateY(12px) scale(.985)}}
+@keyframes reel-shade{from{opacity:0}to{opacity:1}}
+}

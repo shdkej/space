@@ -130,7 +130,3 @@ body:has(.viewing[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 .credit{position:absolute;top:max(18px,env(safe-area-inset-top));right:4vw;padding:5px 8px;color:white;background:#19161380;border-radius:2px;font-size:10px;letter-spacing:.02em;text-underline-offset:3px}.credit a{text-decoration:underline}
-.entry-nav,.room-nav{display:flex;align-items:baseline;gap:clamp(14px,3vw,36px)}
-.series-link,.room-nav a{font-family:inherit;font-size:14px;letter-spacing:normal;text-underline-offset:5px}
-.series-link{white-space:nowrap}
-.room-nav a{text-decoration:underline}

@@ -1,4 +1,4 @@
-import { HomeView } from "./HomeView.jsx";
+import { operationsSignals } from "./operationsSignals.js";
 import { KnowledgeMap } from "./KnowledgeMap.jsx";
 import { ArtifactTimeline } from "./ArtifactTimeline.jsx";
 import { OutputCounts } from "./OutputCounts.jsx";
@@ -11,10 +11,11 @@ import * as Tabs from "@radix-ui/react-tabs";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { Archive, Bot, CalendarRange, Camera, Clapperboard, FlaskConical, GalleryVerticalEnd, Globe2, Images, Landmark, ListTree, Luggage, Rocket, ShieldCheck, SlidersHorizontal, Sprout } from "lucide-react";
-import { Activity, Orbit, ArrowUpRight, Building2, Check, ChevronDown, ChevronRight, CircleAlert, Clock3, ExternalLink, Layers3, RefreshCw, Server, Sparkles, X } from "lucide-react";
+import { Activity, ArrowUpRight, Building2, Check, ChevronDown, ChevronRight, CircleAlert, Clock3, ExternalLink, Layers3, RefreshCw, Server, Sparkles, X } from "lucide-react";
 import { clsx } from "clsx";
 import "./styles.css";
-import "./home.css";
+import { OperationsHome } from "./OperationsHome.jsx";
+
 
 const tabs = [
   { id: "system", label: "System", icon: Server },
@@ -31,34 +32,13 @@ const viewFromHash = () => {
 const stateText = { ok: "정상", warn: "확인 필요", bad: "중단", none: "데이터 없음" };
 const stateClass = (state) => state === "ok" || state === "warn" || state === "bad" ? state : "none";
 const ago = (iso) => {
-  if (!iso) return "확인 대기";
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "확인 대기";
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return "방금 전";
   if (mins < 60) return `${mins}분 전`;
   if (mins < 1440) return `${Math.round(mins / 60)}시간 전`;
   return `${Math.round(mins / 1440)}일 전`;
 };
-const humanAge = (hours) => {
-  if (!Number.isFinite(hours)) return "확인 시각 없음";
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}분 전`;
-  if (hours < 24) return `${Math.round(hours)}시간 전`;
-  return `${Math.round(hours / 24)}일 전`;
-};
-const priorityMessage = ({ data, live, checks, layers }) => {
-  const brokenLayer = layers.find((layer) => layer.state === "bad");
-  if (brokenLayer) return `${brokenLayer.name} 레이어를 먼저 확인하세요 · ${brokenLayer.detail || brokenLayer.reason || "운영 신호가 끊겼습니다."}`;
-  const warningLayer = layers.find((layer) => layer.state === "warn");
-  if (warningLayer) return `${warningLayer.name} 레이어에 확인할 신호가 있습니다 · ${warningLayer.detail || warningLayer.reason || "상세 화면에서 근거를 확인하세요."}`;
-  const failedCheck = checks.find((item) => item.state !== "ok");
-  if (failedCheck) return `${failedCheck.name} 접점이 응답하지 않습니다 · ${failedCheck.detail || "Surfaces에서 연결 상태를 확인하세요."}`;
-  const feedAge = live?.generatedAt ? (Date.now() - new Date(live.generatedAt).getTime()) / 3600000 : Infinity;
-  if (feedAge > 2) return `라이브 운영 피드가 ${humanAge(feedAge)} 갱신되지 않았습니다 · 수집기를 확인하세요.`;
-  const nextCron = [...(live?.crons || [])].filter((cron) => cron.next_run_at_ms).sort((a, b) => a.next_run_at_ms - b.next_run_at_ms)[0];
-  if (nextCron) return `주의할 장애는 없습니다 · 다음 확인은 ${nextCron.name || "운영 주기"}입니다.`;
-  if (data?.overall?.state === "ok") return "주의할 장애는 없습니다 · 모든 공개 접점이 정상 응답 중입니다.";
-  return data?.overall?.label || "현재 운영 신호를 확인하는 중입니다.";
-};
-
 function StatusDot({ state }) { return <span className={clsx("status-dot", stateClass(state))} aria-label={stateText[state] || stateText.none} />; }
 
 function Metric({ label, value, tone = "normal" }) {
@@ -284,28 +264,25 @@ function App() {
   const attention = attentionItems({ data, live, workCounts });
   const attentionState = !hasLoaded ? "none" : attention.length ? "warn" : "ok";
   const liveAge = ago(live?.generatedAt || data?.generatedAt);
-  const currentMessage = !hasLoaded ? "운영 신호를 불러오는 중입니다." : attention.length
-    ? `${attention[0].name} · ${attention[0].detail}`
-    : priorityMessage({ data, live, checks, layers });
+  const sections = operationsSignals({ data, live, attention, hasLoaded });
+  const firstIssue = attention.find(item => item.state === "bad") || attention[0];
+  const currentMessage = !hasLoaded ? "운영 신호를 불러오는 중입니다." : firstIssue
+    ? `${firstIssue.name} · ${firstIssue.detail}`
+    : sections[2].nextRun ? `다음 실행 · ${sections[2].nextRun}` : "새 경고가 접수되면 이곳에 표시됩니다.";
   const crons = live?.crons || [];
   const cronAudit = live?.audit?.sections?.find((section) => section.name === "crons");
   const cronCollectionFailed = cronAudit?.state === "error";
-  const outputs = live?.outputs || [];
-  const loopLabel = crons.length ? `${crons.length}개 주기` : cronCollectionFailed ? "확인 필요" : live ? "0개 주기" : "수집 대기";
-  const loopNote = crons.length ? `${outputs.filter((x) => x.state === "ok").length || 0}개 결과 최신` : cronCollectionFailed ? "크론 목록 수집 오류" : live ? "등록된 크론 없음" : "라이브 피드 확인 대기";
   const loopEmptyMessage = cronCollectionFailed ? "크론 목록을 가져오지 못했습니다. 수집기 상태를 확인하고 있습니다." : live ? "등록된 크론이 없습니다." : "크론 정보를 불러오는 중입니다.";
   const detailCountLabel = view === "output" ? (crons.length ? `${crons.length}개 크론` : cronCollectionFailed ? "목록 확인 필요" : live ? "등록된 크론 없음" : "수집 대기") : null;
-  const cards = [{ id: "system", label: "System", value: !hasLoaded ? "확인 중" : attention.length ? "확인 필요" : "조용히 유지", note: `${checks.length}개 접점 · ${liveAge}`, icon: Server }, { id: "agents", label: "Agents", value: "네 층의 에이전트", note: "실행 상태 · 판단 대기", icon: Building2 }, { id: "output", label: "Loop", value: loopLabel, note: loopNote, icon: RefreshCw }];
   const detailRows = view === "surfaces" ? checks : view === "output" ? crons.map((x) => ({ name: x.name || x.id, state: x.status === "operational" ? "ok" : "warn", detail: x.schedule || "실행 주기 확인 대기", cron: x })) : layers;
   const hasHistoryView = view === "system";
   const chartMetric = (row) => history?.metrics?.[row.metricId] || null;
   const navigate = (next) => { window.location.hash = next === "home" ? "" : next; setView(next); setSelected(null); window.scrollTo(0, 0); document.querySelector(".screen-area")?.scrollTo(0, 0); };
   return <Tooltip.Provider delayDuration={250}><div className={clsx("app-shell", view === "home" && "home-mode", view === "agents" && "office-mode")}>
-    <header className="topbar"><a className="brand" href="/">{view === "home" && <Orbit size={23} aria-hidden="true" />}space<span>/</span>status</a><div className="topbar-actions">{view === "home" && <nav className="orbit-links" aria-label="자료 보기"><button onClick={() => navigate("surfaces")}>Surfaces</button><button onClick={() => navigate("knowledge")}>KL 맵</button></nav>}<span className="freshness"><Clock3 size={14} /> {loading ? "불러오는 중" : `갱신 ${liveAge}`}</span><Tooltip.Root><Tooltip.Trigger asChild><button className="icon-button" onClick={() => { load(); if (view === "knowledge") refreshMap(); if (view === "agents") officeFrame.current?.contentWindow?.location.reload(); }} aria-label="상태 새로고침"><RefreshCw size={17} /></button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content className="tooltip">상태 새로고침</Tooltip.Content></Tooltip.Portal></Tooltip.Root></div></header>
-    <main className="screen-area">{view === "knowledge" ? <KnowledgeMap refresh={mapRefresh} /> : view === "agents" ? <iframe ref={officeFrame} className="office-frame" src="/office/?embedded=1" title="Agents · 네 층의 사람과 오늘의 일" /> : view === "home" ? <HomeView cards={cards} currentMessage={currentMessage}
+    <header className="topbar"><a className="brand" href="/">{view === "home" && <Layers3 size={23} aria-hidden="true" />}space<span>/</span>status</a><div className="topbar-actions">{view === "home" && <nav className="ops-links" aria-label="자료 보기"><button onClick={() => navigate("surfaces")}>Surfaces</button><button onClick={() => navigate("knowledge")}>KL 맵</button></nav>}<span className="freshness"><Clock3 size={14} /> {loading ? "불러오는 중" : `갱신 ${liveAge}`}</span><Tooltip.Root><Tooltip.Trigger asChild><button className="icon-button" onClick={() => { load(); if (view === "knowledge") refreshMap(); if (view === "agents") officeFrame.current?.contentWindow?.location.reload(); }} aria-label="상태 새로고침"><RefreshCw size={17} /></button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content className="tooltip">상태 새로고침</Tooltip.Content></Tooltip.Portal></Tooltip.Root></div></header>
+    <main className="screen-area">{view === "knowledge" ? <KnowledgeMap refresh={mapRefresh} /> : view === "agents" ? <iframe ref={officeFrame} className="office-frame" src="/office/?embedded=1" title="Agents · 네 층의 사람과 오늘의 일" /> : view === "home" ? <OperationsHome sections={sections} currentMessage={currentMessage}
       loading={loading} liveAge={liveAge} hasLoaded={hasLoaded} attentionCount={attention.length}
-      attentionState={attentionState} onAttention={() => setSelected({ attention: true })}
-      navigate={navigate} dialogOpen={Boolean(selected)} /> : <section className="detail-section detail-screen"><div className="detail-heading"><div><span className="eyebrow">{tabs.find((tab) => tab.id === view)?.label || "상세"}</span><h2>{view === "system" ? "운영 흐름" : `${tabs.find((tab) => tab.id === view)?.label || "상세"} 상태`}</h2></div><div className="detail-heading-actions">{view === "output" ? <span>{detailCountLabel}</span> : <span>{detailRows.length}개 항목</span>}</div></div>{hasHistoryView && <div className="history-toolbar"><span>{history?.generatedAt ? `L1 상태 갱신 ${ago(history.generatedAt)} · 10분 간격` : "시계열 수집 준비 중 · 10분 간격"}</span><div className="history-range" role="group" aria-label="L1·L3 그래프 기간">{timeRanges.map((item) => <button key={item.id} className={range === item.id ? "active" : ""} aria-pressed={range === item.id} onClick={() => setRange(item.id)}><strong>{item.label}</strong></button>)}</div></div>}
+      onAttention={() => setSelected({ attention: true })} navigate={navigate} /> : <section className="detail-section detail-screen"><div className="detail-heading"><div><span className="eyebrow">{tabs.find((tab) => tab.id === view)?.label || "상세"}</span><h2>{view === "system" ? "운영 흐름" : `${tabs.find((tab) => tab.id === view)?.label || "상세"} 상태`}</h2></div><div className="detail-heading-actions">{view === "output" ? <span>{detailCountLabel}</span> : <span>{detailRows.length}개 항목</span>}</div></div>{hasHistoryView && <div className="history-toolbar"><span>{history?.generatedAt ? `L1 상태 갱신 ${ago(history.generatedAt)} · 10분 간격` : "시계열 수집 준비 중 · 10분 간격"}</span><div className="history-range" role="group" aria-label="L1·L3 그래프 기간">{timeRanges.map((item) => <button key={item.id} className={range === item.id ? "active" : ""} aria-pressed={range === item.id} onClick={() => setRange(item.id)}><strong>{item.label}</strong></button>)}</div></div>}
       <div className={clsx("detail-list", view === "surfaces" && "surface-tiles", hasHistoryView && "history-list")}>{view === "output" && !detailRows.length ? <p className="empty-state" role="status">{loopEmptyMessage}</p> : view === "surfaces" ? detailRows.map(item => <SurfaceCard key={item.url || item.name} item={item} onOpen={setSelected} />) : hasHistoryView ? detailRows.map(row => {
         if (row.workflow) {
           return <HistoryItem key={row.name} row={row} range={range} showChart={false}>

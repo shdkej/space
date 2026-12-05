@@ -23,8 +23,12 @@
 </footer>
 </main>
 <div class="room" hidden>
-<header class="room-header"><a href="./" aria-label="입구로 돌아가기"><span aria-hidden="true">←</span> Minimal Collector</a><h1 tabindex="-1">서랍</h1></header>
+<header class="room-header"><a href="./" aria-label="입구로 돌아가기"><span aria-hidden="true">←</span> Minimal Collector</a><nav class="studio-menu" aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav></header>
 <main class="cabinet" aria-label="주제별 서랍"></main>
+<main class="collection-wall" hidden aria-labelledby="collection-title">
+<div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
+<div class="track-wall"><div id="reel-drawer"></div></div>
+</main>
 <dialog class="viewing" aria-labelledby="piece-title">
   <button class="close-view" type="button" aria-label="감상 종료">닫기 ×</button>
   <figure><div class="mount"><img alt=""></div>

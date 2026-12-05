@@ -2,13 +2,53 @@ const foyer = document.querySelector('.foyer');
 const room = document.querySelector('.room');
 const reelView = document.querySelector('.reel-view');
 const reelTray = document.querySelector('#reel-drawer');
-const reelRow = reelTray.closest('.row');
-const reelHandle = reelRow.querySelector('.handle');
+const collectionWall = document.querySelector('.collection-wall');
+const studioMenu = document.querySelector('.studio-menu');
+const studioLinks = [...studioMenu.querySelectorAll('a')];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const reelPath = e => '/reels/' + String(e.number).padStart(2, '0') + '.html';
 let currentEpisode;
 let doorTimer;
 let closeTimer;
+
+document.querySelector('.collection-count').textContent = episodes.length + ' / 100편';
+let housing;
+for (const [index, episode] of episodes.entries()) {
+  if (index % 3 === 0) {
+    housing = element('div', 'metal-cabinet');
+    reelTray.append(housing);
+  }
+  const front = element('button', 'drawer-front');
+  front.type = 'button';
+  front.dataset.number = episode.number;
+  front.setAttribute('aria-haspopup', 'dialog');
+  front.setAttribute('aria-label', episode.subject + ' 영상과 설명 보기');
+  const notch = element('span', 'drawer-notch');
+  notch.setAttribute('aria-hidden', 'true');
+  front.append(notch, element('span', 'drawer-index', String(episode.number).padStart(2, '0')),
+    element('strong', 'drawer-name', episode.subject));
+  housing.append(front);
+  front.onclick = () => { if (!reelView.open) visitScene(reelPath(episode)); };
+  // A short downward pull follows the finger; a tap or keyboard click also opens the drawer.
+  let startY;
+  front.onpointerdown = event => {
+    if (event.button !== 0) return;
+    startY = event.clientY;
+    front.setPointerCapture(event.pointerId);
+  };
+  front.onpointermove = event => {
+    if (startY === undefined) return;
+    const pull = Math.max(0, Math.min(12, event.clientY - startY));
+    front.style.setProperty('--pull', pull + 'px');
+  };
+  front.onpointerup = event => {
+    if (startY !== undefined && event.clientY - startY > 12) front.click();
+  };
+  front.onlostpointercapture = () => {
+    startY = undefined;
+    front.style.removeProperty('--pull');
+  };
+}
 
 function visitScene(path, replace = false) {
   history[replace ? 'replaceState' : 'pushState'](replace ? history.state : {fromRoom: true}, '', path);
@@ -76,9 +116,24 @@ function renderScene() {
   document.body.className = inside ? 'studio' : 'entrance';
   if (entering) {
     if (!reduceMotion.matches) room.animate([{opacity:0}, {opacity:1}], {duration:420});
-    room.querySelector('h1').focus({preventScroll:true});
+    studioLinks[0].focus({preventScroll:true});
   }
   const episode = episodes.find(e => reelPath(e) === path);
+  const collectionActive = inside && (Boolean(episode) || path === '/reels.html' || path === '/reels');
+  const switched = inside && collectionWall.hidden === collectionActive;
+  collectionWall.hidden = !collectionActive;
+  cabinet.hidden = collectionActive;
+  studioLinks.forEach((link, index) => {
+    if ((index === 1) === collectionActive) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (switched) {
+    window.scrollTo(0, 0);
+    const surface = collectionActive ? collectionWall : cabinet;
+    if (!reduceMotion.matches) surface.animate(
+      [{opacity: .1, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 300});
+  }
+  if ((!inside || collectionActive) && viewing.open) viewing.close();
   const closing = reelView.open && !episode;
   reelView.classList.remove('closing');
   if (closing) {
@@ -94,13 +149,12 @@ function renderScene() {
       closeTimer = setTimeout(finish, 180);
     } else finish();
   }
-  if (episode || path === '/reels.html' || path === '/reels') {
-    const card = episode && reelTray.querySelector('[data-number="' + episode.number + '"]').closest('.card');
-    if (!closing) {
-      reelRow.scrollLeft = reelRow.clientWidth - reelHandle.offsetWidth + (card ? card.offsetLeft - reelTray.offsetLeft : 0);
-      reelRow.scrollIntoView({block:'nearest', behavior:'instant'});
-    }
-    if (episode) showReel(episode);
+  reelTray.querySelector('.pulled')?.classList.remove('pulled');
+  if (episode) {
+    const front = reelTray.querySelector('[data-number="' + episode.number + '"]');
+    front.classList.add('pulled');
+    front.scrollIntoView({block:'nearest', behavior:'instant'});
+    showReel(episode);
   }
   if (leaving) {
     window.scrollTo(0, 0);
@@ -120,6 +174,7 @@ for (const link of document.querySelectorAll('.threshold, .enter, .room-header a
   link.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    if (new URL(link.href).pathname === location.pathname) return;
     if (!foyer.hidden && !reduceMotion.matches) {
       if (foyer.classList.contains('opening')) return;
       foyer.classList.add('opening');

@@ -208,10 +208,33 @@ function renderScene() {
     inside ? (path.startsWith('/reels') ? '미니멀 모으기' : '서랍') + ' · Minimal Collector' : 'Minimal Collector';
 }
 
+function dismissOnBackdrop(dialog, dismiss) {
+  let startedOutside = false;
+  function onBackdrop(event) {
+    if (event.target !== dialog) return false;
+    const box = dialog.getBoundingClientRect();
+    return event.clientX < box.left || event.clientX >= box.right ||
+      event.clientY < box.top || event.clientY >= box.bottom;
+  }
+  dialog.addEventListener('pointerdown', event => {
+    startedOutside = event.isPrimary && event.button === 0 && onBackdrop(event);
+  });
+  dialog.addEventListener('pointercancel', () => { startedOutside = false; });
+  dialog.addEventListener('close', () => { startedOutside = false; });
+  dialog.addEventListener('click', event => {
+    const dismissNow = startedOutside && event.detail > 0 && onBackdrop(event);
+    startedOutside = false;
+    if (dismissNow) dismiss();
+  });
+}
+
 function closeReel() {
+  if (reelView.classList.contains('closing')) return;
   if (history.state?.fromRoom) history.back();
   else visitScene('/reels.html', true);
 }
+dismissOnBackdrop(viewing, () => viewing.close());
+dismissOnBackdrop(reelView, closeReel);
 reelView.querySelector('.reel-close').onclick = closeReel;
 reelView.addEventListener('cancel', e => { e.preventDefault(); closeReel(); });
 for (const link of document.querySelectorAll('.threshold, .enter, .room-header a')) {

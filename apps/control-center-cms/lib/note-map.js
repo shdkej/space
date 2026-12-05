@@ -12,7 +12,8 @@ const categories = ["Communication", "Deep Knowledge", "Fundamental", "Health", 
 const cache = globalThis.__cmsNoteMap ??= { directory: null, value: null, checked: 0, pending: null };
 
 function parseNote(category, file, markdown) {
-  const groups = [], occurrences = new Map();
+  const groups = [], occurrences = new Map(), anchors = new Map();
+  let currentAnchor = null;
   let group = { name: "도입", items: [] }, title = "", level = 0, body = [], fence = "";
   function flush() {
     const text = body.join("\n").trim();
@@ -23,6 +24,7 @@ function parseNote(category, file, markdown) {
     occurrences.set(key, count);
     const id = createHash("sha256").update(key + "/" + count).digest("hex").slice(0, 24);
     group.items.push({ id, name, text });
+    if (currentAnchor) currentAnchor.id = id;
   }
   const source = markdown.replace(/^\uFEFF/,"").replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
   for (const line of source.split(/\r\n|[\n\r\v\f\u001c-\u001e\u0085\u2028\u2029]/)) {
@@ -32,10 +34,16 @@ function parseNote(category, file, markdown) {
       else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = "";
       body.push(line); continue;
     }
-    const heading = !fence && line.match(/^ {0,3}(#{2}|#{4})[ \t]+(.+?)\s*$/);
+    const heading = !fence && line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)\s*$/);
     if (!heading) { body.push(line); continue; }
+    const name = heading[2].replace(/\s+#+$/, "").trim();
+    const normalized = name.normalize("NFC");
+    const anchor = { id: null };
+    // A duplicated title or a heading without its own memo has no exact target.
+    anchors.set(normalized, anchors.has(normalized) ? null : anchor);
+    if (![2, 4].includes(heading[1].length)) { body.push(line); continue; }
     flush();
-    level = heading[1].length; title = heading[2].replace(/\s+#+$/, "").trim(); body = [];
+    level = heading[1].length; title = name; currentAnchor = anchor; body = [];
     if (level === 2) {
       if (group.items.length) groups.push(group);
       group = { name: title, items: [] };
@@ -43,7 +51,7 @@ function parseNote(category, file, markdown) {
   }
   flush();
   if (group.items.length) groups.push(group);
-  return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), groups, targets: noteTargets(source) };
+  return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), groups, anchors, targets: noteTargets(source) };
 }
 
 async function updateIndex() {

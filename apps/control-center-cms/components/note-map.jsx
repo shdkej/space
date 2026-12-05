@@ -52,7 +52,7 @@ function Memo({ memo, record, save, source }) {
     if (retry.current?.where !== where) retry.current={where,event:crypto.randomUUID()};
     write(retry.current);
   }
-  return <details className="nm-memo"><summary>
+  return <details className="nm-memo" data-memo-id={memo.id}><summary>
     <i className={"nm-dot "+current}/><span className="nm-memo-label">
       {source && <span className="nm-source" title={source}>{source}</span>}
       <span className="nm-memo-name" title={memo.name}>{memo.name}</span>
@@ -124,8 +124,17 @@ export function NoteMap() {
   },[read,refresh]);
   const notes=useMemo(()=>(catalog?.entries||[]).flatMap(c=>c.notes),[catalog]);
   const all=useMemo(()=>notes.flatMap(n=>n.groups.flatMap(g=>g.items)),[notes]);
+  const [targetMemo,setTargetMemo]=useState(null);
   const selected=notes.find(n=>n.path===active);
-  useEffect(()=>{if(selected && !dialog.current.open)dialog.current.showModal();},[selected]);
+  useEffect(()=>{
+    if(!selected)return;
+    const el=dialog.current;
+    if(!el.open)el.showModal();
+    if(targetMemo){
+      const row=el.querySelector('[data-memo-id="'+targetMemo+'"]');
+      if(row){row.open=true;const summary=row.querySelector("summary");summary.focus({preventScroll:true});summary.scrollIntoView({block:"center"});}
+    }
+  },[selected,targetMemo]);
   async function save(payload){
     await api("/records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     await read();
@@ -147,7 +156,7 @@ export function NoteMap() {
     {(sourceError||recordError||catalog?.stale) && <p role="status" className="nm-alert">{sourceError||recordError||"Git 연결을 기다리는 동안 마지막 지도를 표시합니다."}</p>}
     {mode==="records" && catalog && ready && <RecordList entries={catalog.entries} records={records} view={view} save={save}/>}
     {mode==="records" && !ready && !recordError && <p role="status" className="nm-empty">기록을 불러오는 중이에요.</p>}
-    {mode==="graph" && catalog && <NoteGraph notes={notes} records={records} view={view} matches={matches} openNote={setActive}/>}
+    {mode==="graph" && catalog && <NoteGraph notes={notes} records={records} view={view} matches={matches} openNote={(path,id)=>{setTargetMemo(id||null);setActive(path)}}/>}
     {mode==="map" && catalog?.entries.map(({category,notes:groupNotes})=><section key={category} className="nm-category">
       <header><h2>{category}</h2><span>{groupNotes.length}</span></header>
       <div className="nm-grid">{groupNotes.map(note=>{
@@ -157,7 +166,7 @@ export function NoteMap() {
           <small>{view==="all"?items.length+"개":matching+" / "+items.length}</small></button>;
       })}</div>
     </section>)}
-    <dialog className="nm-dialog" ref={dialog} aria-labelledby="nm-title" onClose={()=>setActive(null)}
+    <dialog className="nm-dialog" ref={dialog} aria-labelledby="nm-title" onClose={()=>{setActive(null);setTargetMemo(null)}}
       onPointerDown={e=>{startedInside.current=!!e.target.closest(".nm-sheet")}}
       onClick={e=>{if(e.target===e.currentTarget&&!startedInside.current)dialog.current.close()}}>
       {selected && <><section className="nm-sheet"><header><small>{selected.path.split("/")[0]}</small><h2 id="nm-title" title={selected.name}>{selected.name}</h2></header>

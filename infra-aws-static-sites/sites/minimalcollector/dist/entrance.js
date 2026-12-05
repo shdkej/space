@@ -208,23 +208,29 @@ function renderScene() {
     inside ? (path.startsWith('/reels') ? '미니멀 모으기' : '서랍') + ' · Minimal Collector' : 'Minimal Collector';
 }
 
-function dismissOnBackdrop(dialog, dismiss) {
-  let startedOutside = false;
-  function onBackdrop(event) {
-    if (event.target !== dialog) return false;
+function dismissOnBackdrop(dialog, dismiss, extraBackground = []) {
+  let press;
+  function isBackground(target, x, y) {
+    if (extraBackground.includes(target)) return true;
+    if (target !== dialog) return false;
     const box = dialog.getBoundingClientRect();
-    return event.clientX < box.left || event.clientX >= box.right ||
-      event.clientY < box.top || event.clientY >= box.bottom;
+    return x < box.left || x >= box.right || y < box.top || y >= box.bottom;
   }
   dialog.addEventListener('pointerdown', event => {
-    startedOutside = event.isPrimary && event.button === 0 && onBackdrop(event);
+    press = event.isPrimary && event.button === 0 &&
+      isBackground(event.target, event.clientX, event.clientY)
+      ? {x: event.clientX, y: event.clientY} : null;
   });
-  dialog.addEventListener('pointercancel', () => { startedOutside = false; });
-  dialog.addEventListener('close', () => { startedOutside = false; });
+  dialog.addEventListener('pointercancel', () => { press = null; });
+  dialog.addEventListener('close', () => { press = null; });
   dialog.addEventListener('click', event => {
-    const dismissNow = startedOutside && event.detail > 0 && onBackdrop(event);
-    startedOutside = false;
-    if (dismissNow) dismiss();
+    const {clientX: x, clientY: y} = event;
+    // Touch can keep the starting element as its target after a drag.
+    const releaseTarget = document.elementFromPoint(x, y);
+    const tapped = press && Math.hypot(x - press.x, y - press.y) <= 12 &&
+      isBackground(releaseTarget, x, y);
+    press = null;
+    if (tapped) dismiss();
   });
 }
 
@@ -234,7 +240,9 @@ function closeReel() {
   else visitScene('/reels.html', true);
 }
 dismissOnBackdrop(viewing, () => viewing.close());
-dismissOnBackdrop(reelView, closeReel);
+dismissOnBackdrop(reelView, closeReel, [
+  reelView.querySelector('.reel-backdrop'), reelView.querySelector('.screen')
+]);
 reelView.querySelector('.reel-close').onclick = closeReel;
 reelView.addEventListener('cancel', e => { e.preventDefault(); closeReel(); });
 for (const link of document.querySelectorAll('.threshold, .enter, .room-header a')) {

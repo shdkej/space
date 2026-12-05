@@ -24,7 +24,9 @@ gh release download "status-$revision" --repo "$GITHUB_REPOSITORY" \
 printf '%s  %s\n' "$checksum" "$temp_dir/status-web.tar.gz" | sha256sum --check --status
 
 mkdir -p "$output"
-tar --no-same-owner --no-same-permissions -xzf "$temp_dir/status-web.tar.gz" -C "$output"
+# The archive uses fixed timestamps. Use extraction time so S3 sync uploads
+# changed objects even when an existing object has the same size.
+tar --touch --no-same-owner --no-same-permissions -xzf "$temp_dir/status-web.tar.gz" -C "$output"
 for page in index.html office/index.html agents/index.html ui-material-test.html; do
     test -s "$output/$page"
 done

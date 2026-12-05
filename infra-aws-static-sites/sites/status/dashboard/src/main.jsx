@@ -10,10 +10,10 @@ import { createRoot } from "react-dom/client";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { Archive, Bot, CalendarRange, Camera, Clapperboard, FlaskConical, GalleryVerticalEnd, Globe2, Images, Landmark, ListTree, Luggage, Rocket, ShieldCheck, SlidersHorizontal, Sprout } from "lucide-react";
-import { Activity, ArrowUpRight, Building2, Check, ChevronDown, ChevronRight, CircleAlert, Clock3, ExternalLink, Layers3, RefreshCw, Server, Sparkles, X } from "lucide-react";
+import { Building2, ChevronDown, ChevronRight, Clock3, ExternalLink, Layers3, ListTree, RefreshCw, Server, Sparkles, X } from "lucide-react";
 import { clsx } from "clsx";
 import "./styles.css";
+import { SurfacesView } from "./SurfacesView.jsx";
 import { OperationsHome } from "./OperationsHome.jsx";
 
 
@@ -43,40 +43,6 @@ function StatusDot({ state }) { return <span className={clsx("status-dot", state
 
 function Metric({ label, value, tone = "normal" }) {
   return <div className={clsx("metric", tone)}><span>{label}</span><strong>{value}</strong></div>;
-}
-
-const surfaceIcons = new Map([
-  ["Agent Adapt", [Bot, "iris"]],
-  ["Instagram Maker", [Camera, "coral"]],
-  ["Status", [Activity, "lemon"]],
-  ["Travel Ops", [Luggage, "sea"]],
-  ["Night Ledger / Safety Map", [ShieldCheck, "sea"]],
-  ["Safety Map Experiment 03", [FlaskConical, "iris"]],
-  ["Schengen Calculator", [CalendarRange, "sea"]],
-  ["Card News Library", [GalleryVerticalEnd, "lemon"]],
-  ["Image Archive", [Images, "coral"]],
-  ["Infinity", [ListTree, "iris"]],
-  ["Virtue", [Sprout, "sea"]],
-  ["Launch Timeline", [Rocket, "coral"]],
-  ["Control Center CMS", [SlidersHorizontal, "iris"]],
-  ["Reel Room", [Clapperboard, "coral"]],
-  ["Minimal Collector", [Archive, "lemon"]],
-  ["모두의정책", [Landmark, "sea"]],
-]);
-
-function SurfaceCard({ item, onOpen }) {
-  const [Icon, tone] = surfaceIcons.get(item.name) || [Globe2, "neutral"];
-  const tileClass = `surface-tile tone-${tone}`;
-  const content = <>
-    <span className="surface-tile-top">
-      <span className="surface-glyph" aria-hidden="true"><Icon size={20} strokeWidth={1.8} /></span>
-      <small><span aria-hidden="true"><StatusDot state={item.state} /></span>{stateText[item.state] || "확인 대기"}</small>
-    </span>
-    <strong>{item.name}</strong>
-  </>;
-  return item.url
-    ? <a className={tileClass} title={item.detail} href={item.url} target="_blank" rel="noreferrer">{content}</a>
-    : <button className={tileClass} title={item.detail} onClick={() => onOpen(item)}>{content}</button>;
 }
 
 function DetailDialog({ item, onClose, onNavigate }) {
@@ -260,7 +226,6 @@ function App() {
   }, [view]);
   const workflowFeed = useWorkflowHistory(view === "system");
   const layers = systemLayers(live, publicCommits, workflowLayer(workflowFeed), workCounts);
-  const checks = data?.checks || [];
   const attention = attentionItems({ data, live, workCounts });
   const attentionState = !hasLoaded ? "none" : attention.length ? "warn" : "ok";
   const liveAge = ago(live?.generatedAt || data?.generatedAt);
@@ -274,16 +239,16 @@ function App() {
   const cronCollectionFailed = cronAudit?.state === "error";
   const loopEmptyMessage = cronCollectionFailed ? "크론 목록을 가져오지 못했습니다. 수집기 상태를 확인하고 있습니다." : live ? "등록된 크론이 없습니다." : "크론 정보를 불러오는 중입니다.";
   const detailCountLabel = view === "output" ? (crons.length ? `${crons.length}개 크론` : cronCollectionFailed ? "목록 확인 필요" : live ? "등록된 크론 없음" : "수집 대기") : null;
-  const detailRows = view === "surfaces" ? checks : view === "output" ? crons.map((x) => ({ name: x.name || x.id, state: x.status === "operational" ? "ok" : "warn", detail: x.schedule || "실행 주기 확인 대기", cron: x })) : layers;
+  const detailRows = view === "output" ? crons.map((x) => ({ name: x.name || x.id, state: x.status === "operational" ? "ok" : "warn", detail: x.schedule || "실행 주기 확인 대기", cron: x })) : layers;
   const hasHistoryView = view === "system";
   const chartMetric = (row) => history?.metrics?.[row.metricId] || null;
   const navigate = (next) => { window.location.hash = next === "home" ? "" : next; setView(next); setSelected(null); window.scrollTo(0, 0); document.querySelector(".screen-area")?.scrollTo(0, 0); };
-  return <Tooltip.Provider delayDuration={250}><div className={clsx("app-shell", view === "home" && "home-mode", view === "agents" && "office-mode")}>
-    <header className="topbar"><a className="brand" href="/">{view === "home" && <Layers3 size={23} aria-hidden="true" />}space<span>/</span>status</a><div className="topbar-actions">{view === "home" && <nav className="ops-links" aria-label="자료 보기"><button onClick={() => navigate("surfaces")}>Surfaces</button><button onClick={() => navigate("knowledge")}>KL 맵</button></nav>}<span className="freshness"><Clock3 size={14} /> {loading ? "불러오는 중" : `갱신 ${liveAge}`}</span><Tooltip.Root><Tooltip.Trigger asChild><button className="icon-button" onClick={() => { load(); if (view === "knowledge") refreshMap(); if (view === "agents") officeFrame.current?.contentWindow?.location.reload(); }} aria-label="상태 새로고침"><RefreshCw size={17} /></button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content className="tooltip">상태 새로고침</Tooltip.Content></Tooltip.Portal></Tooltip.Root></div></header>
-    <main className="screen-area">{view === "knowledge" ? <KnowledgeMap refresh={mapRefresh} /> : view === "agents" ? <iframe ref={officeFrame} className="office-frame" src="/office/?embedded=1" title="Agents · 네 층의 사람과 오늘의 일" /> : view === "home" ? <OperationsHome sections={sections} currentMessage={currentMessage}
+  return <Tooltip.Provider delayDuration={250}><div className={clsx("app-shell", view === "home" && "home-mode", view === "agents" && "office-mode", view === "surfaces" && "surfaces-mode")}>
+    <header className="topbar"><a className="brand" href="/">{(view === "home" || view === "surfaces") && <Layers3 size={23} aria-hidden="true" />}space<span>/</span>status</a><div className="topbar-actions">{view === "home" && <nav className="ops-links" aria-label="자료 보기"><button onClick={() => navigate("surfaces")}>Surfaces</button><button onClick={() => navigate("knowledge")}>KL 맵</button></nav>}<span className="freshness"><Clock3 size={14} /> {loading ? "불러오는 중" : `갱신 ${view === "surfaces" ? ago(data?.generatedAt) : liveAge}`}</span><Tooltip.Root><Tooltip.Trigger asChild><button className="icon-button" onClick={() => { load(); if (view === "knowledge") refreshMap(); if (view === "agents") officeFrame.current?.contentWindow?.location.reload(); }} aria-label="상태 새로고침"><RefreshCw size={17} /></button></Tooltip.Trigger><Tooltip.Portal><Tooltip.Content className="tooltip">상태 새로고침</Tooltip.Content></Tooltip.Portal></Tooltip.Root></div></header>
+    <main className="screen-area">{view === "knowledge" ? <KnowledgeMap refresh={mapRefresh} /> : view === "agents" ? <iframe ref={officeFrame} className="office-frame" src="/office/?embedded=1" title="Agents · 네 층의 사람과 오늘의 일" /> : view === "surfaces" ? <SurfacesView checks={data?.checks} hasLoaded={hasLoaded} generatedAt={data?.generatedAt} /> : view === "home" ? <OperationsHome sections={sections} currentMessage={currentMessage}
       loading={loading} liveAge={liveAge} hasLoaded={hasLoaded} attentionCount={attention.length}
       onAttention={() => setSelected({ attention: true })} navigate={navigate} /> : <section className="detail-section detail-screen"><div className="detail-heading"><div><span className="eyebrow">{tabs.find((tab) => tab.id === view)?.label || "상세"}</span><h2>{view === "system" ? "운영 흐름" : `${tabs.find((tab) => tab.id === view)?.label || "상세"} 상태`}</h2></div><div className="detail-heading-actions">{view === "output" ? <span>{detailCountLabel}</span> : <span>{detailRows.length}개 항목</span>}</div></div>{hasHistoryView && <div className="history-toolbar"><span>{history?.generatedAt ? `L1 상태 갱신 ${ago(history.generatedAt)} · 10분 간격` : "시계열 수집 준비 중 · 10분 간격"}</span><div className="history-range" role="group" aria-label="L1·L3 그래프 기간">{timeRanges.map((item) => <button key={item.id} className={range === item.id ? "active" : ""} aria-pressed={range === item.id} onClick={() => setRange(item.id)}><strong>{item.label}</strong></button>)}</div></div>}
-      <div className={clsx("detail-list", view === "surfaces" && "surface-tiles", hasHistoryView && "history-list")}>{view === "output" && !detailRows.length ? <p className="empty-state" role="status">{loopEmptyMessage}</p> : view === "surfaces" ? detailRows.map(item => <SurfaceCard key={item.url || item.name} item={item} onOpen={setSelected} />) : hasHistoryView ? detailRows.map(row => {
+      <div className={clsx("detail-list", hasHistoryView && "history-list")}>{view === "output" && !detailRows.length ? <p className="empty-state" role="status">{loopEmptyMessage}</p> : hasHistoryView ? detailRows.map(row => {
         if (row.workflow) {
           return <HistoryItem key={row.name} row={row} range={range} showChart={false}>
             <HistoryChart metric={workflowChart(workflowFeed, range)} range={range} />

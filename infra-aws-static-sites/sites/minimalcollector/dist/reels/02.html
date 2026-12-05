@@ -27,6 +27,12 @@
 <main class="cabinet" aria-label="주제별 서랍"></main>
 <main class="collection-wall" hidden aria-labelledby="collection-title">
 <div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
+<div class="wall-tools" hidden>
+<form class="episode-jump"><label for="episode-number">회차 번호</label>
+<input id="episode-number" type="text" inputmode="numeric" pattern="[0-9]+" required size="3" autocomplete="off">
+<button type="submit">이동</button></form>
+<nav aria-label="수납장 이동"><button type="button" class="bay-prev" aria-label="이전 모듈">←</button><button type="button" class="bay-next" aria-label="다음 모듈">→</button></nav>
+</div>
 <div class="track-wall"><div id="reel-drawer"></div></div>
 </main>
 <dialog class="viewing" aria-labelledby="piece-title">

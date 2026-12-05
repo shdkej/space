@@ -13,42 +13,86 @@ let closeTimer;
 
 document.querySelector('.collection-count').textContent = episodes.length + ' / 100편';
 let housing;
-for (const [index, episode] of episodes.entries()) {
-  if (index % 3 === 0) {
+let previousBay;
+for (const episode of episodes) {
+  const bay = Math.floor((episode.number - 1) / 3);
+  if (bay !== previousBay) {
+    previousBay = bay;
+    const module = element('div', 'wall-bay');
+    reelTray.append(module);
     housing = element('div', 'metal-cabinet');
-    reelTray.append(housing);
+    module.append(housing);
   }
   const front = element('button', 'drawer-front');
   front.type = 'button';
   front.dataset.number = episode.number;
   front.setAttribute('aria-haspopup', 'dialog');
-  front.setAttribute('aria-label', episode.subject + ' 영상과 설명 보기');
+  front.setAttribute('aria-label', episode.number + '편 ' + episode.subject + ' 영상과 설명 보기');
   const notch = element('span', 'drawer-notch');
   notch.setAttribute('aria-hidden', 'true');
   front.append(notch, element('span', 'drawer-index', String(episode.number).padStart(2, '0')),
     element('strong', 'drawer-name', episode.subject));
   housing.append(front);
   front.onclick = () => { if (!reelView.open) visitScene(reelPath(episode)); };
-  // A short downward pull follows the finger; a tap or keyboard click also opens the drawer.
   let startY;
-  front.onpointerdown = event => {
+  notch.onpointerdown = event => {
     if (event.button !== 0) return;
     startY = event.clientY;
-    front.setPointerCapture(event.pointerId);
+    notch.setPointerCapture(event.pointerId);
   };
-  front.onpointermove = event => {
+  notch.onpointermove = event => {
     if (startY === undefined) return;
     const pull = Math.max(0, Math.min(12, event.clientY - startY));
     front.style.setProperty('--pull', pull + 'px');
   };
-  front.onpointerup = event => {
+  notch.onpointerup = event => {
     if (startY !== undefined && event.clientY - startY > 12) front.click();
   };
-  front.onlostpointercapture = () => {
+  notch.onlostpointercapture = () => {
     startY = undefined;
     front.style.removeProperty('--pull');
   };
 }
+
+const rail = document.querySelector('.track-wall');
+const bays = [...reelTray.children];
+const tools = document.querySelector('.wall-tools');
+const previousBayButton = tools.querySelector('.bay-prev');
+const nextBayButton = tools.querySelector('.bay-next');
+tools.hidden = bays.length < 2;
+collectionWall.classList.toggle('multi-bay', bays.length > 1);
+function updateRailControls() {
+  previousBayButton.disabled = rail.scrollLeft <= 2;
+  nextBayButton.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+}
+function stepBay(direction) {
+  const positions = bays.map(bay => bay.offsetLeft);
+  const target = direction > 0
+    ? positions.find(left => left > rail.scrollLeft + 2)
+    : positions.reverse().find(left => left < rail.scrollLeft - 2);
+  rail.scrollTo({left: target ?? 0, behavior: reduceMotion.matches ? 'instant' : 'smooth'});
+}
+previousBayButton.onclick = () => stepBay(-1);
+nextBayButton.onclick = () => stepBay(1);
+rail.addEventListener('scroll', updateRailControls, {passive:true});
+new ResizeObserver(updateRailControls).observe(rail);
+
+const jumpInput = tools.querySelector('input');
+jumpInput.oninput = () => jumpInput.setCustomValidity('');
+tools.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  const number = Number(jumpInput.value);
+  const front = reelTray.querySelector('[data-number="' + number + '"]');
+  if (!front) {
+    jumpInput.setCustomValidity('아직 모으지 않은 회차입니다.');
+    jumpInput.reportValidity();
+    return;
+  }
+  front.classList.add('indexed');
+  front.addEventListener('blur', () => front.classList.remove('indexed'), {once:true});
+  front.focus({preventScroll:true});
+  front.scrollIntoView({inline:'center', block:'nearest', behavior:reduceMotion.matches ? 'instant' : 'smooth'});
+};
 
 function visitScene(path, replace = false) {
   history[replace ? 'replaceState' : 'pushState'](replace ? history.state : {fromRoom: true}, '', path);
@@ -153,7 +197,7 @@ function renderScene() {
   if (episode) {
     const front = reelTray.querySelector('[data-number="' + episode.number + '"]');
     front.classList.add('pulled');
-    front.scrollIntoView({block:'nearest', behavior:'instant'});
+    front.scrollIntoView({inline:'nearest', block:'nearest', behavior:'instant'});
     showReel(episode);
   }
   if (leaving) {

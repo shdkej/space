@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 template = (ROOT / "room-template.html").read_text()
 episodes = sorted(json.loads((ROOT / "episodes.json").read_text()),
-                  key=lambda e: (not e.get("featured", False), -e["number"]))
+                  key=lambda e: e["number"])
 
 
 def write_page(path, title, fallback, entrance=False):

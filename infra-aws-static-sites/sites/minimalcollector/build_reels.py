@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
-episodes = sorted(json.loads((ROOT / "episodes.json").read_text()), key=lambda e: -e["number"])
+episodes = sorted(json.loads((ROOT / "episodes.json").read_text()), key=lambda e: (not e.get("featured", False), -e["number"]))
 
 
 def page(title, content, prefix=""):

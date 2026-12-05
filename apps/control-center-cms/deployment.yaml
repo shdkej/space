@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       annotations:
-        cms.shdkej.com/ui-release: "note-galaxy-1"
+        cms.shdkej.com/ui-release: "note-galaxy-physics-1"
       labels:
         app: control-center-cms
     spec:

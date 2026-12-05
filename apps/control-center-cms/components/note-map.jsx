@@ -31,7 +31,7 @@ async function api(path, options) {
   return data;
 }
 
-function Memo({ memo, record, save, source }) {
+function Memo({ memo, record, save, source, open }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -52,7 +52,7 @@ function Memo({ memo, record, save, source }) {
     if (retry.current?.where !== where) retry.current={where,event:crypto.randomUUID()};
     write(retry.current);
   }
-  return <details className="nm-memo" data-memo-id={memo.id}><summary>
+  return <details className="nm-memo" open={open} data-memo-id={memo.id}><summary>
     <i className={"nm-dot "+current}/><span className="nm-memo-label">
       {source && <span className="nm-source" title={source}>{source}</span>}
       <span className="nm-memo-name" title={memo.name}>{memo.name}</span>
@@ -156,7 +156,7 @@ export function NoteMap() {
     {(sourceError||recordError||catalog?.stale) && <p role="status" className="nm-alert">{sourceError||recordError||"Git 연결을 기다리는 동안 마지막 지도를 표시합니다."}</p>}
     {mode==="records" && catalog && ready && <RecordList entries={catalog.entries} records={records} view={view} save={save}/>}
     {mode==="records" && !ready && !recordError && <p role="status" className="nm-empty">기록을 불러오는 중이에요.</p>}
-    {mode==="graph" && catalog && <NoteGraph notes={notes} records={records} view={view} matches={matches} openNote={(path,id)=>{setTargetMemo(id||null);setActive(path)}}/>}
+    {mode==="graph" && catalog && <NoteGraph notes={notes} records={records} view={view} matches={matches} renderMemo={memo=><Memo key={memo.id} memo={memo} record={records[memo.id]} save={save} open/>} openNote={(path,id)=>{setTargetMemo(id||null);setActive(path)}}/>}
     {mode==="map" && catalog?.entries.map(({category,notes:groupNotes})=><section key={category} className="nm-category">
       <header><h2>{category}</h2><span>{groupNotes.length}</span></header>
       <div className="nm-grid">{groupNotes.map(note=>{

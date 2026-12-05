@@ -107,20 +107,34 @@ h1{margin:0}
 .caption{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 14px 10px;border-top:1px solid #d8cfc2}
 .caption strong{font:500 15px/1.25 Georgia,"Apple SD Gothic Neo",serif}
 .caption small,.category{font-size:10px;letter-spacing:.035em;color:#675d4e}
-.viewing,.reel-view{width:min(900px,94vw);height:min(760px,90svh);max-height:90svh;margin:auto auto 0;padding:0;border:0;color:#302b26;background:#faf8f2;box-shadow:0 16px 70px #21181140;overflow:hidden}
-.viewing[open],.reel-view[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
-.viewing::backdrop{background:#342d25aa}
-.viewing figure{margin:0;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.mount{min-height:0;min-width:0;background:#ede8df}
+.viewing,.reel-view{
+  --dock-bottom:max(14px,env(safe-area-inset-bottom));
+  --paper:#fbfaf7;--ink:#242621;--muted:#64685f;
+  position:fixed;inset:0;width:min(940px,92vw);max-width:none;
+  height:min(680px,calc(100dvh - 2 * (var(--dock-bottom) + 62px)));max-height:none;
+  margin:auto;padding:0;border:0;border-radius:6px;color:var(--ink);background:var(--paper);
+  box-shadow:0 18px 64px #14181036,0 2px 8px #11150e1a;overflow:visible;
+}
+.viewing[open],.reel-view[open]{display:grid;grid-template-rows:minmax(0,1fr)}
+.viewing::backdrop,.reel-view::backdrop{background:rgb(33 36 30 / 57%);backdrop-filter:blur(5px)}
+.viewing figure,.reel-spread{border-radius:inherit;overflow:hidden}
+.viewing figure{margin:0;min-height:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr)}
+.mount{min-height:0;min-width:0;background:#ebe9e3}
 .mount img{display:block;width:100%;height:100%;object-fit:contain}
-.viewing figcaption{min-height:0;overflow:auto;align-content:safe center;scrollbar-gutter:stable;padding:24px 30px}
-.viewing h2{font:normal clamp(24px,3vw,39px)/1.28 Georgia,"Apple SD Gothic Neo",serif;margin:12px 0 22px;word-break:keep-all}
-.description{font-size:15px;line-height:1.8;word-break:keep-all}
-.position{font:13px Georgia,serif;color:#675d4e}
-.viewer-controls{display:grid;grid-template-columns:repeat(3,44px);justify-content:center;gap:clamp(14px,4vw,32px);padding:8px 4px max(14px,env(safe-area-inset-bottom));border-top:1px solid #d1c9b9}
-.viewer-controls button{width:44px;height:44px;padding:0;border:1px solid #c8bdab;background:transparent;color:inherit;font:20px/1 Arial,sans-serif;cursor:pointer}
-.viewer-controls .close-view,.viewer-controls .reel-close{border-radius:50%;font-size:24px}
-.viewer-controls button:disabled{opacity:.4;cursor:default}
+.viewing figcaption,.reel-copy{color:var(--ink);scrollbar-width:thin;scrollbar-color:#b9bcb2 transparent}
+.viewing figcaption{min-height:0;overflow:auto;align-content:safe center;padding:clamp(24px,4vw,52px)}
+.viewing h2{font:500 clamp(26px,3.3vw,44px)/1.18 Georgia,"Apple SD Gothic Neo",serif;letter-spacing:-.045em;margin:12px 0 20px;word-break:keep-all}
+.description{font-size:15px;line-height:1.85;word-break:keep-all}
+.position{margin:24px 0 0;font:13px/1.5 Arial,sans-serif;font-variant-numeric:tabular-nums;color:var(--muted)}
+.viewer-controls{
+  pointer-events:none;position:fixed;bottom:var(--dock-bottom);left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:repeat(3,44px);gap:clamp(14px,4vw,32px);
+}
+.viewer-controls button{pointer-events:auto;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#30332f;color:#fbfaf7;font:21px/1 Arial,sans-serif;cursor:pointer}
+.viewer-controls .close-view,.viewer-controls .reel-close{background:var(--paper);color:var(--ink);font-size:24px}
+.viewer-controls button:focus-visible{outline:2px solid white;outline-offset:3px}
+.viewer-controls button:disabled{background:#444741;color:#a9aca4;cursor:default}
+@media(hover:hover){.viewer-controls button:not(:disabled):hover{box-shadow:0 0 0 2px #fff9}}
 body:has(.viewing[open]){overflow:hidden}
 @media(max-width:660px){
   .viewing figure{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,60fr) minmax(0,40fr)}

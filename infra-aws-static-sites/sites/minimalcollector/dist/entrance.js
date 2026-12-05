@@ -139,7 +139,7 @@ function showReel(episode) {
     reelView.showModal();
     const card = reelTray.querySelector('[data-number="' + episode.number + '"]').getBoundingClientRect();
     const view = reelView.getBoundingClientRect();
-    reelView.style.transformOrigin = (card.left + card.width / 2 - view.left) + 'px ' +
+    reelView.querySelector('.reel-spread').style.transformOrigin = (card.left + card.width / 2 - view.left) + 'px ' +
       (card.top + card.height / 2 - view.top) + 'px';
   }
   else if (!reduceMotion.matches) reelView.querySelector('.reel-copy').animate(

@@ -24,7 +24,6 @@
 
 .surfaces-view {
   --sv-icon-size: clamp(60px, 5.3vw, 78px);
-  --sv-module-pad: clamp(12px, 1.35vw, 23px);
   width: min(calc(100% - 2 * var(--sv-gutter)), 1380px);
   margin: 0 auto;
   padding: clamp(23px, 3.7dvh, 46px) 0 50px;
@@ -36,64 +35,52 @@
   line-height: 1;
   letter-spacing: -.075em;
 }
-.sv-shelves { display: grid; gap: clamp(35px, 5dvh, 62px); }
-.sv-shelf {
-  display: grid;
-  grid-template-columns: clamp(108px,11.4vw,186px) minmax(0,1fr);
-  align-items: start;
-}
-.sv-shelf h2 {
-  margin: 8px 15px 0 0;
-  font-size: clamp(17px,1.32vw,22px);
-  font-weight: 630;
-  line-height: 1.35;
-  letter-spacing: -.045em;
-  word-break: keep-all;
-}
 .sv-app-grid {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  row-gap: clamp(19px,2vw,30px);
-  margin: 0; padding: 0; list-style: none;
-}
-.sv-app-grid[data-members="4"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
-@media (min-width: 1280px) {
-  .sv-app-grid[data-members="4"] {
-    --sv-icon-size: clamp(58px, 4.7vw, 70px);
-    grid-template-columns: repeat(4,minmax(0,1fr));
-  }
-  .sv-app-grid[data-members="4"] .sv-app { column-gap: 12px; padding-inline: 12px; }
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: clamp(24px, 4vh, 48px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .sv-app-grid li {
-  position: relative; isolation: isolate; min-width: 0;
-  display: flex; align-items: stretch;
-  --sv-stone: #c1cbbd;
+  display: flex;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
 }
-.sv-shelf[data-group="content"] li { --sv-stone: #d2c6b5; }
-.sv-shelf[data-group="life"] li { --sv-stone: #bfcbd0; }
-/* Adjacent pieces share one narrow, beveled shelf under a row of apps. */
+/* The icons share a shelf, with labels on a common baseline beneath it. */
 .sv-app-grid li::before {
-  content: ""; position: absolute; pointer-events: none; z-index: -1;
-  inset: auto -.45px 0; height: 12px;
-  background: linear-gradient(to bottom,
-    transparent, color-mix(in srgb,var(--sv-stone) 38%,transparent) 42%,
-    #fffef4 47%, var(--sv-stone) 58%, var(--sv-stone) 68%,
-    #58635745 70%, #64716812 85%, transparent);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: calc(var(--sv-icon-size) - 2px) 0 auto;
+  height: 9px;
+  background: linear-gradient(to bottom, #fafbf4, #b8c2b8 28%, #89988e60 46%, transparent);
 }
 .sv-app {
-  position: relative; display: grid; width: 100%; min-width: 0;
-  grid-template-columns: var(--sv-icon-size) minmax(0,1fr);
-  align-items: center; column-gap: clamp(12px,1.3vw,21px);
-  padding: 6px var(--sv-module-pad) 11px;
-  border-radius: 5px; color: var(--sv-ink); text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0 clamp(5px, .7vw, 12px) 5px;
+  gap: 17px;
+  border-radius: 5px;
+  color: var(--sv-ink);
+  text-align: center;
+  text-decoration: none;
 }
-.sv-app-copy { display: grid; gap: 5px; min-width: 0; }
+.sv-app-copy { display: grid; gap: 3px; min-width: 0; }
 .sv-app-name {
+  min-height: 2.44em; text-wrap: balance;
   font-size: clamp(15px,1.23vw,20px); line-height: 1.22;
   font-weight: 650; letter-spacing: -.039em;
   overflow-wrap: anywhere; word-break: keep-all;
 }
 .sv-app-purpose {
+  text-wrap: pretty;
   color: #526057; font-size: clamp(13px,.96vw,15px); line-height: 1.48;
   letter-spacing: -.022em; word-break: keep-all; overflow-wrap: anywhere;
 }
@@ -136,28 +123,14 @@
   }
 }
 .sv-empty { margin: 0; font-size: 15px; color: #526257; }
-@media (max-width: 1119px) {
-  .sv-shelf { display: block; }
-  .sv-shelf h2 { margin: 0 0 14px; }
-  .surfaces-view { --sv-icon-size: 62px; }
-}
-@media (max-width: 899px) {
-  .sv-app-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 1023px) {
+  .sv-app-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 599px) {
-  .surfaces-view { --sv-icon-size: clamp(54px,15vw,71px); padding-block: 23px 35px; }
-  .surfaces-view h1 { font-size: 42px; margin-bottom: 25px; }
-  .sv-shelves { gap: 28px; }
-  .sv-shelf h2 { font-size: 17px; margin-bottom: 15px; }
-  .sv-app-grid { row-gap: 15px; }
-  .sv-app-grid li::before { inset: calc(var(--sv-icon-size) - 2px) -.45px auto; }
-  .sv-app {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 11px;
-    padding: 2px clamp(7px,2.4vw,12px) 4px;
-  }
-  .sv-app-copy { gap: 4px; }
-  .sv-app-name { font-size: 15px; }
-  .sv-app-purpose { font-size: 13px; line-height: 1.4; }
+  .surfaces-view { --sv-icon-size: 60px; padding-block: 23px 35px; }
+  .surfaces-view h1 { font-size: 42px; margin-bottom: 28px; }
+  .sv-app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 25px; }
+  .sv-app { gap: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sv-app-icon { transition: none; }

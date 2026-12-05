@@ -49,19 +49,12 @@ function AppIcon({ name }) {
   </span>;
 }
 
-const shelves = [
-  { id: "content", title: "콘텐츠·아카이브", names: [
-    "Card News Library", "Image Archive", "Launch Timeline", "Reel Room", "Minimal Collector",
-  ] },
-  { id: "operations", title: "서비스 운영", names: [
-    "Agent Adapt", "Status", "Infinity", "Control Center CMS",
-  ] },
-  { id: "life", title: "여행·생활", names: [
-    "Travel Ops", "Night Ledger / Safety Map", "Safety Map Experiment 03", "Virtue", "모두의정책",
-  ] },
-  { id: "other", title: "기타 앱", names: [] },
+const displayOrder = [
+  "Card News Library", "Image Archive", "Launch Timeline", "Reel Room", "Minimal Collector",
+  "Agent Adapt", "Status", "Infinity", "Control Center CMS", "Travel Ops",
+  "Night Ledger / Safety Map", "Safety Map Experiment 03", "Virtue", "모두의정책",
 ];
-const shelfForName = new Map(shelves.flatMap(shelf => shelf.names.map(name => [name, shelf.id])));
+const rank = new Map(displayOrder.map((name, index) => [name, index]));
 
 function AppLink({ app }) {
   const descriptionId = useId();
@@ -85,18 +78,10 @@ export function SurfacesView({ checks, hasLoaded }) {
   const apps = Array.isArray(checks) ? checks.filter(item => item && typeof item === "object") : [];
   return <section className="surfaces-view" aria-labelledby="sv-title">
     <h1 id="sv-title">Surfaces</h1>
-    {apps.length ? <div className="sv-shelves">
-      {shelves.map(shelf => {
-        const members = apps.filter(app => (shelfForName.get(app.name) || "other") === shelf.id);
-        if (!members.length) return null;
-        return <section className="sv-shelf" key={shelf.id} data-group={shelf.id} aria-labelledby={`sv-${shelf.id}`}>
-          <h2 id={`sv-${shelf.id}`}>{shelf.title}</h2>
-          <ul className="sv-app-grid" data-members={members.length}>
-            {members.map((app, index) => <li key={`${app.url || app.name}-${index}`}><AppLink app={app} /></li>)}
-          </ul>
-        </section>;
-      })}
-    </div> : <p className="sv-empty" role="status">{!hasLoaded ? "앱을 불러오는 중입니다." :
+    {apps.length ? <ul className="sv-app-grid">
+      {apps.sort((a, b) => (rank.get(a.name) ?? rank.size) - (rank.get(b.name) ?? rank.size))
+        .map((app, index) => <li key={`${app.url || app.name}-${index}`}><AppLink app={app} /></li>)}
+    </ul> : <p className="sv-empty" role="status">{!hasLoaded ? "앱을 불러오는 중입니다." :
       Array.isArray(checks) ? "등록된 앱이 없습니다." : "앱 목록을 불러올 수 없습니다."}</p>}
   </section>;
 }

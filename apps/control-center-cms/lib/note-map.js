@@ -49,12 +49,12 @@ function parseNote(category, file, markdown) {
     flush();
     level = heading[1].length; title = name; currentAnchor = anchor; body = [];
     if (level === 2) {
-      if (group.items.length) groups.push(group);
+      if (group.items.length || group.headingCount !== undefined) groups.push(group);
       group = { name: title, headingCount: 0, items: [] };
     }
   }
   flush();
-  if (group.items.length) groups.push(group);
+  if (group.items.length || group.headingCount !== undefined) groups.push(group);
   return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), headingCount, groups, anchors, targets: noteTargets(source) };
 }
 

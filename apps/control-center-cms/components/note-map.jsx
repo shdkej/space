@@ -166,7 +166,7 @@ export function NoteMap() {
         const overLimit = note.headingCount > noteHeadingLimit;
         return <button key={note.path} className={"nm-card"+(overLimit ? " nm-over-limit" : "")+(!matching && view!=="all"?" subdued":"")} onClick={()=>setActive(note.path)} title={note.name}>
           <b>{note.name}</b>
-          <span className="nm-points">{note.groups.map((group,i)=>{
+          <span className="nm-points">{note.groups.filter(group=>group.items.length).map((group,i)=>{
             const crowded = group.headingCount > sectionHeadingLimit;
             const description = crowded ? group.name+" · 하위 헤더 "+group.headingCount+"개" : undefined;
             return <span key={i} className={crowded ? "nm-section-limit" : undefined} title={description}>
@@ -182,7 +182,15 @@ export function NoteMap() {
       onPointerDown={e=>{startedInside.current=!!e.target.closest(".nm-sheet")}}
       onClick={e=>{if(e.target===e.currentTarget&&!startedInside.current)dialog.current.close()}}>
       {selected && <><section className="nm-sheet"><header><small>{selected.path.split("/")[0]}</small><h2 id="nm-title" title={selected.name}>{selected.name}</h2></header>
-        <div className="nm-sections">{selected.groups.map((group,i)=><section key={i}><h3 title={group.name}>{group.name}</h3>{group.headingCount > sectionHeadingLimit && <span className="nm-limit-count">하위 헤더 {group.headingCount}/{sectionHeadingLimit}</span>}{group.items.map(m=><Memo key={m.id} memo={m} record={records[m.id]} save={save}/>)}</section>)}</div>
+        <div className="nm-sections">{selected.groups.map((group,i)=><section key={i}>
+          <h3 className={group.headingCount > sectionHeadingLimit ? "nm-heading-over-limit" : undefined}>
+            <span className="nm-heading-name" title={group.name}>{group.name}</span>
+            {Number.isInteger(group.headingCount) && <span className="nm-heading-count">
+              하위 헤더 {group.headingCount}/{sectionHeadingLimit}{group.headingCount > sectionHeadingLimit && " · 초과"}
+            </span>}
+          </h3>
+          {group.items.map(m=><Memo key={m.id} memo={m} record={records[m.id]} save={save}/>)}
+        </section>)}</div>
       </section><button autoFocus className="nm-close" aria-label="닫기" onClick={()=>dialog.current.close()}><X size={22}/></button></>}
     </dialog>
   </section>;

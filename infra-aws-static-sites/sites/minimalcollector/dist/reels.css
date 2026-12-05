@@ -2,7 +2,6 @@
 .room{min-height:100vh}
 .room-header h1:focus{outline:none}
 body:has(.reel-view[open]){overflow:hidden}
-.reel-backdrop{position:fixed;inset:0}
 .reel-view .viewer-controls{z-index:1}
 .reel-spread{position:relative;min-height:0;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .screen{min-width:0;min-height:0;background:#e8e8e1;container-type:size;display:flex;align-items:center;justify-content:center;overflow:hidden}

@@ -67,15 +67,18 @@ const imageSubjects = [
 ];
 const studyTypes = ['형태 습작','공간 모형','인물에서 연상한 정물','기록 도구 습작','제작 습작'];
 const imagePath = (group, item) => 'exhibits/' + drawers[group][1].toLowerCase() + '-' + (item + 1) + '.webp';
+const artworkImage = viewing.querySelector('.mount img');
+artworkImage.addEventListener('load', () => {
+  artworkImage.style.setProperty('--art-ratio', artworkImage.naturalWidth / artworkImage.naturalHeight);
+});
 let currentGroup;
 let currentItem;
 function showPiece(group, item) {
   currentGroup = group;
   currentItem = item;
   const [name, , items] = drawers[group];
-  const img = viewing.querySelector('img');
-  img.src = imagePath(group, item);
-  img.alt = imageSubjects[group][item];
+  artworkImage.src = imagePath(group, item);
+  artworkImage.alt = imageSubjects[group][item];
   viewing.querySelector('.category').textContent = name + ' / ' + studyTypes[group] + ' · AI 이미지';
   viewing.querySelector('h2').textContent = items[item][0];
   viewing.querySelector('.description').textContent = items[item][1];

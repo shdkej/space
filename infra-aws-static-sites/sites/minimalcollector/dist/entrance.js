@@ -239,9 +239,11 @@ function closeReel() {
   if (history.state?.fromRoom) history.back();
   else visitScene('/reels.html', true);
 }
-dismissOnBackdrop(viewing, () => viewing.close());
+dismissOnBackdrop(viewing, () => viewing.close(), [
+  viewing.querySelector('.viewer-backdrop'), viewing.querySelector('.mount'), viewing.querySelector('figcaption')
+]);
 dismissOnBackdrop(reelView, closeReel, [
-  reelView.querySelector('.reel-backdrop'), reelView.querySelector('.screen')
+  reelView.querySelector('.viewer-backdrop'), reelView.querySelector('.screen')
 ]);
 reelView.querySelector('.reel-close').onclick = closeReel;
 reelView.addEventListener('cancel', e => { e.preventDefault(); closeReel(); });

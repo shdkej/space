@@ -42,7 +42,7 @@ load_systemd_env NOTION_API_TOKEN
 load_dotenv_env() {
   local key="$1"
   local current="${!key:-}"
-  local dotenv="${HOME}/.env"
+  local dotenv="${2:-${HOME}/.env}"
   if [[ -n "$current" || ! -r "$dotenv" ]]; then
     return
   fi
@@ -56,6 +56,11 @@ load_dotenv_env() {
 
 load_dotenv_env NOTION_KIMNOZ_TRAVEL_API_KEY
 load_dotenv_env NOTION_API_TOKEN
+# gog stores its non-interactive account/keyring settings in OpenClaw's dotenv,
+# which cron does not inherit. Load only the two required values without sourcing
+# the full file or printing secrets.
+load_dotenv_env GOG_ACCOUNT "${HOME}/.openclaw/.env"
+load_dotenv_env GOG_KEYRING_PASSWORD "${HOME}/.openclaw/.env"
 
 echo "[$(date -u +%FT%TZ)] Updating Travel Ledger for $TODAY"
 
@@ -65,6 +70,11 @@ echo "[$(date -u +%FT%TZ)] Updating Travel Ledger for $TODAY"
   --output "$APP_DIR/dist/travel-data.json" \
   --state-output "$APP_DIR/data/raw-events-private.json" \
   --geocode-cache "$APP_DIR/data/geocode-cache.json"
+
+# Notion is the authoritative expense ledger; overlay it before deploying.
+"$APP_DIR/scripts/sync-notion-expenses-to-dashboard.py" \
+  --input "$APP_DIR/dist/travel-data.json" \
+  --output "$APP_DIR/dist/travel-data.json"
 
 "$APP_DIR/scripts/sync-expenses-to-notion.py" \
   --input "$APP_DIR/dist/travel-data.json" \
@@ -77,20 +87,8 @@ aws cloudfront create-invalidation \
   --distribution-id "$DIST_ID" \
   --paths "/travel-data.json" >/dev/null
 
-# git에도 같은 데이터를 남긴다 — Actions의 `s3 sync --delete`가 push 때마다
-# git 커밋본으로 S3를 덮으므로, 여기서 커밋하지 않으면 오래된 데이터로 회귀한다.
-sync_data_to_git() {
-  local repo data_rel="infra-aws-static-sites/sites/travel/dist/travel-data.json"
-  repo="$(git -C "$ROOT" rev-parse --show-toplevel)" || return 1
-  git -C "$repo" diff --quiet -- "$data_rel" && return 0
-  git -C "$repo" add "$data_rel" || return 1
-  git -C "$repo" commit -m "chore(travel): travel-data.json $TODAY 동기화" -- "$data_rel" >/dev/null || return 1
-  if ! git -C "$repo" push origin master >/dev/null 2>&1; then
-    git -C "$repo" pull --rebase --autostash origin master >/dev/null 2>&1 || return 1
-    git -C "$repo" push origin master >/dev/null 2>&1 || return 1
-  fi
-  echo "[$(date -u +%FT%TZ)] Committed travel-data.json to git"
-}
-sync_data_to_git || echo "[$(date -u +%FT%TZ)] WARN: git sync failed — S3 is fresh but git may lag"
+# The expense ledger contains personal transactions. Keep the authoritative
+# JSON in S3 only; the GitHub deploy workflow excludes travel-data.json.
+
 
 echo "[$(date -u +%FT%TZ)] Updated Travel Ledger for $TODAY"

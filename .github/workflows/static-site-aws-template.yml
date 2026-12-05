@@ -244,6 +244,10 @@ jobs:
             --exclude "metrics-history.json"
             --exclude "runtime-map-config.js"
           )
+          if [ "$DOMAIN_NAME" = "travel.aws.shdkej.com" ]; then
+            # The expense ledger is private and is refreshed directly from Notion to S3.
+            exclusions+=(--exclude "travel-data.json")
+          fi
           if [ "$DOMAIN_NAME" = "images.aws.shdkej.com" ]; then
             # The manual image-converter release owns both the trailing-slash
             # route object and every object below this prefix.

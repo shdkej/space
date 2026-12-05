@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><base href="/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#403b32">
+<meta name="description" content="돌계단을 지나 오후 빛이 드는 작업실로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
+<title>작업실 · Minimal Collector</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
+<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script>
+</head><body class="studio">
+<main class="foyer" hidden>
+<div class="scenery" aria-hidden="true">
+  <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>
+</div>
+<div class="shade"></div>
+<a class="threshold" href="workroom.html" aria-label="목문을 열고 작업실로 들어가기"></a>
+<div class="credit">사진 <a href="https://commons.wikimedia.org/wiki/File:Biblioteca_medicea_laurenziana,_vestibolo_e_scala_di_michelangelo,_03.jpg" rel="external">Francesco Bini</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> · 목문 합성</div>
+<footer class="entry-caption">
+<div><p class="location" lang="it">Biblioteca Medicea Laurenziana <span> / </span> Firenze</p>
+<h1 lang="en">Minimal Collector</h1></div>
+<a class="enter" href="workroom.html">문 열기 <span aria-hidden="true">⟶</span></a>
+</footer>
+</main>
+<div class="room" data-view="overview" >
+<div class="workroom-stage">
+  <div class="workroom-camera"><div class="workroom-frame">
+    <nav class="furniture"  aria-label="작업실 가구">
+      <a class="wood-front" href="studio.html" aria-label="서랍 열기"><span>서랍</span></a>
+      <a class="rail-front" href="reels.html" aria-label="미니멀 모으기 열기"><span>미니멀 모으기</span></a>
+    </nav>
+  </div></div>
+</div>
+<header class="room-header">
+  <a class="room-back" href="./" aria-label="입구로 돌아가기"><span aria-hidden="true">←</span> <b>입구</b></a>
+  <nav class="studio-menu" hidden aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav>
+</header>
+<main class="room-overview" ><h1>작업실</h1></main>
+<main class="cabinet" hidden aria-label="주제별 서랍"></main>
+<main class="collection-wall" hidden aria-labelledby="collection-title">
+<div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
+<div class="wall-tools" hidden>
+<form class="episode-jump"><label for="episode-number">회차 번호</label>
+<input id="episode-number" type="text" inputmode="numeric" pattern="[0-9]+" required size="3" autocomplete="off">
+<button type="submit">이동</button></form>
+<nav aria-label="수납장 이동"><button type="button" class="bay-prev" aria-label="이전 모듈">←</button><button type="button" class="bay-next" aria-label="다음 모듈">→</button></nav>
+</div>
+<div class="track-wall"><div id="reel-drawer"></div></div>
+</main>
+<dialog class="viewing" aria-labelledby="piece-title">
+  <div class="viewer-backdrop" aria-hidden="true"></div>
+  <figure><div class="mount"><img alt=""></div>
+    <figcaption><p class="category"></p><h2 id="piece-title"></h2><p class="description"></p>
+    <p class="position"></p></figcaption>
+  </figure>
+  <nav class="viewer-controls" aria-label="전시물 조작">
+    <button type="button" class="previous" aria-label="이전 전시물">←</button>
+    <button type="button" class="close-view" aria-label="전시물 닫기" autofocus>×</button>
+    <button type="button" class="next" aria-label="다음 전시물">→</button>
+  </nav>
+</dialog>
+
+<dialog class="reel-view" aria-labelledby="reel-title">
+<div class="viewer-backdrop" aria-hidden="true"></div>
+<div class="reel-spread"><div class="screen"></div><article class="reel-copy">
+<p class="reel-meta"></p><h2 id="reel-title"></h2><h3></h3><div class="reel-text"></div><footer></footer>
+</article></div>
+<nav class="viewer-controls" aria-label="릴스 조작">
+  <button type="button" class="reel-prev" aria-label="이전 릴스">←</button>
+  <button type="button" class="reel-close" aria-label="릴스 닫기" autofocus>×</button>
+  <button type="button" class="reel-next" aria-label="다음 릴스">→</button>
+</nav></dialog></div>
+<noscript><p><a href="studio.html">서랍</a> · <a href="reels.html">미니멀 모으기</a></p></noscript></body></html>

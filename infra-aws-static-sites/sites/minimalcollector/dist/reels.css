@@ -54,3 +54,41 @@ body:has(.reel-view[open]){overflow:hidden}
 .drawer-index{font:14px/1.4 Arial,sans-serif;color:#5b5e54;font-variant-numeric:tabular-nums}
 .drawer-name{font:500 clamp(18px,2.7vw,31px)/1.3 Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.055em;word-break:keep-all}
 @media(max-width:460px){.room-header{padding:19px 5vw}.room-header>a{font-size:17px}.room-header .studio-menu a{font-size:13px}.collection-wall{padding-left:6vw;padding-right:6vw}.track-wall{margin-top:28px}.drawer-front{padding-top:32px;padding-bottom:24px}}
+
+/* The scene and its links share one photographic coordinate system. */
+.room{position:relative;isolation:isolate}
+.workroom-stage{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#c8ac85}
+.workroom-camera{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .72s cubic-bezier(.2,.68,.23,1)}
+.workroom-frame{position:absolute;left:50%;top:50%;width:max(100vw,150dvh);aspect-ratio:3/2;transform:translate(-50%,-50%);background:url(workroom-wide.webp) center/100% 100% no-repeat}
+.room[data-view="drawers"] .workroom-camera{transform:translate(13%, -12%) scale(1.6)}
+.room[data-view="reels"] .workroom-camera{transform:translate(-14%,12%) scale(1.55)}
+.furniture{position:absolute;inset:0;transition:opacity .16s ease}
+.furniture[inert]{opacity:0;pointer-events:none}
+.furniture a{position:absolute;display:grid;place-items:center;text-decoration:none;border-radius:3px;outline-offset:3px}
+.furniture a:focus-visible{outline:2px solid #fff}
+.furniture span{padding:8px 13px;min-width:64px;text-align:center;border:1px solid #d8cbb2;color:#322c22;background:#f4ead8;box-shadow:0 1px 2px #291b1138;font:500 14px/1.3 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;transition:transform .2s ease}
+.furniture a:hover span,.furniture a:focus-visible span{transform:translateY(-2px)}
+.furniture .wood-front{left:15.4%;top:55%;width:23.3%;height:36%}
+.furniture .rail-front{left:59.4%;top:17.5%;width:27.8%;height:19.5%}
+.rail-front span{background:#eeeee8;color:#393b35;border-color:#cbccc4}
+.room-overview{min-height:100dvh;pointer-events:none}
+.room-overview h1{position:absolute;bottom:5vh;left:5vw;margin:0;font:500 clamp(26px,3.3vw,46px)/1.15 "Batang",serif;letter-spacing:-.06em;color:#fffaf1;text-shadow:0 1px 8px #352412b3}
+.room[data-view="overview"] .workroom-stage{z-index:0}
+.room-overview{position:relative}
+.room-header .room-back{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 12px;border-radius:2px;background:#fcf7eceb;color:#3b352b;letter-spacing:normal;font:14px/1.4 Arial,sans-serif}
+.room-back b{font-weight:500}
+.room:not([data-view="overview"]) .studio-menu{padding:0 10px;border-radius:2px;background:#fcf7eceb}
+.room .cabinet{position:relative;--peek:clamp(165px,37vw,420px);padding:clamp(96px,15vh,145px) 6vw 12vh;background:linear-gradient(180deg,#f5ede050 0,#f5ede0bd 17vh,#f5ede0fa 43vh,#f5ede0 80vh)}
+.room .cabinet .row{height:clamp(145px,20vh,216px)}
+.room .collection-wall{position:relative;background:linear-gradient(155deg,#f2ece1af 0,#f7f5eff5 35%,#f3f3ed 72%)}
+@media (max-aspect-ratio: 1/1){
+  .workroom-frame{width:max(100vw,66.6667dvh);aspect-ratio:2/3;background-image:url(workroom-tall.webp)}
+  .furniture .wood-front{left:7.6%;top:55.1%;width:37%;height:27%}
+  .furniture .rail-front{left:54%;top:22.9%;width:38.6%;height:13.8%}
+}
+@media (max-width:650px){
+  .room .cabinet{padding:95px 4vw 9vh;--peek:clamp(140px,44vw,210px)}
+  .room-overview h1{left:6vw;bottom:max(24px,env(safe-area-inset-bottom))}
+}
+.room-header{pointer-events:none}
+.room-header a{pointer-events:auto}

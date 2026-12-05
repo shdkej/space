@@ -4,7 +4,7 @@
 <meta charset="utf-8"><base href="/">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#403b32">
-<meta name="description" content="돌계단을 지나 흰 스튜디오로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
+<meta name="description" content="돌계단을 지나 오후 빛이 드는 작업실로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
 <title>미니멀 모으기 · Minimal Collector</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
 <script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script>
@@ -14,18 +14,30 @@
   <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>
 </div>
 <div class="shade"></div>
-<a class="threshold" href="studio.html" aria-label="목문을 열고 스튜디오로 들어가기"></a>
+<a class="threshold" href="workroom.html" aria-label="목문을 열고 작업실로 들어가기"></a>
 <div class="credit">사진 <a href="https://commons.wikimedia.org/wiki/File:Biblioteca_medicea_laurenziana,_vestibolo_e_scala_di_michelangelo,_03.jpg" rel="external">Francesco Bini</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> · 목문 합성</div>
 <footer class="entry-caption">
 <div><p class="location" lang="it">Biblioteca Medicea Laurenziana <span> / </span> Firenze</p>
 <h1 lang="en">Minimal Collector</h1></div>
-<a class="enter" href="studio.html">문 열기 <span aria-hidden="true">⟶</span></a>
+<a class="enter" href="workroom.html">문 열기 <span aria-hidden="true">⟶</span></a>
 </footer>
 </main>
-<div class="room" >
-<header class="room-header"><a href="./" aria-label="입구로 돌아가기"><span aria-hidden="true">←</span> Minimal Collector</a><nav class="studio-menu" aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav></header>
-<main class="cabinet" aria-label="주제별 서랍"></main>
-<main class="collection-wall" hidden aria-labelledby="collection-title">
+<div class="room" data-view="reels" >
+<div class="workroom-stage">
+  <div class="workroom-camera"><div class="workroom-frame">
+    <nav class="furniture" inert aria-label="작업실 가구">
+      <a class="wood-front" href="studio.html" aria-label="서랍 열기"><span>서랍</span></a>
+      <a class="rail-front" href="reels.html" aria-label="미니멀 모으기 열기"><span>미니멀 모으기</span></a>
+    </nav>
+  </div></div>
+</div>
+<header class="room-header">
+  <a class="room-back" href="workroom.html" aria-label="작업실로 돌아가기"><span aria-hidden="true">←</span> <b>작업실</b></a>
+  <nav class="studio-menu"  aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav>
+</header>
+<main class="room-overview" hidden><h1>작업실</h1></main>
+<main class="cabinet" hidden aria-label="주제별 서랍"></main>
+<main class="collection-wall"  aria-labelledby="collection-title">
 <div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
 <div class="wall-tools" hidden>
 <form class="episode-jump"><label for="episode-number">회차 번호</label>

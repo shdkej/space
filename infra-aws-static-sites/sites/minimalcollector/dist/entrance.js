@@ -1,5 +1,8 @@
 const foyer = document.querySelector('.foyer');
 const room = document.querySelector('.room');
+const furniture = document.querySelector('.furniture');
+const overview = document.querySelector('.room-overview');
+const roomBack = document.querySelector('.room-back');
 const reelView = document.querySelector('.reel-view');
 const reelTray = document.querySelector('#reel-drawer');
 const collectionWall = document.querySelector('.collection-wall');
@@ -156,26 +159,40 @@ function renderScene() {
   foyer.hidden = inside;
   room.hidden = !inside;
   document.body.className = inside ? 'studio' : 'entrance';
-  if (entering) {
-    if (!reduceMotion.matches) room.animate([{opacity:0}, {opacity:1}], {duration:420});
-    studioLinks[0].focus({preventScroll:true});
-  }
   const episode = episodes.find(e => reelPath(e) === path);
+  const inOverview = inside && (path === '/workroom.html' || path === '/workroom');
   const collectionActive = inside && (Boolean(episode) || path === '/reels.html' || path === '/reels');
-  const switched = inside && collectionWall.hidden === collectionActive;
+  const drawersActive = inside && !inOverview && !collectionActive;
+  const previous = room.dataset.view;
+  const view = inOverview ? 'overview' : collectionActive ? 'reels' : drawersActive ? 'drawers' : 'entrance';
+  room.dataset.view = view;
+  overview.hidden = !inOverview;
+  furniture.inert = !inOverview;
+  furniture.setAttribute('aria-hidden', String(!inOverview));
+  studioMenu.hidden = inOverview;
   collectionWall.hidden = !collectionActive;
-  cabinet.hidden = collectionActive;
+  cabinet.hidden = !drawersActive;
+  roomBack.href = inOverview ? './' : 'workroom.html';
+  roomBack.querySelector('b').textContent = inOverview ? '입구' : '작업실';
+  roomBack.setAttribute('aria-label', inOverview ? '입구로 돌아가기' : '작업실로 돌아가기');
   studioLinks.forEach((link, index) => {
-    if ((index === 1) === collectionActive) link.setAttribute('aria-current', 'page');
+    const active = index === 0 ? drawersActive : collectionActive;
+    if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  if (switched) {
+  if (inside && previous !== view) {
     window.scrollTo(0, 0);
-    const surface = collectionActive ? collectionWall : cabinet;
-    if (!reduceMotion.matches) surface.animate(
-      [{opacity: .1, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 300});
+    if (inOverview && previous) {
+      furniture.querySelector(previous === 'reels' ? '.rail-front' : '.wood-front').focus({preventScroll:true});
+    } else if (previous) roomBack.focus({preventScroll:true});
+    if (!reduceMotion.matches) {
+      if (entering) room.animate([{opacity:0}, {opacity:1}], {duration:420});
+      if (!inOverview) (collectionActive ? collectionWall : cabinet).animate(
+        [{opacity:0, transform:'translateY(8px)'}, {opacity:1, transform:'none'}],
+        {duration:400, delay:previous==='overview' ? 190 : 0, fill:'backwards'});
+    }
   }
-  if ((!inside || collectionActive) && viewing.open) viewing.close();
+  if (!drawersActive && viewing.open) viewing.close();
   if (reelView.open && !episode) hideReel(inside && collectionActive);
   reelTray.querySelector('.pulled')?.classList.remove('pulled');
   if (episode) {
@@ -189,7 +206,7 @@ function renderScene() {
     foyer.querySelector('.enter').focus({preventScroll:true});
   }
   document.title = episode ? episode.title + ' · Minimal Collector' :
-    inside ? (path.startsWith('/reels') ? '미니멀 모으기' : '서랍') + ' · Minimal Collector' : 'Minimal Collector';
+    inOverview ? '작업실 · Minimal Collector' : inside ? (path.startsWith('/reels') ? '미니멀 모으기' : '서랍') + ' · Minimal Collector' : 'Minimal Collector';
 }
 
 function dismissOnBackdrop(dialog, dismiss, extraBackground = []) {
@@ -240,7 +257,7 @@ dismissOnBackdrop(reelView, closeReel, [
 ]);
 reelView.querySelector('.reel-close').onclick = closeReel;
 reelView.addEventListener('cancel', e => { e.preventDefault(); closeReel(); });
-for (const link of document.querySelectorAll('.threshold, .enter, .room-header a')) {
+for (const link of document.querySelectorAll('.threshold, .enter, .room-header a, .furniture a')) {
   link.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -248,7 +265,7 @@ for (const link of document.querySelectorAll('.threshold, .enter, .room-header a
     if (!foyer.hidden && !reduceMotion.matches) {
       if (foyer.classList.contains('opening')) return;
       foyer.classList.add('opening');
-      doorTimer = setTimeout(() => visitScene('/studio.html'), 1520);
+      doorTimer = setTimeout(() => visitScene(new URL(link.href).pathname), 1520);
     } else visitScene(new URL(link.href).pathname);
   });
 }

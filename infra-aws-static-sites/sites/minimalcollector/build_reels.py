@@ -14,6 +14,17 @@ def write_page(path, title, fallback, entrance=False):
     html = template.replace("{{scene}}", "entrance" if entrance else "studio")
     html = html.replace("{{foyer_hidden}}", "" if entrance else "hidden")
     html = html.replace("{{room_hidden}}", "hidden" if entrance else "")
+    overview = path.name == "workroom.html"
+    drawers = path.name == "studio.html"
+    station = "entrance" if entrance else "overview" if overview else "drawers" if drawers else "reels"
+    html = (html.replace("{{station}}", station)
+                .replace("{{furniture_inert}}", "" if overview else "inert")
+                .replace("{{overview_nav_hidden}}", "hidden" if overview else "")
+                .replace("{{overview_hidden}}", "" if overview else "hidden")
+                .replace("{{drawers_hidden}}", "" if drawers else "hidden")
+                .replace("{{collection_hidden}}", "" if station == "reels" else "hidden")
+                .replace("{{return_url}}", "./" if overview else "workroom.html")
+                .replace("{{return_text}}", "입구" if overview else "작업실"))
     path.write_text(html.replace("{{title}}", escape(title)).replace("{{fallback}}", fallback))
 
 
@@ -41,6 +52,7 @@ for episode in episodes:
 
 listing = '<h2>미니멀 모으기</h2><ol>' + "".join(links) + "</ol>"
 write_page(DIST / "index.html", "Minimal Collector", "", entrance=True)
+write_page(DIST / "workroom.html", "작업실 · Minimal Collector", '<p><a href="studio.html">서랍</a> · <a href="reels.html">미니멀 모으기</a></p>')
 write_page(DIST / "studio.html", "서랍 · Minimal Collector", listing)
 write_page(DIST / "reels.html", "미니멀 모으기 · Minimal Collector", listing)
 (DIST / "collection.js").write_text("const episodes = " + json.dumps(episodes, ensure_ascii=False, indent=2) + ";\n")

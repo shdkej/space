@@ -1,0 +1,30 @@
+.archive{--ink:#302d28;--paper:#faf9f5;--line:#d5d0c5;--muted:#665f52;background:var(--paper);color:var(--ink)}
+.archive header{padding:24px 5vw;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:12px}
+.archive a{text-underline-offset:4px}
+.archive header a{text-decoration:none}
+.archive .brand{font:normal clamp(19px,3vw,25px) Georgia,serif;letter-spacing:-.055em}
+.archive nav{display:flex;gap:clamp(12px,3vw,34px);font-size:14px}
+.archive nav a:last-child{text-decoration:underline}
+.archive main{max-width:1100px;margin:auto;padding:clamp(32px,7vw,90px) 5vw 12vh}
+.archive h1,.entries strong{word-break:keep-all;overflow-wrap:anywhere}
+.intro h1{font:normal clamp(40px,6vw,76px)/1.15 Georgia,"Batang",serif;letter-spacing:-.07em}
+.intro p,.copy p{line-height:1.8;word-break:keep-all}
+.count,.meta,.back,.entries small,.format,.copy footer{font-size:13px;color:var(--muted)}
+.count{margin:clamp(38px,6vw,76px) 0 12px}
+.entries{margin:0;padding:0;list-style:none;border-top:1px solid var(--ink)}
+.entries li{border-bottom:1px solid var(--line)}
+.entries a{display:grid;grid-template-columns:clamp(32px,7vw,76px) minmax(0,1fr) auto;align-items:center;gap:14px;text-decoration:none;padding:24px 0}
+.entries a:hover strong,.archive header a:hover{text-decoration:underline}
+.number{font:italic clamp(24px,4vw,40px) Georgia,serif}
+.entries strong{display:block;margin-top:6px;font-size:clamp(17px,2.6vw,26px);line-height:1.4}
+.format{white-space:nowrap}
+.back{display:inline-block;margin-bottom:30px}
+.with-video{display:grid;grid-template-columns:minmax(0, .78fr) minmax(0,1fr);gap:clamp(24px,5vw,68px);align-items:start}
+.archive video{width:100%;aspect-ratio:9/16;max-height:78vh;background:#211f1b}
+.copy{max-width:660px}
+.copy h1{font:normal clamp(30px,3.6vw,48px)/1.25 Georgia,"Batang",serif;letter-spacing:-.055em}
+.copy h2{font-size:18px;margin:30px 0 14px}
+.copy p{font-size:16px}
+.copy .meta{font-size:13px;margin-top:0}
+.copy footer{border-top:1px solid var(--line);padding:18px 0;line-height:1.8}
+@media(max-width:650px){.with-video{display:flex;flex-direction:column}.archive video{width:auto;max-width:100%;height:min(58dvh,500px);align-self:center}.entries a{gap:8px}.archive nav,.format{font-size:12px}}

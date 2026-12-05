@@ -6,6 +6,7 @@ on:
     paths:
       - "infra-aws-static-sites/sites/**"
       - "infra-aws-static-sites/scripts/build-status-json.py"
+      - "infra-aws-static-sites/scripts/prepare-status-release.sh"
   workflow_dispatch:
     inputs:
       app:
@@ -81,11 +82,17 @@ jobs:
               exit 1
             fi
 
-            if [ -z "$build_dir" ]; then
+            if [ "$app" = "status" ]; then
+              if [ -n "$build_dir" ]; then
+                echo "::error::Status uses the release pinned in sites/status/release.json"
+                exit 1
+              fi
+              build_dir="infra-aws-static-sites/sites/status/dist"
+            elif [ -z "$build_dir" ]; then
               build_dir="infra-aws-static-sites/sites/${app}/dist"
             fi
 
-            if [ ! -d "$build_dir" ]; then
+            if [ "$app" != "status" ] && [ ! -d "$build_dir" ]; then
               echo "::error::Build directory does not exist: $build_dir"
               exit 1
             fi
@@ -105,8 +112,8 @@ jobs:
               | sed -nE 's#^infra-aws-static-sites/sites/([a-z0-9-]+)/dist/.*#\1#p' \
               | sort -u \
               | while read -r app; do
-                  # This app owns a subpath, not an independent CloudFront alias.
-                  [ "$app" = "miniapp-image-tools" ] && continue
+                  # These apps use explicit release targets.
+                  [[ "$app" == "miniapp-image-tools" || "$app" == "status" ]] && continue
                   if [[ ! -d "infra-aws-static-sites/sites/$app/dist" ]] && ! jq -e --arg app "$app" 'any(.sites[]; .app == $app)' infra-aws-static-sites/sites/registry.json >/dev/null; then
                     continue
                   fi
@@ -115,6 +122,8 @@ jobs:
 
             if git diff --name-only "$base" "$CURRENT_SHA" -- \
               'infra-aws-static-sites/sites/registry.json' \
+              'infra-aws-static-sites/sites/status/release.json' \
+              'infra-aws-static-sites/scripts/prepare-status-release.sh' \
               'infra-aws-static-sites/scripts/build-status-json.py' \
               | grep -q .; then
               add_target "status" "" ""
@@ -159,7 +168,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
     concurrency:
-      group: ${{ matrix.domain == 'images.aws.shdkej.com' && 'images-image-converter-release' || format('static-site-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.app) }}
+      group: ${{ matrix.app == 'status' && 'status-web-release' || matrix.domain == 'images.aws.shdkej.com' && 'images-image-converter-release' || format('static-site-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.app) }}
       cancel-in-progress: false
       queue: max
 
@@ -194,11 +203,23 @@ jobs:
           echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
           echo "distribution_id=$distribution_id" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare pinned Status release
+        if: matrix.app == 'status'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_DIR: ${{ matrix.build_dir }}
+        run: |
+          infra-aws-static-sites/scripts/prepare-status-release.sh \
+            infra-aws-static-sites/sites/status/release.json "$BUILD_DIR"
+
       - name: Build status feed
         if: matrix.app == 'status'
+        env:
+          BUILD_DIR: ${{ matrix.build_dir }}
         run: |
           python3 infra-aws-static-sites/scripts/build-status-json.py \
             --root infra-aws-static-sites \
+            --out "$BUILD_DIR/status.json" \
             --resolve-aws \
             --check
 

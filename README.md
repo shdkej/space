@@ -23,6 +23,8 @@
 
 기존 Space 서비스의 승인된 범위 안에서 안전한 배포 방법을 고르고 실행하는 책임은 실행 오너에게 위임됩니다. 공유 버킷에서는 전체 `sync --delete`보다 변경 객체만 게시할 수 있는 경로를 우선하고, 다른 작성자의 경로·데이터·API·타 사이트 보존을 확인합니다. 이 위임은 비용·권한 변경, 금지된 삭제나 새 서비스 공개를 포함하지 않습니다.
 
+Status 웹은 독립 [Status 대시보드 저장소](https://github.com/shdkej/status-dashboard)에서 빌드합니다. Space가 `sites/status/release.json`에 고정된 버전을 배포합니다. [정적 사이트 README](infra-aws-static-sites/README.md)에서 릴리스 승격과 롤백 방법을 확인할 수 있습니다.
+
 ## 2. Lambda — 독립 서비스 코드, Space는 인프라 배포
 
 새 Lambda의 시작 위치는 `/home/ubuntu/workspace/services/<service>/`입니다. 서비스 저장소에는 handler, 의존성 정의, 테스트, artifact 생성 명령, README를 둡니다. 빌드 결과는 immutable version/S3 object 같은 배포 가능한 artifact로 만들고, Space Terraform은 그 artifact의 버전을 입력으로 받아 IAM과 Lambda endpoint를 갱신합니다.

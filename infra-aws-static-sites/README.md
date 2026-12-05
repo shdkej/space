@@ -76,20 +76,18 @@ That registry is the source for Terraform app creation and the Status page's
 `status.json` feed. Add new static pages there so they are not forgotten by
 the Status board.
 
-Deploy the status board manually:
+Status web is built in [shdkej/status-dashboard](https://github.com/shdkej/status-dashboard).
+For a new version, tag the project commit with `status-<commit>` and download
+`status-web-release` from that Actions run. Copy the built archive into a Space
+GitHub Release tagged `status-<full-project-commit>` and update
+`sites/status/release.json` with the full commit and archive SHA-256.
+The release tag in Space identifies the artifact and its source revision.
+The release asset contains the public static site.
 
-```bash
-python3 scripts/build-status-json.py --resolve-aws --check
-# agents-live.json, office-live.json, metrics-history.json은 수집기가 올리는 라이브 피드 — 배포가 지우면 안 된다
-aws s3 sync sites/status/dist/ s3://static-status-aws-shdkej-com \
-  --exclude "agents-live.json" \
-  --exclude "office-live.json" \
-  --exclude "metrics-history.json" \
-  --exclude "analytics-posthog.json" \
-  --exclude "analytics-ga4.json" \
-  --exclude "analytics-instagram.json"
-aws cloudfront create-invalidation --distribution-id <status_distribution_id> --paths "/*"
-```
+Pushing the pin to Space's default branch deploys it. A manual dispatch with
+`app=status` redeploys the current pin. Roll back by restoring the previous pin.
+Space verifies the archive SHA-256 and builds `status.json` from its registry.
+Existing route aliases and collector-owned feeds use their current S3 paths.
 
 Deploy the travel ops board:
 
@@ -101,7 +99,7 @@ aws cloudfront create-invalidation --distribution-id <travel_distribution_id> --
 GitHub Actions automatically deploys changed app directories on pushes to
 `main` or `master`:
 
-- `app=status` uploads `infra-aws-static-sites/sites/status/dist/`
+- `app=status` deploys the release pinned in `infra-aws-static-sites/sites/status/release.json`
 - `app=travel` uploads `infra-aws-static-sites/sites/travel/dist/`
 - `app=library` uploads `infra-aws-static-sites/sites/library/dist/`
 - `app=<new-app>` uploads `infra-aws-static-sites/sites/<new-app>/dist/`
@@ -110,7 +108,7 @@ The workflow derives the S3 bucket from the domain name, then finds the
 CloudFront distribution by the domain alias. It does not assume a top-level
 `dist/` folder unless `build_dir` is explicitly provided through manual
 dispatch. When `app=status` deploys, the workflow rebuilds
-`sites/status/dist/status.json` from `sites/registry.json`.
+`status.json` inside the staging directory from `sites/registry.json`.
 
 Adding a new app has two steps:
 

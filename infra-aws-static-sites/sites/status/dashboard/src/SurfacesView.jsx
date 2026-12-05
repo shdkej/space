@@ -1,6 +1,6 @@
 import React, { useId, useState } from "react";
 import {
-  Activity, Archive, Bot, CalendarRange, Camera, Clapperboard, FlaskConical,
+  Activity, Archive, Bot, Clapperboard, FlaskConical,
   Globe2, Images, Infinity as InfinityIcon, Landmark, Luggage,
   Rocket, ShieldCheck, SlidersHorizontal, Sprout,
 } from "lucide-react";
@@ -10,12 +10,10 @@ import "./surfaces.css";
 // Services without a published app icon use the same glyph wherever they appear.
 const symbols = new Map([
   ["Agent Adapt", [Bot, "violet", "사이트를 이해하고 방문자를 돕는 웹 에이전트"]],
-  ["Instagram Maker", [Camera, "berry", "Reel Room으로 통합된 스튜디오 열기"]],
   ["Status", [Activity, "forest", "서비스 접점과 자동 작업의 상태 확인"]],
   ["Travel Ops", [Luggage, "clay", "여행 일정과 도시별 경로·지출 확인"]],
   ["Night Ledger / Safety Map", [ShieldCheck, "navy", "10개 도시의 여행 맥락과 공식 안내 확인"]],
   ["Safety Map Experiment 03", [FlaskConical, "iris", "세계 지도에서 장소와 로마의 공개 자료 탐색"]],
-  ["Schengen Calculator", [CalendarRange, "blue", "90/180일 기준으로 체류 가능 일수 계산"]],
   ["Card News Library", [CardNewsMark, "charcoal", "카드뉴스 세트와 Threads 초안 찾기"]],
   ["Image Archive", [Images, "teal", "이미지를 주제별로 모으고 메모하기"]],
   ["Infinity", [InfinityIcon, "navy", "작업 요청의 진행 상태와 실행 근거 확인"]],
@@ -53,13 +51,13 @@ function AppIcon({ name }) {
 
 const shelves = [
   { id: "content", title: "콘텐츠·아카이브", names: [
-    "Instagram Maker", "Card News Library", "Image Archive", "Launch Timeline", "Reel Room", "Minimal Collector",
+    "Card News Library", "Image Archive", "Launch Timeline", "Reel Room", "Minimal Collector",
   ] },
   { id: "operations", title: "서비스 운영", names: [
     "Agent Adapt", "Status", "Infinity", "Control Center CMS",
   ] },
   { id: "life", title: "여행·생활", names: [
-    "Travel Ops", "Night Ledger / Safety Map", "Safety Map Experiment 03", "Schengen Calculator", "Virtue", "모두의정책",
+    "Travel Ops", "Night Ledger / Safety Map", "Safety Map Experiment 03", "Virtue", "모두의정책",
   ] },
   { id: "other", title: "기타 앱", names: [] },
 ];

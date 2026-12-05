@@ -107,6 +107,9 @@ jobs:
               | while read -r app; do
                   # This app owns a subpath, not an independent CloudFront alias.
                   [ "$app" = "miniapp-image-tools" ] && continue
+                  if [[ ! -d "infra-aws-static-sites/sites/$app/dist" ]] && ! jq -e --arg app "$app" 'any(.sites[]; .app == $app)' infra-aws-static-sites/sites/registry.json >/dev/null; then
+                    continue
+                  fi
                   [ -n "$app" ] && add_target "$app" "" ""
                 done
 
@@ -250,6 +253,10 @@ jobs:
             exclusions+=(--exclude "tools/image-converter/" --exclude "tools/image-converter/*")
           fi
           sync_options=(--delete)
+          if [ "$DOMAIN_NAME" = "infinity.aws.shdkej.com" ]; then
+            # Runtime publishers also write to this bucket.
+            sync_options=()
+          fi
           if [ "$DOMAIN_NAME" = "status.aws.shdkej.com" ]; then
             sync_options=()
             exclusions+=(--exclude "work-counts.json" --exclude "analytics-posthog.json" --exclude "analytics-ga4.json" --exclude "analytics-instagram.json")

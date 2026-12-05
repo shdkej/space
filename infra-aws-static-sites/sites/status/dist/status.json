@@ -2,7 +2,7 @@
   "generatedAt": "2026-10-23T11:55:48Z",
   "overall": {
     "state": "ok",
-    "label": "Agent Adapt, Instagram Maker, Status, Travel Ops, Night Ledger / Safety Map, Safety Map Experiment 03, Schengen Calculator, Card News Library, Image Archive, Infinity, Virtue, Launch Timeline, Control Center CMS, and Reel Room are the active surfaces",
+    "label": "Agent Adapt, Status, Travel Ops, Night Ledger / Safety Map, Safety Map Experiment 03, Card News Library, Image Archive, Infinity, Virtue, Launch Timeline, Control Center CMS, and Reel Room are the active surfaces",
     "score": 98
   },
   "checks": [
@@ -12,13 +12,6 @@
       "state": "ok",
       "latencyMs": 382,
       "detail": "A site agent that understands, represents, and acts for an existing website"
-    },
-    {
-      "name": "Instagram Maker",
-      "url": "https://instagram-maker.aws.shdkej.com",
-      "state": "ok",
-      "latencyMs": 308,
-      "detail": "Local-first 9:16 scene editor for Instagram story and reel-cover exports"
     },
     {
       "name": "Status",
@@ -47,13 +40,6 @@
       "state": "ok",
       "latencyMs": 365,
       "detail": "Interactive global place map with an explicit no-safety-data boundary"
-    },
-    {
-      "name": "Schengen Calculator",
-      "url": "https://schengen.aws.shdkej.com",
-      "state": "ok",
-      "latencyMs": 276,
-      "detail": "90/180 day Schengen travel calculator for long-term route planning"
     },
     {
       "name": "Card News Library",
@@ -116,15 +102,6 @@
       "state": "ok"
     },
     {
-      "name": "instagram maker",
-      "url": "https://instagram-maker.aws.shdkej.com",
-      "bucket": "static-instagram-maker-aws-shdkej-com",
-      "distribution": "E24YJWUBW703ES",
-      "hosting": "s3 cloudfront",
-      "updatedAt": "2026-10-23T11:55:44Z",
-      "state": "ok"
-    },
-    {
       "name": "status board",
       "url": "https://status.aws.shdkej.com",
       "bucket": "static-status-aws-shdkej-com",
@@ -156,15 +133,6 @@
       "url": "https://safety-map-experiment-03.aws.shdkej.com",
       "bucket": "static-safety-map-experiment-03-aws-shdkej-com",
       "distribution": "E262PVT2G0HDJY",
-      "hosting": "s3 cloudfront",
-      "updatedAt": "2026-10-23T11:55:46Z",
-      "state": "ok"
-    },
-    {
-      "name": "schengen calculator",
-      "url": "https://schengen.aws.shdkej.com",
-      "bucket": "static-schengen-aws-shdkej-com",
-      "distribution": "E3PPXUUNA9KRGS",
       "hosting": "s3 cloudfront",
       "updatedAt": "2026-10-23T11:55:46Z",
       "state": "ok"
@@ -272,11 +240,6 @@
       "kind": "landing"
     },
     {
-      "name": "Instagram Maker",
-      "url": "https://instagram-maker.aws.shdkej.com",
-      "kind": "tool"
-    },
-    {
       "name": "Status",
       "url": "https://status.aws.shdkej.com",
       "kind": "dashboard"
@@ -294,11 +257,6 @@
     {
       "name": "Safety Map Experiment 03",
       "url": "https://safety-map-experiment-03.aws.shdkej.com",
-      "kind": "tool"
-    },
-    {
-      "name": "Schengen Calculator",
-      "url": "https://schengen.aws.shdkej.com",
       "kind": "tool"
     },
     {

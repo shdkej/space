@@ -10,15 +10,6 @@
       "spa_fallback": false
     },
     {
-      "app": "instagram-maker",
-      "name": "Instagram Maker",
-      "domain_name": "instagram-maker.aws.shdkej.com",
-      "kind": "tool",
-      "detail": "Local-first 9:16 scene editor for Instagram story and reel-cover exports",
-      "deployment_name": "instagram maker",
-      "spa_fallback": false
-    },
-    {
       "app": "status",
       "name": "Status",
       "domain_name": "status.aws.shdkej.com",
@@ -61,15 +52,6 @@
         "data_boundary": "no-safety-claims",
         "privacy_boundary": "no-user-data"
       }
-    },
-    {
-      "app": "schengen",
-      "name": "Schengen Calculator",
-      "domain_name": "schengen.aws.shdkej.com",
-      "kind": "tool",
-      "detail": "90/180 day Schengen travel calculator for long-term route planning",
-      "deployment_name": "schengen calculator",
-      "spa_fallback": true
     },
     {
       "app": "library",

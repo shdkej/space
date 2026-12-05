@@ -24,7 +24,7 @@ spec:
         kubernetes.io/hostname: oracle-arm-1
       containers:
         - name: app
-          image: ghcr.io/shdkej/video-automation:905e027a475a72b554e207f923ea44e3fe56878a
+          image: ghcr.io/shdkej/video-automation:185d8a2581930f050c40c6e952e46053c03eddf1
           imagePullPolicy: Always
           env:
             - name: REEL_WORKER_TOKEN
@@ -64,6 +64,16 @@ spec:
                   name: reel-room-env
                   key: NAVER_SEARCH_CUSTOMER_ID
                   optional: true
+            - name: CLOUDFLARE_ACCOUNT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: reel-room-clef
+                  key: CLOUDFLARE_ACCOUNT_ID
+            - name: CLOUDFLARE_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: reel-room-clef
+                  key: CLOUDFLARE_API_TOKEN
             - name: GOG_YOUTUBE_API_KEY
               valueFrom:
                 secretKeyRef:

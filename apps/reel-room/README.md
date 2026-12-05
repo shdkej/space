@@ -62,3 +62,9 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 어드민의 대본 화면에서 로컬 제작을 선택하면 PC가 HTTPS로 작업을 가져온다. ChatGPT 로그인과 성호 Voicebox 프로필은 PC에 두고 완성 MP4와 WAV를 같은 웹 프로젝트로 돌려준다. PC가 꺼져 있으면 요청은 프로젝트 대기열에 남는다.
 
 웹과 결과 파일에는 기존 Basic Auth를 적용한다. `/api/studio/local-worker` 아래는 전용 인증값으로 확인한 PC만 접근하며, 작업별 소재와 결과 업로드에는 해당 작업의 임대 토큰도 필요하다. 운영 Secret은 `reel-room-codex-worker`이고 PC의 환경 파일은 사용자만 읽을 수 있게 둔다. 이 호스트의 연결 상태는 `systemctl --user status reel-room-worker`에서 확인한다.
+
+## 오늘 만들 영상 고르기
+
+소스 `185d8a2581930f050c40c6e952e46053c03eddf1`의 `/?mode=today`에서 최근 90일 YouTube 참고 영상과 첫 30초 공개 자막을 가져와 Clef로 비교하고 날짜별 한 편을 선택합니다. 선택 결과는 기존 studio 볼륨에 저장되며 기존 프로젝트 편집기로 이어집니다. YouTube는 기존 reel-room-env의 검색 키를 사용합니다. 사용자가 연결을 허용한 사진정리 서비스의 Cloudflare 계정과 토큰은 별도 Kubernetes Secret `reel-room-clef`에 보관하고 Deployment는 필드만 참조합니다. 토큰 교체 시 양쪽 서비스의 연결을 갱신해야 합니다.
+
+배포 및 복구는 위의 이미지 SHA 고정·서버 dry-run·rollout 검증을 따릅니다. 이번 교체 직전 replica는 1개, revision은 82, 이전 소스는 `905e027a475a72b554e207f923ea44e3fe56878a`, 이미지 digest는 `sha256:3b67a15864746610199289a8d9b2ece70ef11ed5911a9c625cffdb1a0418735b`입니다. 복구할 때 기존 studio 저장 볼륨을 유지합니다.

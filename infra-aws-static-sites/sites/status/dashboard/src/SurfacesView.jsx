@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   Activity, Archive, Bot, CalendarRange, Camera, Clapperboard, FlaskConical,
   Globe2, Images, Infinity as InfinityIcon, Landmark, Luggage,
@@ -9,14 +9,22 @@ import "./surfaces.css";
 
 // Services without a published app icon use the same glyph wherever they appear.
 const symbols = new Map([
-  ["Agent Adapt", [Bot, "violet", "사이트를 이해하고 방문자를 돕는 웹 에이전트"]], ["Instagram Maker", [Camera, "berry", "스토리와 릴스 커버를 만드는 세로 편집기"]],
-  ["Status", [Activity, "forest", "서비스와 자동 작업의 상태를 확인하는 대시보드"]], ["Travel Ops", [Luggage, "clay", "장기 여행의 일정과 경로를 정리하는 보드"]],
-  ["Night Ledger / Safety Map", [ShieldCheck, "navy", "여행 중 참고할 장소 정보를 기록하는 지도"]], ["Safety Map Experiment 03", [FlaskConical, "iris", "세계 지도를 펼쳐 장소를 탐색하는 실험"]],
-  ["Schengen Calculator", [CalendarRange, "blue", "셴겐 지역의 체류 가능 일수를 계산하는 도구"]], ["Card News Library", [CardNewsMark, "charcoal", "사진과 인사이트를 담은 카드뉴스 아카이브"]],
-  ["Image Archive", [Images, "teal", "이미지를 주제별로 모으고 메모하는 아카이브"]], ["Infinity", [InfinityIcon, "navy", "작업 요청과 진행 상황을 살펴보는 대시보드"]],
-  ["Virtue", [Sprout, "forest", "Virtue Rebirth의 점수를 기록하는 앱"]], ["Launch Timeline", [Rocket, "clay", "앱 출시 홍보 사례를 날짜순으로 보는 타임라인"]],
-  ["Control Center CMS", [SlidersHorizontal, "slate", "서비스 등록과 상태 화면을 관리하는 도구"]], ["Reel Room", [Clapperboard, "berry", "릴스 영상을 제작하는 작업실"]],
-  ["Minimal Collector", [Archive, "ochre", "좋아하는 공간과 사물을 모은 취향 아카이브"]], ["모두의정책", [Landmark, "blue", "의회와 정치인의 정책을 탐색하고 저장하는 지도"]],
+  ["Agent Adapt", [Bot, "violet", "사이트를 이해하고 방문자를 돕는 웹 에이전트"]],
+  ["Instagram Maker", [Camera, "berry", "Reel Room으로 통합된 스튜디오 열기"]],
+  ["Status", [Activity, "forest", "서비스 접점과 자동 작업의 상태 확인"]],
+  ["Travel Ops", [Luggage, "clay", "여행 일정과 도시별 경로·지출 확인"]],
+  ["Night Ledger / Safety Map", [ShieldCheck, "navy", "10개 도시의 여행 맥락과 공식 안내 확인"]],
+  ["Safety Map Experiment 03", [FlaskConical, "iris", "세계 지도에서 장소와 로마의 공개 자료 탐색"]],
+  ["Schengen Calculator", [CalendarRange, "blue", "90/180일 기준으로 체류 가능 일수 계산"]],
+  ["Card News Library", [CardNewsMark, "charcoal", "카드뉴스 세트와 Threads 초안 찾기"]],
+  ["Image Archive", [Images, "teal", "이미지를 주제별로 모으고 메모하기"]],
+  ["Infinity", [InfinityIcon, "navy", "작업 요청의 진행 상태와 실행 근거 확인"]],
+  ["Virtue", [Sprout, "forest", "덕행을 기록하고 AI 채점으로 돌아보기"]],
+  ["Launch Timeline", [Rocket, "clay", "앱 출시 홍보 사례를 날짜순으로 탐색"]],
+  ["Control Center CMS", [SlidersHorizontal, "slate", "서비스 등록과 상태 화면 구성 관리"]],
+  ["Reel Room", [Clapperboard, "berry", "대본과 녹음을 MP4 영상·SRT 자막으로"]],
+  ["Minimal Collector", [Archive, "ochre", "좋아하는 공간과 사물을 모은 취향 아카이브"]],
+  ["모두의정책", [Landmark, "blue", "의회와 정치인의 정책을 탐색하고 저장"]],
 ]);
 
 function CardNewsMark() {
@@ -57,24 +65,25 @@ const shelves = [
 ];
 const shelfForName = new Map(shelves.flatMap(shelf => shelf.names.map(name => [name, shelf.id])));
 
-function AppLink({ app, previewHover, previewFocus }) {
+function AppLink({ app }) {
+  const descriptionId = useId();
   const address = appAddress(app.url);
   const name = app.name || address?.host || "이름 없는 앱";
-  const contents = <><AppIcon name={name} /><span className="sv-app-name">{name}</span></>;
-  const previewEvents = {
-    onPointerEnter: event => { if (event.pointerType !== "touch") previewHover(name); },
-    onPointerLeave: () => previewHover(null),
-    onFocus: () => previewFocus(name),
-    onBlur: () => previewFocus(null),
-  };
+  const purpose = symbols.get(app.name)?.[2] || app.detail;
+  const contents = <>
+    <AppIcon name={name} />
+    <span className="sv-app-copy">
+      <span className="sv-app-name">{name}</span>
+      {purpose && <span className="sv-app-purpose" id={descriptionId}>{purpose}</span>}
+    </span>
+  </>;
   return address
-    ? <a {...previewEvents} className="sv-app" href={address.href} target="_blank" rel="noopener noreferrer" aria-label={`${name} 열기 (새 탭)`}>{contents}</a>
-    : <span {...previewEvents} className="sv-app" aria-disabled="true" title="등록된 주소 없음">{contents}</span>;
+    ? <a className="sv-app" href={address.href} target="_blank" rel="noopener noreferrer"
+        aria-label={`${name} 열기 (새 탭)`} aria-describedby={purpose ? descriptionId : undefined}>{contents}</a>
+    : <span className="sv-app" aria-disabled="true" title="등록된 주소 없음">{contents}</span>;
 }
 
 export function SurfacesView({ checks, hasLoaded }) {
-  const [hovered, previewHover] = useState(null);
-  const [focused, previewFocus] = useState(null);
   const apps = Array.isArray(checks) ? checks.filter(item => item && typeof item === "object") : [];
   return <section className="surfaces-view" aria-labelledby="sv-title">
     <h1 id="sv-title">Surfaces</h1>
@@ -82,15 +91,10 @@ export function SurfacesView({ checks, hasLoaded }) {
       {shelves.map(shelf => {
         const members = apps.filter(app => (shelfForName.get(app.name) || "other") === shelf.id);
         if (!members.length) return null;
-        const preview = members.find(app => app.name === (hovered || focused));
-        const description = preview && (symbols.get(preview.name)?.[2] || preview.detail);
         return <section className="sv-shelf" key={shelf.id} data-group={shelf.id} aria-labelledby={`sv-${shelf.id}`}>
-          <div className="sv-shelf-caption">
-            <h2 id={`sv-${shelf.id}`}>{shelf.title}</h2>
-            {description && <p className="sv-shelf-preview">{description}</p>}
-          </div>
-          <ul className="sv-app-grid" style={{ "--members": Math.min(members.length, 6) }}>
-            {members.map((app, index) => <li key={`${app.url || app.name}-${index}`}><AppLink app={app} previewHover={previewHover} previewFocus={previewFocus} /></li>)}
+          <h2 id={`sv-${shelf.id}`}>{shelf.title}</h2>
+          <ul className="sv-app-grid" data-members={members.length}>
+            {members.map((app, index) => <li key={`${app.url || app.name}-${index}`}><AppLink app={app} /></li>)}
           </ul>
         </section>;
       })}

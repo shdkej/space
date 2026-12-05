@@ -1,9 +1,9 @@
 .nm{--line:hsl(var(--border));--quiet:hsl(var(--muted-foreground));--paper:hsl(var(--card));color:hsl(var(--foreground));padding-bottom:2rem}
 .nm-overview,.nm-total,.nm-controls,.nm-category>header,.nm-history,.nm-content form,.nm-content button,.nm-memo summary{display:flex;align-items:center}
-.nm-overview{gap:1.2rem;padding:.65rem 0 1.45rem;border-bottom:1px solid var(--line)}
+.nm-overview{align-items:baseline;gap:1.2rem;padding:.65rem 0 1.45rem;border-bottom:1px solid var(--line)}
 .nm-total{gap:.55rem;align-items:baseline}.nm-total strong{font-size:clamp(2rem,4vw,3.4rem);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.065em;font-weight:650}
 .nm-total span,.nm-overview p,.nm-category header span,.nm-card small,.nm-memo small,.nm-sheet header small{font-size:.78rem;color:var(--quiet)}
-.nm-reload{margin-left:auto;display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid var(--line);border-radius:50%;background:var(--paper)}
+.nm-reload{align-self:center;margin-left:auto;display:grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid var(--line);border-radius:50%;background:var(--paper)}
 .nm-controls{flex-wrap:wrap;gap:.3rem;padding:1.1rem 0 .45rem}
 .nm-controls button,.nm-content button{display:inline-flex;align-items:center;gap:.4rem;border:1px solid transparent;border-radius:.45rem;font-size:.8rem;padding:.42rem .62rem}
 .nm-controls button span,.nm-card small{font-variant-numeric:tabular-nums}

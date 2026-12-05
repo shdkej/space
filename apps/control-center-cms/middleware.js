@@ -29,6 +29,11 @@ function unauthorizedIfUnconfigured() {
 }
 
 export function middleware(request) {
+  // iOS requests these optional icons outside the authenticated page session.
+  const path = request.nextUrl.pathname;
+  if (path === "/apple-touch-icon.png" || path === "/apple-touch-icon-precomposed.png") {
+    return NextResponse.next();
+  }
   const expectedUser = process.env.CMS_AUTH_USER;
   const expectedPassword = process.env.CMS_AUTH_PASSWORD;
   if (!expectedUser || !expectedPassword) return unauthorizedIfUnconfigured();

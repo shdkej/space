@@ -29,3 +29,37 @@ spec:
                 name: reel-room
                 port:
                   number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: reel-room-browser-icons
+  namespace: default
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: reel.oracle.shdkej.com
+      http:
+        paths:
+          # Browser-initiated icon lookups must not trigger another login.
+          - path: /apple-touch-icon.png
+            pathType: Exact
+            backend:
+              service:
+                name: reel-room
+                port:
+                  number: 80
+          - path: /apple-touch-icon-precomposed.png
+            pathType: Exact
+            backend:
+              service:
+                name: reel-room
+                port:
+                  number: 80
+          - path: /favicon.ico
+            pathType: Exact
+            backend:
+              service:
+                name: reel-room
+                port:
+                  number: 80

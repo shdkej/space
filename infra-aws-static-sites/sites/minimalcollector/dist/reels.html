@@ -36,19 +36,24 @@
 <div class="track-wall"><div id="reel-drawer"></div></div>
 </main>
 <dialog class="viewing" aria-labelledby="piece-title">
-  <button class="close-view" type="button" aria-label="감상 종료">닫기 ×</button>
   <figure><div class="mount"><img alt=""></div>
     <figcaption><p class="category"></p><h2 id="piece-title"></h2><p class="description"></p>
-    <nav aria-label="전시물 이동"><button type="button" class="previous" aria-label="이전 전시물">←</button><span class="position"></span><button type="button" class="next" aria-label="다음 전시물">→</button></nav>
-    </figcaption>
+    <p class="position"></p></figcaption>
   </figure>
+  <nav class="viewer-controls" aria-label="전시물 조작">
+    <button type="button" class="previous" aria-label="이전 전시물">←</button>
+    <button type="button" class="close-view" aria-label="전시물 닫기" autofocus>×</button>
+    <button type="button" class="next" aria-label="다음 전시물">→</button>
+  </nav>
 </dialog>
 
 <dialog class="reel-view" aria-labelledby="reel-title">
 <div class="reel-spread"><div class="screen"></div><article class="reel-copy">
 <p class="reel-meta"></p><h2 id="reel-title"></h2><h3></h3><div class="reel-text"></div><footer></footer>
 </article></div>
-<div class="reel-controls"><nav aria-label="릴스 이동"><button type="button" class="reel-prev">이전 릴스</button>
-<button type="button" class="reel-next">다음 릴스</button></nav>
-<button class="reel-close" type="button" autofocus>닫기 ×</button></div></dialog></div>
+<nav class="viewer-controls" aria-label="릴스 조작">
+  <button type="button" class="reel-prev" aria-label="이전 릴스">←</button>
+  <button type="button" class="reel-close" aria-label="릴스 닫기" autofocus>×</button>
+  <button type="button" class="reel-next" aria-label="다음 릴스">→</button>
+</nav></dialog></div>
 <noscript><h2>미니멀 모으기</h2><ol><li><a href="reels/01.html">01 책상에 조명 둘 자리도 없던 디자이너가 택한 방법</a></li><li><a href="reels/02.html">02 레코드플레이어 뚜껑은 왜 투명할까?</a></li></ol></noscript></body></html>

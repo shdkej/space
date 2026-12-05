@@ -107,23 +107,24 @@ h1{margin:0}
 .caption{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 14px 10px;border-top:1px solid #d8cfc2}
 .caption strong{font:500 15px/1.25 Georgia,"Apple SD Gothic Neo",serif}
 .caption small,.category{font-size:10px;letter-spacing:.035em;color:#675d4e}
-.viewing{width:min(960px,94vw);max-height:90dvh;border:0;padding:0;background:#faf8f2;color:#2f2a24;box-shadow:0 14px 90px #21181138;overflow:auto}
+.viewing,.reel-view{width:min(900px,94vw);height:min(760px,90svh);max-height:90svh;margin:auto auto 0;padding:0;border:0;color:#302b26;background:#faf8f2;box-shadow:0 16px 70px #21181140;overflow:hidden}
+.viewing[open],.reel-view[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 .viewing::backdrop{background:#342d25aa}
-.viewing figure{margin:0;display:grid;grid-template-columns:1.5fr 1fr;align-items:center}
-.mount{display:grid;place-items:center;background:#ede8df;min-height:350px}
-.mount img{display:block;width:100%;max-height:67dvh;object-fit:contain}
-.viewing figcaption{padding:54px 30px 32px}
+.viewing figure{margin:0;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.mount{min-height:0;min-width:0;background:#ede8df}
+.mount img{display:block;width:100%;height:100%;object-fit:contain}
+.viewing figcaption{min-height:0;overflow:auto;align-content:safe center;scrollbar-gutter:stable;padding:24px 30px}
 .viewing h2{font:normal clamp(24px,3vw,39px)/1.28 Georgia,"Apple SD Gothic Neo",serif;margin:12px 0 22px;word-break:keep-all}
 .description{font-size:15px;line-height:1.8;word-break:keep-all}
-.viewing button{font:inherit;color:inherit;border:0;cursor:pointer;background:transparent}
-.viewing .close-view{position:absolute;top:10px;right:10px;font-size:13px;padding:8px 10px;background:#faf8f2eb}
-.viewing nav{display:flex;align-items:center;gap:10px;margin-top:24px;font:13px Georgia,serif}
-.viewing nav button{width:40px;height:40px;border:1px solid #c8bdab}
-.viewing nav button:disabled{opacity:.35;cursor:default}
+.position{font:13px Georgia,serif;color:#675d4e}
+.viewer-controls{display:grid;grid-template-columns:repeat(3,44px);justify-content:center;gap:clamp(14px,4vw,32px);padding:8px 4px max(14px,env(safe-area-inset-bottom));border-top:1px solid #d1c9b9}
+.viewer-controls button{width:44px;height:44px;padding:0;border:1px solid #c8bdab;background:transparent;color:inherit;font:20px/1 Arial,sans-serif;cursor:pointer}
+.viewer-controls .close-view,.viewer-controls .reel-close{border-radius:50%;font-size:24px}
+.viewer-controls button:disabled{opacity:.4;cursor:default}
 body:has(.viewing[open]){overflow:hidden}
 @media(max-width:660px){
-  .viewing figure{display:block}.mount{min-height:0;padding-top:20px}.mount img{max-height:42dvh}
-  .viewing figcaption{padding:14px 22px 18px}.viewing h2{margin:9px 0}.viewing nav{margin-top:12px}
+  .viewing figure{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,60fr) minmax(0,40fr)}
+  .viewing figcaption{padding:14px 22px 18px}.viewing h2{margin:9px 0}
   .card{width:min(66vw,300px)}
 }
 @media(max-width:600px){.entry-caption{left:7vw;right:7vw;bottom:7vh;display:block}.location{font-size:10px}.entry-caption h1{font-size:clamp(42px,11vw,60px)}.enter{margin-top:22px}.room-header{padding:26px 6vw}.cabinet{padding-top:19vh}.room-header a{font-size:20px}}

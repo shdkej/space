@@ -82,6 +82,7 @@ function showPiece(group, item) {
   viewing.querySelector('.position').textContent = (item + 1) + ' / ' + items.length;
   viewing.querySelector('.previous').disabled = item === 0;
   viewing.querySelector('.next').disabled = item === items.length - 1;
+  viewing.querySelector('figcaption').scrollTop = 0;
   if (!viewing.open) viewing.showModal();
 }
 function stepPiece(delta) {

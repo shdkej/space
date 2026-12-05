@@ -58,3 +58,9 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 현재 운영 revision **75**, ready 1, digest `sha256:03a20c583216b0badbdbfcd70244c78a04ffb3b32d804a5a4078739bff7452df`. 원격 manifest `00fd6d6cd5f99dbf48257a7ec4e04236f57e57c1`과 동일한 Deployment를 적용했습니다. 기존 프로젝트 파일 17개 SHA256이 모두 동일하며, 운영 브라우저에서도 참고영상 선택→원본 파일 연결→장면 지정→재열기→2초 1080×1920 MP4 출력을 확인했습니다. 375/768/1440px 화면과 Basic Auth 401, Naver·YouTube 검색 capability를 확인했고 유료 AI 호출은 하지 않았습니다.
 
 브라우저가 별도로 조회하는 루트의 Apple 터치 아이콘과 favicon은 인증 창을 띄우지 않습니다. 아이콘이 없으면 404를 반환하며, 페이지와 데이터 API에는 기존 Basic 인증을 적용합니다.
+
+## 웹에서 내 PC로 제작 요청
+
+어드민의 대본 화면에서 로컬 제작을 선택하면 PC가 HTTPS로 작업을 가져온다. ChatGPT 로그인과 성호 Voicebox 프로필은 PC에 두고 완성 MP4와 WAV를 같은 웹 프로젝트로 돌려준다. PC가 꺼져 있으면 요청은 프로젝트 대기열에 남는다.
+
+웹과 결과 파일에는 기존 Basic Auth를 적용한다. `/api/studio/local-worker` 아래는 전용 인증값으로 확인한 PC만 접근하며, 작업별 소재와 결과 업로드에는 해당 작업의 임대 토큰도 필요하다. 운영 Secret은 `reel-room-codex-worker`이고 PC의 환경 파일은 사용자만 읽을 수 있게 둔다. 이 호스트의 연결 상태는 `systemctl --user status reel-room-worker`에서 확인한다.

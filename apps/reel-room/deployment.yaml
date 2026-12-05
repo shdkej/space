@@ -24,9 +24,14 @@ spec:
         kubernetes.io/hostname: oracle-arm-1
       containers:
         - name: app
-          image: ghcr.io/shdkej/video-automation:c526bc770be1090f07cc70597f4d1f25955fad07
+          image: ghcr.io/shdkej/video-automation:905e027a475a72b554e207f923ea44e3fe56878a
           imagePullPolicy: Always
           env:
+            - name: REEL_WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: reel-room-codex-worker
+                  key: REEL_WORKER_TOKEN
             - name: VIDAUTO_STUDIO_IMAGE_MODEL
               value: "gpt-image-1.5"
             - name: GEMINI_API_KEY

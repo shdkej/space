@@ -1,3 +1,4 @@
+import { noteTargets, resolveNoteLinks } from "./note-links.js";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile } from "node:fs/promises";
@@ -42,7 +43,7 @@ function parseNote(category, file, markdown) {
   }
   flush();
   if (group.items.length) groups.push(group);
-  return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), groups };
+  return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), groups, targets: noteTargets(source) };
 }
 
 async function updateIndex() {
@@ -66,6 +67,7 @@ async function updateIndex() {
       const notes = await Promise.all(files.map(async file => parseNote(category, file, await readFile(path.join(dir,file),"utf8"))));
       return { category, notes };
     }));
+    resolveNoteLinks(entries.flatMap(entry => entry.notes));
     cache.value = { revision, entries };
   }
   cache.checked = Date.now();

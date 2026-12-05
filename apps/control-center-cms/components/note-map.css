@@ -41,3 +41,11 @@
 .nm-source,.nm-destination{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.73rem;color:var(--quiet)}
 .nm-list .nm-memo summary{min-height:54px;padding:.45rem 0}.nm-list .nm-memo-label{gap:.12rem}
 .nm-empty{padding:2.25rem .25rem;color:var(--quiet);font-size:.9rem}
+.nm-graph{margin-top:.7rem;border:1px solid var(--line);border-radius:.7rem;overflow:hidden;background:var(--paper)}
+.ng-toolbar,.ng-inspector header,.ng-tools,.ng-neighbors{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.ng-toolbar,.ng-inspector header{justify-content:space-between}.ng-toolbar{padding:.65rem .85rem;border-bottom:1px solid var(--line)}
+.ng-toolbar select,.ng-inspector button,.ng-tools{background:var(--paper);border:1px solid var(--line);border-radius:.45rem}
+.ng-toolbar select{max-width:100%;padding:.42rem;color:inherit;font-size:.88rem}.ng-toolbar span,.ng-inspector small,.ng-help,.ng-neighbors span{color:var(--quiet);font-size:.76rem}
+.ng-stage{position:relative;background:hsl(var(--muted)/.4)}.ng-canvas{width:100%;height:clamp(340px,56vh,620px)}
+.ng-tools{position:absolute;bottom:.65rem;right:.65rem;gap:0}.ng-tools button{display:grid;place-items:center;width:40px;height:40px}
+.ng-inspector,.ng-help{padding:.8rem 1rem;border-top:1px solid var(--line)}.ng-inspector h3{font-weight:650}.ng-inspector button{display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .6rem;font-size:.8rem}.ng-neighbors{margin-top:.55rem}.ng-neighbors h4{font-size:.78rem;font-weight:600;margin-right:.25rem}

@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleCheck, Bookmark, Layers3, List, RotateCw, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Network, Check, ChevronDown, CircleCheck, Bookmark, Layers3, List, RotateCw, X } from "lucide-react";
 import "./note-map.css";
+
+const NoteGraph = dynamic(() => import("./note-graph"), { ssr: false, loading: () => <p role="status">그래프를 여는 중이에요.</p> });
 
 const views = [
   { id: "all", label: "전체", icon: Layers3 },
@@ -87,12 +90,15 @@ function RecordList({ entries, records, view, save }) {
 
 export function NoteMap() {
   const [catalog,setCatalog]=useState(null), [records,setRecords]=useState({});
-  const [listMode,setListMode]=useState(false);
-  useEffect(()=>{setListMode(new URLSearchParams(window.location.search).get("view")==="records")},[]);
-  function selectMode(list) {
-    setListMode(list);
+  const [mode,setMode]=useState("map");
+  useEffect(()=>{
+    const initial=new URLSearchParams(window.location.search).get("view");
+    if(initial==="records" || initial==="graph")setMode(initial);
+  },[]);
+  function selectMode(next) {
+    setMode(next);
     const url=new URL(window.location.href);
-    if(list)url.searchParams.set("view","records");else url.searchParams.delete("view");
+    if(next==="map")url.searchParams.delete("view");else url.searchParams.set("view",next);
     window.history.replaceState(null,"",url);
   }
   const [view,setView]=useState("all"), [active,setActive]=useState(null);
@@ -130,17 +136,19 @@ export function NoteMap() {
       <button className="nm-reload" aria-label="지도 새로고침" title="지도 새로고침" disabled={reading} onClick={()=>{refresh();read()}}><RotateCw size={16} className={reading?"animate-spin":""}/></button>
     </div>
     <div className="nm-mode" role="group" aria-label="보기 방식">
-      <button aria-pressed={!listMode} onClick={()=>selectMode(false)}><Layers3 size={15}/>전체 지도</button>
-      <button aria-pressed={listMode} onClick={()=>selectMode(true)}><List size={15}/>기록 모아보기</button>
+      <button aria-pressed={mode==="map"} onClick={()=>selectMode("map")}><Layers3 size={15}/>전체 지도</button>
+      <button aria-pressed={mode==="records"} onClick={()=>selectMode("records")}><List size={15}/>기록 모아보기</button>
+      <button aria-pressed={mode==="graph"} onClick={()=>selectMode("graph")}><Network size={15}/>그래프</button>
     </div>
     <div className="nm-controls" aria-label="표시할 메모">{views.map(({id,label,icon:Icon})=>
       <button key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={14}/>{label}
         {id!=="all" && ready && <span>{all.filter(m=>matches(records[m.id],id)).length}</span>}</button>)}
     </div>
     {(sourceError||recordError||catalog?.stale) && <p role="status" className="nm-alert">{sourceError||recordError||"Git 연결을 기다리는 동안 마지막 지도를 표시합니다."}</p>}
-    {listMode && catalog && ready && <RecordList entries={catalog.entries} records={records} view={view} save={save}/>}
-    {listMode && !ready && !recordError && <p role="status" className="nm-empty">기록을 불러오는 중이에요.</p>}
-    {!listMode && catalog?.entries.map(({category,notes:groupNotes})=><section key={category} className="nm-category">
+    {mode==="records" && catalog && ready && <RecordList entries={catalog.entries} records={records} view={view} save={save}/>}
+    {mode==="records" && !ready && !recordError && <p role="status" className="nm-empty">기록을 불러오는 중이에요.</p>}
+    {mode==="graph" && catalog && <NoteGraph notes={notes} records={records} view={view} matches={matches} openNote={setActive}/>}
+    {mode==="map" && catalog?.entries.map(({category,notes:groupNotes})=><section key={category} className="nm-category">
       <header><h2>{category}</h2><span>{groupNotes.length}</span></header>
       <div className="nm-grid">{groupNotes.map(note=>{
         const items=note.groups.flatMap(g=>g.items), matching=items.filter(m=>matches(records[m.id],view)).length;

@@ -13,7 +13,7 @@ const cache = globalThis.__cmsNoteMap ??= { directory: null, value: null, checke
 
 function parseNote(category, file, markdown) {
   const groups = [], occurrences = new Map(), anchors = new Map();
-  let currentAnchor = null;
+  let currentAnchor = null, headingCount = 0, inSection = false;
   let group = { name: "도입", items: [] }, title = "", level = 0, body = [], fence = "";
   function flush() {
     const text = body.join("\n").trim();
@@ -36,6 +36,10 @@ function parseNote(category, file, markdown) {
     }
     const heading = !fence && line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)\s*$/);
     if (!heading) { body.push(line); continue; }
+    const depth = heading[1].length;
+    headingCount++;
+    if (depth <= 2) inSection = depth === 2;
+    else if (inSection) group.headingCount++;
     const name = heading[2].replace(/\s+#+$/, "").trim();
     const normalized = name.normalize("NFC");
     const anchor = { id: null };
@@ -46,12 +50,12 @@ function parseNote(category, file, markdown) {
     level = heading[1].length; title = name; currentAnchor = anchor; body = [];
     if (level === 2) {
       if (group.items.length) groups.push(group);
-      group = { name: title, items: [] };
+      group = { name: title, headingCount: 0, items: [] };
     }
   }
   flush();
   if (group.items.length) groups.push(group);
-  return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), groups, anchors, targets: noteTargets(source) };
+  return { path: category + "/" + file, name: file.slice(0, -3).replaceAll("_", " "), headingCount, groups, anchors, targets: noteTargets(source) };
 }
 
 async function updateIndex() {

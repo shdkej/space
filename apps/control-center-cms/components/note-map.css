@@ -16,6 +16,9 @@
 .nm-card b,.nm-sheet h2,.nm-sections h3,.nm-memo-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .nm-card b{font-size:.77rem;font-weight:600}.nm-card small{font-size:.66rem;margin-top:auto}.nm-card.subdued{background:transparent}
 .nm-points,.nm-points>span{display:flex;align-items:flex-start;flex-wrap:wrap;gap:2px}.nm-points{gap:3px 5px}.nm-points>span{max-width:100%}
+.nm-card.nm-over-limit{border-color:hsl(var(--warn));box-shadow:inset 0 0 0 1px hsl(var(--warn))}
+.nm-points>.nm-section-limit{border:1px dashed hsl(var(--warn));padding:2px;border-radius:3px}
+.nm-limit-count{font-size:.72rem;font-weight:600;font-variant-numeric:tabular-nums;color:hsl(var(--foreground))}
 .nm-dot{width:5px;height:5px;display:inline-block;flex:none;border-radius:50%;background:hsl(var(--muted-foreground)/.45)}
 .nm-dot.used{background:hsl(var(--ok))}.nm-dot.picked{border-radius:1px;background:hsl(var(--warn))}.nm-dot.faded{opacity:.22}
 .nm-alert{padding:.6rem 0;color:hsl(var(--destructive));font-size:.82rem}

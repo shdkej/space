@@ -7,6 +7,8 @@ import "./note-map.css";
 
 const NoteGraph = dynamic(() => import("./note-graph"), { ssr: false, loading: () => <p role="status">그래프를 여는 중이에요.</p> });
 
+const noteHeadingLimit = 64;
+const sectionHeadingLimit = 8;
 const views = [
   { id: "all", label: "전체", icon: Layers3 },
   { id: "picked", label: "꺼내 둠", icon: Bookmark },
@@ -161,8 +163,18 @@ export function NoteMap() {
       <header><h2>{category}</h2><span>{groupNotes.length}</span></header>
       <div className="nm-grid">{groupNotes.map(note=>{
         const items=note.groups.flatMap(g=>g.items), matching=items.filter(m=>matches(records[m.id],view)).length;
-        return <button key={note.path} className={"nm-card"+(!matching && view!=="all"?" subdued":"")} onClick={()=>setActive(note.path)} title={note.name}>
-          <b>{note.name}</b><span className="nm-points" aria-hidden>{note.groups.map((g,i)=><span key={i}>{g.items.map(m=><i key={m.id} className={"nm-dot "+status(records[m.id])+(!matches(records[m.id],view)?" faded":"")}/>)}</span>)}</span>
+        const overLimit = note.headingCount > noteHeadingLimit;
+        return <button key={note.path} className={"nm-card"+(overLimit ? " nm-over-limit" : "")+(!matching && view!=="all"?" subdued":"")} onClick={()=>setActive(note.path)} title={note.name}>
+          <b>{note.name}</b>
+          <span className="nm-points">{note.groups.map((group,i)=>{
+            const crowded = group.headingCount > sectionHeadingLimit;
+            const description = crowded ? group.name+" · 하위 헤더 "+group.headingCount+"개" : undefined;
+            return <span key={i} className={crowded ? "nm-section-limit" : undefined} title={description}>
+              {crowded && <span className="sr-only">{description}</span>}
+              {group.items.map(m=><i aria-hidden key={m.id} className={"nm-dot "+status(records[m.id])+(!matches(records[m.id],view)?" faded":"")}/>)}
+            </span>;
+          })}</span>
+          {overLimit && <span className="nm-limit-count">헤더 {note.headingCount}/{noteHeadingLimit}</span>}
           <small>{view==="all"?items.length+"개":matching+" / "+items.length}</small></button>;
       })}</div>
     </section>)}
@@ -170,7 +182,7 @@ export function NoteMap() {
       onPointerDown={e=>{startedInside.current=!!e.target.closest(".nm-sheet")}}
       onClick={e=>{if(e.target===e.currentTarget&&!startedInside.current)dialog.current.close()}}>
       {selected && <><section className="nm-sheet"><header><small>{selected.path.split("/")[0]}</small><h2 id="nm-title" title={selected.name}>{selected.name}</h2></header>
-        <div className="nm-sections">{selected.groups.map((group,i)=><section key={i}><h3 title={group.name}>{group.name}</h3>{group.items.map(m=><Memo key={m.id} memo={m} record={records[m.id]} save={save}/>)}</section>)}</div>
+        <div className="nm-sections">{selected.groups.map((group,i)=><section key={i}><h3 title={group.name}>{group.name}</h3>{group.headingCount > sectionHeadingLimit && <span className="nm-limit-count">하위 헤더 {group.headingCount}/{sectionHeadingLimit}</span>}{group.items.map(m=><Memo key={m.id} memo={m} record={records[m.id]} save={save}/>)}</section>)}</div>
       </section><button autoFocus className="nm-close" aria-label="닫기" onClick={()=>dialog.current.close()}><X size={22}/></button></>}
     </dialog>
   </section>;

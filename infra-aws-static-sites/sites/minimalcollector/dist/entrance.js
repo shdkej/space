@@ -142,9 +142,9 @@ function showReel(episode) {
     reelView.style.transformOrigin = (card.left + card.width / 2 - view.left) + 'px ' +
       (card.top + card.height / 2 - view.top) + 'px';
   }
-  else if (!reduceMotion.matches) reelView.querySelector('.reel-spread').animate(
-    [{opacity: .55, transform: 'translateX(8px)'}, {opacity: 1, transform: 'none'}], {duration: 220});
-  reelView.scrollTop = 0;
+  else if (!reduceMotion.matches) reelView.querySelector('.reel-copy').animate(
+    [{opacity: .55}, {opacity: 1}], {duration: 220});
+  reelView.querySelector('.reel-copy').scrollTop = 0;
 }
 
 function renderScene() {

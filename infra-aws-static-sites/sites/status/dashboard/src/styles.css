@@ -1,6 +1,7 @@
 :root {
   font-family: "Pretendard", ui-sans-serif, system-ui, sans-serif;
   color: #29281f;
+  --viewport-edge: #faf9f1;
   background: #ffffff;
   font-synthesis: none;
   --ink: #29281f;
@@ -47,6 +48,20 @@ html {
 #root {
   height: 100%;
   min-height: 0;
+}
+:root:has(.home-mode) { --viewport-edge: #d9e1dc; }
+:root:has(.surfaces-mode) { --viewport-edge: #e1e7dc; }
+:root:has(.office-mode) { --viewport-edge: #f5f1e9; }
+@media (max-width: 800px), (pointer: coarse) {
+  :root {
+    background: var(--viewport-edge);
+    --edge-fade: linear-gradient(to top, var(--viewport-edge), transparent 90px);
+  }
+  body { background-color: var(--viewport-edge); }
+  .app-shell > .bottom-nav {
+    background: transparent;
+    backdrop-filter: none;
+  }
 }
 button,
 a {

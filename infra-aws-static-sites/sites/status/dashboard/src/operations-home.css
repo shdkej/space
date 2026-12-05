@@ -11,7 +11,7 @@
   color: var(--ops-ink);
   overflow-x: hidden;
   overflow-y: auto;
-  background: radial-gradient(ellipse at 65% 60%, #dbe4e0 0%, transparent 52%), linear-gradient(155deg, #f9faf5 3%, var(--ops-paper) 47%, #d9e1dc 100%);
+  background: var(--edge-fade, linear-gradient(transparent, transparent)), radial-gradient(ellipse at 65% 60%, #dbe4e0 0%, transparent 52%), linear-gradient(155deg, #f9faf5 3%, var(--ops-paper) 47%, #d9e1dc 100%);
 }
 .home-mode:has(.ops-home) > .topbar {
   position: relative;

@@ -5,6 +5,7 @@
   width: 100%;
   color: var(--sv-ink);
   background:
+    var(--edge-fade, linear-gradient(transparent, transparent)),
     radial-gradient(ellipse at 16% 4%, #fffffa 0, transparent 48%),
     radial-gradient(ellipse at 98% 80%, #dfe6db 0, transparent 56%), #f4f4ed;
 }
@@ -19,7 +20,10 @@
 .surfaces-mode .topbar .icon-button { border-color: var(--sv-rule); background: transparent; }
 .surfaces-mode .freshness, .surfaces-mode > footer { display: none; }
 .surfaces-mode > .screen-area { padding: 0; }
-.surfaces-mode > .bottom-nav { background: #f6f7f1ee; border-color: var(--sv-rule); }
+.surfaces-mode > .bottom-nav { border-color: var(--sv-rule); }
+@media (min-width: 801px) and (pointer: fine) {
+  .surfaces-mode > .bottom-nav { background: #f6f7f1ee; }
+}
 .surfaces-mode .bottom-nav-item.active { background: #dde8df; color: #213d32; }
 
 .surfaces-view {

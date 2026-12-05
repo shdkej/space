@@ -165,6 +165,10 @@ function App() {
   const [hasLoaded, setHasLoaded] = React.useState(false);
   const [mapRefresh, refreshMap] = React.useReducer(value => value + 1, 0);
   const officeFrame = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const edge = getComputedStyle(document.documentElement).getPropertyValue("--viewport-edge").trim();
+    document.querySelector('meta[name="theme-color"]').content = edge;
+  }, [view]);
   React.useEffect(() => {
     const sync = () => {
       const next = viewFromHash();

@@ -42,10 +42,11 @@ for episode in episodes:
                   f'aria-label="{subject} 릴스" src="{escape(video)}"></video>')
     paragraphs = "".join(f"<p>{escape(p)}</p>" for p in episode["paragraphs"])
     credit = ""
-    if "credit" in episode:
-        credit = (f'<footer>{escape(episode["credit"])} '
-                  f'<a href="{escape(episode["source"])}">사진 원본</a> · '
-                  f'<a href="{escape(episode["license"])}">라이선스</a></footer>')
+    for item in episode.get("credits", []):
+        credit += (f'<div>{escape(item["text"])} <a href="{escape(item["source"])}">사진 원본</a> · '
+                   f'<a href="{escape(item["license"])}">{escape(item["label"])}</a></div>')
+    if credit:
+        credit = f"<footer>{credit}</footer>"
     content = f"""<a class="back" href="../reels.html">← 전체 목록</a>
 <article class="{'with-video' if video else 'text-only'}">{player}<div class="copy">
 <p class="meta">미니멀 모으기 {label} / {category}</p><h1>{title}</h1>

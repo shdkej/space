@@ -48,3 +48,5 @@ Status 공개 요약은 라이브 피드 갱신 주기만큼 지연될 수 있�
 인증된 `/?tab=notes`에서 여덟 카테고리의 노트와 사용 이력을 조회합니다. 서버의 `GET /api/notes`가 공개 shdkej/shdkej.github.io 저장소 master의 content 디렉터리를 sparse checkout하고 1분 캐시 후 요청 시 최신 커밋을 확인합니다. Git이 응답하지 않으면 이미 읽은 마지막 버전을 표시합니다. 데이터 갱신은 Git 원본에 푸시된 뒤 반영됩니다.
 
 CMS 서버는 기존 서비스 키를 사용해 Supabase Storage의 **비공개** `control-center-note-map` 버킷에 접근합니다. 운영 준비 시 application/json 업로드가 허용된 비공개 버킷을 생성합니다. 메모 ID별 체크와 문서 사용 이력은 개별 객체에 저장합니다. 체크는 멱등 갱신하고 문서 사용은 고유 이벤트 ID로 추가합니다. 브라우저는 CMS API만 사용하고 활성 화면은 5초마다 기록을 갱신합니다. 운영 확인은 CMS 로그인 후 탭 열기, 다른 세션에서 체크와 사용처 조회, 모바일 상세 닫기 순서로 합니다. 이전 Tailscale 로컬 서비스는 CMS 운영 검증 후 해제합니다.
+
+[기록 모아보기](https://cms.oracle.shdkej.com/?tab=notes&view=records)는 꺼내 둔 메모와 사용한 메모만 원본 위치·최근 사용처와 함께 표시합니다. 기록을 펼치면 목록에서 체크를 해제하거나 사용처를 추가할 수 있습니다.

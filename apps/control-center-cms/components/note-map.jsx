@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleCheck, Bookmark, Layers3, RotateCw, X } from "lucide-react";
+import { Check, ChevronDown, CircleCheck, Bookmark, Layers3, List, RotateCw, X } from "lucide-react";
 import "./note-map.css";
 
 const views = [
@@ -28,7 +28,7 @@ async function api(path, options) {
   return data;
 }
 
-function Memo({ memo, record, save }) {
+function Memo({ memo, record, save, source }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -50,7 +50,11 @@ function Memo({ memo, record, save }) {
     write(retry.current);
   }
   return <details className="nm-memo"><summary>
-    <i className={"nm-dot "+current}/><span className="nm-memo-name" title={memo.name}>{memo.name}</span>
+    <i className={"nm-dot "+current}/><span className="nm-memo-label">
+      {source && <span className="nm-source" title={source}>{source}</span>}
+      <span className="nm-memo-name" title={memo.name}>{memo.name}</span>
+      {source && record?.uses?.length>0 && <span className="nm-destination" title={record.uses.at(-1).where}>사용처 · {record.uses.at(-1).where}</span>}
+    </span>
     <small>{labels[current]}</small><ChevronDown size={15}/>
   </summary><div className="nm-content">
     {memo.text && <pre>{memo.text}</pre>}
@@ -63,8 +67,34 @@ function Memo({ memo, record, save }) {
   </div></details>;
 }
 
+function RecordList({ entries, records, view, save }) {
+  const visible = entries.flatMap(({category, notes}) => notes.flatMap(note => note.groups.flatMap(group =>
+    group.items.filter(memo => status(records[memo.id]) !== "idle" && matches(records[memo.id], view))
+      .map(memo => ({memo, source: [category, note.name, ...(group.name === memo.name ? [] : [group.name])].join(" / ")}))
+  )));
+  if (!visible.length) {
+    const messages = { all:"아직 꺼내 두거나 사용한 메모가 없어요.", picked:"꺼내 둔 메모가 없어요.", used:"아직 사용한 메모가 없어요.", month:"이번 달에 사용한 메모가 없어요." };
+    return <p className="nm-empty" role="status">{messages[view]}</p>;
+  }
+  return <div className="nm-list">{["picked","used"].map(state=>{
+    const rows=visible.filter(({memo})=>status(records[memo.id])===state);
+    if(!rows.length)return null;
+    return <section key={state} className="nm-category"><header><h2>{labels[state]}</h2><span>{rows.length}</span></header>
+      {rows.map(({memo,source})=><Memo key={memo.id} memo={memo} source={source} record={records[memo.id]} save={save}/>)}
+    </section>;
+  })}</div>;
+}
+
 export function NoteMap() {
   const [catalog,setCatalog]=useState(null), [records,setRecords]=useState({});
+  const [listMode,setListMode]=useState(false);
+  useEffect(()=>{setListMode(new URLSearchParams(window.location.search).get("view")==="records")},[]);
+  function selectMode(list) {
+    setListMode(list);
+    const url=new URL(window.location.href);
+    if(list)url.searchParams.set("view","records");else url.searchParams.delete("view");
+    window.history.replaceState(null,"",url);
+  }
   const [view,setView]=useState("all"), [active,setActive]=useState(null);
   const [sourceError,setSourceError]=useState(""), [recordError,setRecordError]=useState("");
   const [reading,setReading]=useState(false), [ready,setReady]=useState(false);
@@ -99,12 +129,18 @@ export function NoteMap() {
       <p>{catalog?`주제 ${catalog.entries.length}개 · 노트 ${notes.length}개`:"원본을 읽는 중"}</p>
       <button className="nm-reload" aria-label="지도 새로고침" title="지도 새로고침" disabled={reading} onClick={()=>{refresh();read()}}><RotateCw size={16} className={reading?"animate-spin":""}/></button>
     </div>
+    <div className="nm-mode" role="group" aria-label="보기 방식">
+      <button aria-pressed={!listMode} onClick={()=>selectMode(false)}><Layers3 size={15}/>전체 지도</button>
+      <button aria-pressed={listMode} onClick={()=>selectMode(true)}><List size={15}/>기록 모아보기</button>
+    </div>
     <div className="nm-controls" aria-label="표시할 메모">{views.map(({id,label,icon:Icon})=>
       <button key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={14}/>{label}
         {id!=="all" && ready && <span>{all.filter(m=>matches(records[m.id],id)).length}</span>}</button>)}
     </div>
     {(sourceError||recordError||catalog?.stale) && <p role="status" className="nm-alert">{sourceError||recordError||"Git 연결을 기다리는 동안 마지막 지도를 표시합니다."}</p>}
-    {catalog?.entries.map(({category,notes:groupNotes})=><section key={category} className="nm-category">
+    {listMode && catalog && ready && <RecordList entries={catalog.entries} records={records} view={view} save={save}/>}
+    {listMode && !ready && !recordError && <p role="status" className="nm-empty">기록을 불러오는 중이에요.</p>}
+    {!listMode && catalog?.entries.map(({category,notes:groupNotes})=><section key={category} className="nm-category">
       <header><h2>{category}</h2><span>{groupNotes.length}</span></header>
       <div className="nm-grid">{groupNotes.map(note=>{
         const items=note.groups.flatMap(g=>g.items), matching=items.filter(m=>matches(records[m.id],view)).length;

@@ -9,7 +9,6 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const reelPath = e => '/reels/' + String(e.number).padStart(2, '0') + '.html';
 let currentEpisode;
 let doorTimer;
-let closeTimer;
 
 document.querySelector('.collection-count').textContent = episodes.length + ' / 100편';
 let housing;
@@ -149,7 +148,6 @@ function showReel(episode) {
 
 function renderScene() {
   clearTimeout(doorTimer);
-  clearTimeout(closeTimer);
   const path = location.pathname;
   const inside = !['/', '/index.html'].includes(path);
   const entering = inside && room.hidden;
@@ -178,21 +176,7 @@ function renderScene() {
       [{opacity: .1, transform: 'translateY(12px)'}, {opacity: 1, transform: 'none'}], {duration: 300});
   }
   if ((!inside || collectionActive) && viewing.open) viewing.close();
-  const closing = reelView.open && !episode;
-  reelView.classList.remove('closing');
-  if (closing) {
-    reelView.querySelector('video')?.pause();
-    const finish = () => {
-      reelView.close();
-      reelView.querySelector('.screen').replaceChildren();
-      if (inside) reelTray.querySelector('[data-number="' + currentEpisode.number + '"]')?.focus({preventScroll:true});
-      currentEpisode = undefined;
-    };
-    if (inside && !reduceMotion.matches) {
-      reelView.classList.add('closing');
-      closeTimer = setTimeout(finish, 180);
-    } else finish();
-  }
+  if (reelView.open && !episode) hideReel(inside && collectionActive);
   reelTray.querySelector('.pulled')?.classList.remove('pulled');
   if (episode) {
     const front = reelTray.querySelector('[data-number="' + episode.number + '"]');
@@ -234,8 +218,17 @@ function dismissOnBackdrop(dialog, dismiss, extraBackground = []) {
   });
 }
 
+function hideReel(restoreFocus) {
+  reelView.querySelector('video')?.pause();
+  reelView.close();
+  reelView.querySelector('.screen').replaceChildren();
+  if (restoreFocus) reelTray.querySelector('[data-number="' + currentEpisode.number + '"]')?.focus({preventScroll:true});
+  currentEpisode = undefined;
+}
+
 function closeReel() {
-  if (reelView.classList.contains('closing')) return;
+  if (!reelView.open) return;
+  hideReel(true);
   if (history.state?.fromRoom) history.back();
   else visitScene('/reels.html', true);
 }

@@ -14,9 +14,7 @@ body:has(.reel-view[open]){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){
 .reel-view[open] .reel-spread{animation:reel-open .32s cubic-bezier(.2,.75,.2,1) both}
 .reel-view[open]::backdrop{animation:reel-shade .32s ease-out}
-.reel-view.closing .reel-spread{animation:reel-close .18s ease-in both}
 @keyframes reel-open{from{opacity:0;transform:translateY(18px) scale(.975)}to{opacity:1;transform:none}}
-@keyframes reel-close{to{opacity:0;transform:translateY(12px) scale(.985)}}
 @keyframes reel-shade{from{opacity:0}to{opacity:1}}
 }
 

@@ -274,8 +274,8 @@ jobs:
             exclusions+=(--exclude "tools/image-converter/" --exclude "tools/image-converter/*")
           fi
           sync_options=(--delete)
-          if [ "$DOMAIN_NAME" = "infinity.aws.shdkej.com" ]; then
-            # Runtime publishers also write to this bucket.
+          if [ "$DOMAIN_NAME" = "infinity.aws.shdkej.com" ] || [ "$DOMAIN_NAME" = "minimalcollector.com" ]; then
+            # Preserve runtime-published or site-external objects.
             sync_options=()
           fi
           if [ "$DOMAIN_NAME" = "status.aws.shdkej.com" ]; then

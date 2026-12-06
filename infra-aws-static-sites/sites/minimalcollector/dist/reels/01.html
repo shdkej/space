@@ -8,8 +8,13 @@
 <meta name="description" content="돌계단을 지나 오후 빛이 드는 작업실로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
 <title>책상에 조명 둘 자리도 없던 디자이너가 택한 방법 · Minimal Collector</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
-<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script>
+<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script><script src="consent.js" defer></script>
 </head><body class="studio">
+<aside id="analytics-choice" class="analytics-choice" aria-label="화면 이용 기록 선택" hidden>
+  <p>어디서 길을 잃는지 살펴 작업실을 다듬고 싶어요. 동의하면 Microsoft Clarity로 화면 이동·클릭·스크롤을 기록합니다. 동의하지 않아도 그대로 둘러볼 수 있어요. <a href="privacy.html">자세히 보기</a></p>
+  <div><button type="button" data-analytics="no">기록 없이 둘러보기</button><button type="button" data-analytics="yes">화면 이용 기록에 동의</button></div>
+</aside>
+<button type="button" id="analytics-settings" class="analytics-settings">분석 설정</button>
 <main class="foyer" hidden>
 <div class="scenery" aria-hidden="true">
   <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>

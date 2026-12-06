@@ -24,7 +24,7 @@ spec:
         kubernetes.io/hostname: oracle-arm-1
       containers:
         - name: app
-          image: ghcr.io/shdkej/video-automation:6b0e6e6f68ef490e990139a699bbdd0711a1d125
+          image: ghcr.io/shdkej/video-automation:bd724020c3cd3bf601103a9dac8cb4c53627677c
           imagePullPolicy: Always
           env:
             - name: REEL_WORKER_TOKEN

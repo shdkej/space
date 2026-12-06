@@ -87,6 +87,9 @@ The release asset contains the public static site.
 Pushing the pin to Space's default branch deploys it. A manual dispatch with
 `app=status` redeploys the current pin. Roll back by restoring the previous pin.
 Space verifies the archive SHA-256 and builds `status.json` from its registry.
+The Status sync does not use `--delete`; collector-owned feeds are excluded, and
+this release path does not remove retired `/agents/` objects. Any cleanup of
+those objects requires a separate, reviewed inventory and deletion scope.
 Existing route aliases and collector-owned feeds use their current S3 paths.
 
 Deploy the travel ops board:

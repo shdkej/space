@@ -13,6 +13,7 @@ button,a{-webkit-tap-highlight-color:transparent}
 .analytics-choice button{padding:9px 12px;border:1px solid var(--choice-action);background:var(--choice-paper);color:var(--choice-ink);font:inherit;cursor:pointer}
 .analytics-choice button[data-analytics=yes]{background:var(--choice-action);color:var(--choice-paper)}
 .analytics-settings{position:fixed;z-index:1000;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));padding:7px 10px;background:var(--choice-paper);color:var(--choice-ink);border:1px solid var(--choice-border);font:12px/1.3 Arial,sans-serif;cursor:pointer}
+body:not(.entrance) .analytics-settings{display:none}
 .analytics-choice :focus-visible,.analytics-settings:focus-visible{outline:3px solid var(--choice-action);outline-offset:2px}
 @media(max-width:480px){.analytics-choice{bottom:48px;padding:12px;font-size:13px}.analytics-choice div{display:grid;grid-template-columns:1fr}.analytics-choice button{min-height:40px}}
 .entrance{background:#28251f;color:#fff;overflow:hidden}

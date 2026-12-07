@@ -33,7 +33,9 @@
     try { localStorage.setItem(key, next); }
     catch (_) { if (next === 'yes') return; }
     panel.hidden = true;
-    settings.focus();
+    const returnTarget = document.body.classList.contains('entrance')
+      ? settings : document.querySelector('.room-back');
+    returnTarget?.focus();
     if (next === 'yes') startClarity();
     else if (choice === 'yes') {
       clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });

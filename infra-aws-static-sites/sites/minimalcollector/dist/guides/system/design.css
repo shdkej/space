@@ -54,5 +54,11 @@ dialog button{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));lef
 .principles{margin-top:24px}
 #sheet{position:relative;margin-top:16px}
 #sheet img{margin:0}
-.sheet-action{position:absolute;left:82.222222%;transform-origin:top left;scale:var(--sheet-scale,0);width:170px;height:48px;white-space:nowrap}
-.sheet-action::before{content:"";position:absolute;inset:-6px -9px;z-index:-1}
+.sheet-action{position:absolute;left:82.222222%;transform-origin:top left;scale:var(--sheet-scale,0);width:170px;height:48px;white-space:nowrap;padding:0;border:1px solid #000;border-radius:6px;background:#000;color:#fff;font-weight:600}
+.sheet-action[data-variant=secondary]{background:#fff;color:#000}
+.sheet-action[data-variant=focus],.sheet-action:focus-visible{outline:2px solid #000;outline-offset:3px}
+.sheet-action:disabled{background:#f2f2f2;color:#707070;border-color:transparent;cursor:default}
+[data-theme=dark] .sheet-action{border-color:#888}
+[data-theme=dark] .sheet-action[data-variant=secondary]{background:#242424;color:#f5f5f5;border-color:#f5f5f5}
+[data-theme=dark] .sheet-action[data-variant=focus],[data-theme=dark] .sheet-action:focus-visible{outline-color:#fff}
+[data-theme=dark] .sheet-action:disabled{background:#242424;color:#888;border-color:transparent}

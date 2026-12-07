@@ -94,7 +94,7 @@ async function renderScene() {
   stage.dataset.renderer = studio ? 'three' : 'still';
 }
 function syncThemeUI() {
-  byId('spatial-sheet').src = theme === 'dark' ? asset('spatial-dark.png?v=3') : 'design.png?v=3';
+  byId('spatial-sheet').src = theme === 'dark' ? asset('spatial-dark.png?v=4') : 'design.png?v=4';
   document.documentElement.dataset.theme = theme;
   byId('theme').checked = theme === 'dark';
 }
@@ -119,21 +119,21 @@ for (const c of examples) {
 }
 // These coordinates are relative to the 1440 × 2140 Figma artboard.
 const sheet = byId('sheet');
-const rows = {spot:799, rim:882, window:965, base:1048};
-for (const c of cases) {
+const variants = [
+  ['primary', '기본', 799], ['secondary', '보조', 882],
+  ['focus', '포커스', 965], ['disabled', '비활성', 1048]
+];
+for (const [variant, label, y] of variants) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'sheet-action';
-  button.style.top = (rows[c.id] / 2140 * 100) + '%';
-  button.textContent = c.action;
-  buttonVariant(button, c.id, true);
-  button.onclick = async () => {
-    await select(c);
-    updateURL();
-    stage.scrollIntoView({block:'center'});
-    action.focus({preventScroll:true});
-    action.click();
-  };
+  button.dataset.variant = variant;
+  button.style.top = (y / 2140 * 100) + '%';
+  button.textContent = '작품 보기';
+  button.setAttribute('aria-label', label + ' · 작품 보기');
+  button.disabled = variant === 'disabled';
+  if (variant === 'primary') button.id = 'button-states';
+  button.onclick = () => showDetail(paper, button);
   sheet.append(button);
 }
 new ResizeObserver(([entry]) => {
@@ -160,19 +160,24 @@ action.onclick = () => {
     else { spin = !spin; action.textContent = spin ? '회전 멈추기' : selected.action; spinRecord(); }
     return;
   }
+  showDetail(selected, action);
+};
+let dialogOpener;
+function showDetail(example, opener) {
   const details = {
     paper:['한 장의 종이','반 바퀴 비튼 띠의 양 끝을 이었다.'],
     spot:['작품 정보','흙의 온도 · 사발. 상부광이 안쪽의 곡면과 낮은 굽을 드러냅니다.'],
     window:['서가 목록','빛과 공간 / 재료의 표정 / 집의 단면'],
     rim:['심야의 레코드','33⅓ RPM · 턴테이블과 음반의 홈에 맺히는 윤곽광.']
   };
-  const [title,body] = details[selected.id];
-  byId('dialog-label').textContent = selected.tag;
+  const [title,body] = details[example.id];
+  byId('dialog-label').textContent = example.tag;
   byId('dialog-title').textContent = title;
   byId('dialog-body').textContent = body;
+  dialogOpener = opener;
   dialog.showModal();
-};
-dialog.onclose = () => action.focus({preventScroll:true});
+}
+dialog.onclose = () => dialogOpener?.focus({preventScroll:true});
 dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 new ResizeObserver(() => { if (studio && !canvas.hidden) studio.resize(); }).observe(stage);
 setInterval(refreshTimer, 250);
@@ -182,7 +187,8 @@ action.onpointermove = e => {
   action.style.setProperty('--pointer-x', (e.clientX - r.left) * 100 / r.width + '%');
 };
 function revealSection() {
-  if (location.hash === '#spatial') byId('spatial').open = true;
+  if (location.hash === '#spatial' || location.hash === '#button-states') byId('spatial').open = true;
+  if (location.hash === '#button-states') byId('button-states').scrollIntoView({block:'center'});
 }
 window.addEventListener('hashchange', revealSection);
 revealSection();

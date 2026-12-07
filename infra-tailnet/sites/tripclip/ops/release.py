@@ -93,7 +93,9 @@ def tree_hashes(root):
 
 
 def verify(release, url):
-    checks = ["release.txt", "index.html", "app.js", "import.js", "spatial.css", "assets/atlas-2.webp", "tripclip-chrome.zip"]
+    checks = ["release.txt", "index.html", "app.js", "import.js", "style.css", "spatial.js", "tripclip-chrome.zip"]
+    if (release / "dist/assets/travel-map.json").is_file():
+        checks.append("assets/travel-map.json")
     last_error = None
     for _ in range(8):
         try:

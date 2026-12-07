@@ -1,31 +1,22 @@
 <!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6f7f4"><title>Tripclip · 내 여행 지도</title>
-<link rel="stylesheet" href="assets/leaflet.css"><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="spatial.css">
-</head>
-<body>
-<header class="mast"><div class="frame bar">
-<a class="brand" href="./" aria-label="Tripclip 홈"><span data-i="clip"></span>Tripclip</a>
-<button id="integrate" class="quiet"><i data-i="history"></i>기록 가져오기</button>
-</div></header>
-<main class="frame">
-<section class="capture" aria-labelledby="mainTitle">
-<button class="atlas-object" id="atlasExample" aria-label="접힌 지도의 교토 예시 열기"><img id="atlasFrame" src="assets/atlas-2.webp" alt="" fetchpriority="high"><span class="atlas-caption"><i data-i="pin"></i>교토 예시 열기</span></button>
-<div class="capture-copy"><h1 id="mainTitle">내 여행 지도<span>.</span></h1><p>여행 글 하나에서 가고 싶은 장소를 찾아보세요.</p>
-<form id="quick"><i data-i="plug"></i><input aria-label="블로그 또는 SNS 링크" name="url" type="url" required placeholder="블로그·유튜브·SNS 링크 붙여넣기"><button type="submit">장소 찾기</button></form>
-</div></section>
-<section class="collection" aria-labelledby="collectionTitle"><div class="section-line"><div><h2 id="collectionTitle">내가 저장한 장소</h2><span class="count" id="total">0</span></div><button id="back" class="quiet" hidden>내 지도로 돌아가기</button></div>
-<div id="welcome"><i class="empty-icon" data-i="bookmark"></i><div><strong>아직 저장한 장소가 없어요</strong><p>첫 링크를 저장하면 도시별 지도와 목록이 여기에 생깁니다.</p></div></div>
-<div id="collectionData" hidden>
-<div class="controls"><div id="cities" class="citytabs"></div><div class="view-switch"><button id="mapTab" class="active"><i data-i="map"></i>지도</button><button id="allTab"><i data-i="sort"></i>목록</button></div></div>
-<div class="workspace"><article class="map-panel"><div id="map"></div><button id="fit" class="map-fit"><i data-i="focus"></i>전체 보기</button></article>
-<article class="list-panel"><div class="section-head"><div><h3 id="listtitle">지도 안의 장소</h3><span id="count"></span></div><button id="sort" class="bare"><i data-i="sort"></i><span>기본순</span></button></div><div class="filters" id="filters"></div><div id="cards"></div></article></div>
-</div></section>
-<section id="examples"><div class="section-line"><div><h2>예시 지도 둘러보기</h2></div></div><div class="samples" id="samples"></div></section>
-</main>
-<dialog id="modal"><div id="dialogBody"></div><button id="close" aria-label="닫기">×</button></dialog>
-<script src="assets/leaflet.js"></script><script src="import.js"></script><script src="app.js"></script><script src="spatial.js"></script>
-</body></html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7e7dd"><title>Tripclip · 여행 지도</title>
+<link rel="stylesheet" href="assets/maplibre-gl.css"><link rel="stylesheet" href="assets/leaflet.css"><link rel="stylesheet" href="style.css">
+</head><body><main id="scene" aria-label="여행 지도">
+<div id="map" aria-label="이동하고 확대할 수 있는 장소 지도"></div>
+<div id="labels" aria-label="지도 위 장소"></div>
+<header id="toolbar">
+<a class="brand glass" href="./" aria-label="Tripclip 홈"><i data-i="clip"></i>Tripclip</a>
+<form id="quick" class="glass"><i data-i="plug"></i><input name="url" type="url" required aria-label="블로그 또는 SNS 링크" placeholder="여행 링크를 붙여넣으세요"><button type="submit">장소 찾기</button></form>
+<button class="glass tool" id="integrate"><i data-i="history"></i><span>기록 가져오기</span></button>
+</header>
+<aside class="dock glass" id="dock" aria-label="현재 지역"><div class="context"><span class="context-dot"></span><span id="sourceMode"></span><span class="divider"></span><span id="country"></span></div>
+<button id="chooseCity" aria-controls="regions" aria-expanded="false"><h1 id="cityTitle"></h1><i data-i="chevron"></i></button>
+<button id="listToggle" aria-controls="listPanel" aria-expanded="false"><i data-i="sort"></i>장소 목록 <b id="count">0</b></button></aside>
+<section id="regions" class="sheet glass" hidden><div class="sheethead"><h2>여행 지역</h2><button class="closepanel" aria-label="닫기">×</button></div><div id="cities"></div><button class="mode-button" id="switchMode"></button></section>
+<section id="listPanel" class="sheet glass" hidden><div class="sheethead"><h2>지도 안의 장소</h2><button class="closepanel" aria-label="닫기">×</button></div><div id="filters"></div><div class="sortrow"><span id="listCount"></span><button id="sort">기본순</button></div><div id="cards"></div></section>
+<div class="maptools" aria-label="지도 조작"><div class="toolgroup glass"><button id="fit" aria-label="이 지역 전체 보기" title="이 지역 전체 보기"><i data-i="focus"></i></button><button id="tilt" aria-label="지도 기울기 전환" title="지도 기울기 전환">3D</button></div><div class="toolgroup glass"><button id="zoomIn" aria-label="확대">+</button><button id="zoomOut" aria-label="축소">−</button></div></div>
+<div id="tileMessage" role="status" hidden></div>
+</main><dialog id="modal"><div id="dialogBody"></div><button id="close" aria-label="닫기">×</button></dialog>
+<script src="assets/leaflet.js"></script><script src="assets/maplibre-gl.js"></script><script src="spatial.js"></script><script src="import.js"></script><script src="app.js"></script></body></html>

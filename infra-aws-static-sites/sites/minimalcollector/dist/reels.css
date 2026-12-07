@@ -59,17 +59,17 @@ body:has(.reel-view[open]){overflow:hidden}
 .room{position:relative;isolation:isolate}
 .workroom-stage{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#c8ac85}
 .workroom-camera{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .72s cubic-bezier(.2,.68,.23,1)}
-.workroom-frame{position:absolute;left:50%;top:50%;width:max(100vw,150dvh);aspect-ratio:3/2;transform:translate(-50%,-50%);background:url(workroom-wide.webp) center/100% 100% no-repeat}
+.workroom-frame{container-type:inline-size;position:absolute;left:50%;top:50%;width:max(100vw,150dvh);aspect-ratio:3/2;transform:translate(-50%,-50%);background:url(workroom-wide.webp) center/100% 100% no-repeat}
 .room[data-view="drawers"] .workroom-camera{transform:translate(18%, -20%) scale(1.95)}
 .room[data-view="reels"] .workroom-camera{transform:translate(-25%,22%) scale(1.95)}
-.furniture{position:absolute;inset:0;transition:opacity .16s ease}
+.furniture{--plate-width:1.071cqw;position:absolute;inset:0;transition:opacity .16s ease}
 .furniture[inert]{opacity:0;pointer-events:none}
 .furniture a{position:absolute;min-width:44px;min-height:44px;display:grid;place-items:center;text-decoration:none;border-radius:3px;outline-offset:3px}
 .furniture a:focus-visible{outline:2px solid #fff}
 .furniture span{
   place-self:start end;margin:clamp(3px,.5vw,8px) clamp(3px,.4vw,7px) 0 0;
-  width:clamp(18px,1.7vw,25px);aspect-ratio:9/16;
-  padding:1px 0 0 1px;text-align:left;white-space:nowrap;
+  width:var(--plate-width);aspect-ratio:2/3;
+  padding:1px 0 0 1px;text-align:left;white-space:normal;word-break:keep-all;
   font:500 clamp(2.35px,.22vw,3.4px)/1.1 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   letter-spacing:0;color:#252525;
   background:#bbb7b1 url(nameplate-metal.webp) center/100% 100% no-repeat;
@@ -78,7 +78,6 @@ body:has(.reel-view[open]){overflow:hidden}
 .furniture .wood-front{left:35%;top:52.7%;width:11.1%;height:16.8%}
 .wood-front span{
   position:absolute;right:5%;bottom:6%;margin:0;
-  height:14.34375%;width:auto;aspect-ratio:2/3;
 }
 .furniture .rail-front{left:56.5%;top:33.5%;width:14.4%;height:10.5%}
 .room-overview{min-height:100dvh;pointer-events:none}
@@ -93,6 +92,7 @@ body:has(.reel-view[open]){overflow:hidden}
 .room .collection-wall{position:relative;background:linear-gradient(155deg,#f2ece1af 0,#f7f5eff5 35%,#f3f3ed 72%)}
 @media (max-aspect-ratio: 1/1){
   .workroom-frame{width:max(100vw,66.6667dvh);aspect-ratio:2/3;background-image:url(workroom-tall.webp)}
+  .furniture{--plate-width:1.75cqw}
   .furniture .wood-front{left:29%;top:53.8%;width:17.9%;height:12.2%}
   .furniture .rail-front{left:52.2%;top:37.5%;width:19.8%;height:7.6%}
 }

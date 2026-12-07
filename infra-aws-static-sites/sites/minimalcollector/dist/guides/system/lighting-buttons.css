@@ -10,7 +10,7 @@
   padding: 11px 22px;
   border: 1px solid #64605c;
   border-radius: 6px;
-  background: #282827;
+  background: #000;
   color: #f5f5f5;
   font: inherit;
   font-weight: 600;
@@ -21,18 +21,18 @@
 .lighting-button[data-light="window"] { --light-rgb: 195, 211, 193; }
 .lighting-button[data-light="base"] { --light-rgb: 255, 159, 107; }
 .lighting-button[data-lit="true"] {
-  background: radial-gradient(ellipse at var(--pointer-x) -40%, rgba(var(--light-rgb), .24), transparent 78%), #262626;
+  background: radial-gradient(ellipse at var(--pointer-x) -40%, rgba(var(--light-rgb), .24), transparent 78%), #000;
   border-color: rgba(var(--light-rgb), .6);
 }
 .lighting-button[data-light="spot"][data-lit="true"] { box-shadow: inset 0 1px 0 rgba(var(--light-rgb), .65); }
 .lighting-button[data-light="rim"][data-lit="true"] { border-radius: 28px; box-shadow: inset -2px 0 3px rgba(var(--light-rgb), .48); }
-.lighting-button[data-light="window"][data-lit="true"] { background: linear-gradient(120deg, #292929 5%, #4b504e 34%, #292929 58%); }
+.lighting-button[data-light="window"][data-lit="true"] { background: linear-gradient(120deg, #000 5%, #4b504e 34%, #000 58%) #000; }
 .lighting-button[data-light="base"][data-lit="true"] { box-shadow: 0 5px 17px -5px rgba(var(--light-rgb), .65), inset 0 -2px 1px rgba(var(--light-rgb), .8); }
-.lighting-button[data-lit="true"]:is(:hover, :focus-visible, [data-state="hover"], [data-state="focus"]) {
+.lighting-button[data-lit="true"]:is(:hover, :focus-visible) {
   border-color: rgb(var(--light-rgb));
   box-shadow: 0 0 17px rgba(var(--light-rgb), .20), inset 0 0 18px rgba(var(--light-rgb), .15);
 }
-.lighting-button:is(:focus-visible, [data-state="focus"]) { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 3px; }
-.lighting-button:is(:active, [data-state="pressed"]) { transform: translateY(1px); }
+.lighting-button:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 3px; }
+.lighting-button:active { transform: translateY(1px); }
 .lighting-button[data-light][data-lit]:disabled { background: #292929; border: 1px solid #505050; color: #a4a4a4; box-shadow: none; cursor: default; transform: none; }
 @media (prefers-reduced-motion: reduce) { .lighting-button { transition: none; } }

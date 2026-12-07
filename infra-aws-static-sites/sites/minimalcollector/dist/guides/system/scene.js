@@ -14,10 +14,10 @@ export function studio(canvas){
  function build(id,lit,theme='dark'){
   const day=theme==='light';
   while(art.children.length){const o=art.children[0];art.remove(o);o.traverse(n=>{n.geometry?.dispose();n.material?.alphaMap?.dispose();n.material?.dispose();n.shadow?.map?.dispose()})}
-  mode=id;on=lit;disc=null;const background=day?0xffffff:0x181818;scene.background=new T.Color(background);scene.fog=new T.FogExp2(background,day?.055:.065);
+  mode=id;on=lit;disc=null;const background=day?0xffffff:0x000000;scene.background=new T.Color(background);scene.fog=new T.FogExp2(background,day?.055:.065);
   art.add(new T.HemisphereLight(day?0xffffff:0xc5c9d0,day?0xd5cfc5:0x827971,day?2.7:lit?.53:.48));const fill=new T.DirectionalLight(0xffedde,.8);fill.position.set(-2,5,5);art.add(fill);
   // A white cyclorama receives only neutral shadow; colored lights illuminate the objects.
-  const ground = day ? new T.ShadowMaterial({color:0x000000,opacity:.18}) : mat(0x292929);
+  const ground = day ? new T.ShadowMaterial({color:0x000000,opacity:.18}) : new T.MeshBasicMaterial({color:0x000000});
   const floor=box(80,.15,80,ground,0,-.08,0);floor.castShadow=false;
   if(day){
    const c=document.createElement('canvas');c.width=c.height=128;
@@ -43,7 +43,7 @@ export function studio(canvas){
    const colors=[0x676656,0x8c8075,0x515c53,0xddd0a8,0x686359,0x77715d,0x968977];let x=-1.35;
    colors.forEach((c,i)=>{const w=[.34,.27,.44,.20,.4,.32,.26][i],h=[1.65,2.2,1.88,2.3,2.04,1.72,2.05][i];const o=new T.Group();art.add(o);o.position.set(x+w/2,.35,0);if(i===6)o.rotation.z=-.15;box(w,h,.83,mat(c),0,h/2,0,o);box(w*.62,.035,.014,mat(0xc9c5b7),0,h*.76,.422,o);box(w*.5,.018,.014,mat(0xc9c5b7),0,h*.70,.422,o);x+=w+.033});
    box(3.7,.35,1.45,mat(0x514b42),0,.175,0);
-   if(lit){for(let i=0;i<4;i++){const bar=box(.14,.08,6,mat(0x181818),-2.1+i*.5,3.05,-.2);bar.rotation.y=.65;bar.material.colorWrite=false;bar.material.depthWrite=false}}
+   if(lit){for(let i=0;i<4;i++){const bar=box(.14,.08,6,mat(0x000000),-2.1+i*.5,3.05,-.2);bar.rotation.y=.65;bar.material.colorWrite=false;bar.material.depthWrite=false}}
   }else{
    cyl(1.38,1.28,.18,mat(0x353330,.2),0,.26,0);cyl(1.32,1.37,.71,mat(0x625d55,.35,.35),0,.705,0);cyl(1.20,1.2,.016,mat(0x302f2d,.12),0,1.07,0);
    for(let i=0;i<60;i++){const a=i*Math.PI/30,o=box(i%5?.014:.025,.012,i%5?.06:.14,mat(i%5?0x868079:0xd3c6ad),Math.sin(a)*1.02,1.085,Math.cos(a)*1.02);o.rotation.y=a}

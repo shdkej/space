@@ -78,7 +78,7 @@ body:has(.reel-view[open]){overflow:hidden}
 .furniture .wood-front{left:35%;top:52.7%;width:11.1%;height:16.8%}
 .wood-front span{
   position:absolute;right:5%;bottom:6%;margin:0;
-  height:17%;width:auto;
+  height:14.34375%;width:auto;aspect-ratio:2/3;
 }
 .furniture .rail-front{left:56.5%;top:33.5%;width:14.4%;height:10.5%}
 .room-overview{min-height:100dvh;pointer-events:none}

@@ -18,5 +18,5 @@
 <section id="listPanel" class="sheet glass" hidden><div class="sheethead"><h2>지도 안의 장소</h2><button class="closepanel" aria-label="닫기">×</button></div><div id="filters"></div><div class="sortrow"><span id="listCount"></span><button id="sort">기본순</button></div><div id="cards"></div></section>
 <div class="maptools" aria-label="지도 조작"><div class="toolgroup glass"><button id="fit" aria-label="이 지역 전체 보기" title="이 지역 전체 보기"><i data-i="focus"></i></button><button id="tilt" aria-label="지도 기울기 전환" title="지도 기울기 전환">3D</button></div><div class="toolgroup glass"><button id="zoomIn" aria-label="확대">+</button><button id="zoomOut" aria-label="축소">−</button></div></div>
 <div id="tileMessage" role="status" hidden></div>
-</main><dialog id="modal"><div id="dialogBody"></div><button id="close" aria-label="닫기">×</button></dialog>
+</main><dialog id="modal" class="modal-layer" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div id="dialogBody" class="modal-surface"></div><button id="close" class="modal-close" aria-label="창 닫기">×</button></dialog>
 <script src="assets/leaflet.js"></script><script src="assets/maplibre-gl.js"></script><script src="spatial.js"></script><script src="import.js"></script><script src="app.js"></script></body></html>

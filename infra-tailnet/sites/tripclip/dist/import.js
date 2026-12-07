@@ -314,34 +314,28 @@
     }
     return [...records.entries()];
   }
-  const style=el('style');
-  style.textContent=`
-  #roam-import{box-sizing:border-box;padding:0;width:min(510px,calc(100vw - 28px));max-height:88dvh;border:1px solid #deded5;border-radius:18px;background:#fffefa;color:#282b27;box-shadow:0 25px 95px #17201740;font:14px/1.55 system-ui,sans-serif;z-index:9999}
-  #roam-import::backdrop{background:#141a1b65;backdrop-filter:blur(3px)}
-  #roam-import .ri-wrap{padding:24px}#roam-import header{position:static;background:none;height:auto;padding:0;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;border:0;box-shadow:none}
-  #roam-import h2{font:700 23px/1.4 system-ui,sans-serif;letter-spacing:-.07em;margin:0;color:#292d29}
-  #roam-import p{margin:8px 0 14px;color:#60655e;font-size:13px}
-  #roam-import label{display:block;font-size:13px;font-weight:650;margin:12px 0;color:#42483e}
-  #roam-import input:not([type=checkbox]),#roam-import textarea,#roam-import select{box-sizing:border-box;width:100%;border:1px solid #d2d5cc;border-radius:8px;padding:10px;background:white;color:#242823;font:inherit;margin:5px 0 0}
-  #roam-import textarea{resize:vertical;min-height:64px}#roam-import button{border:1px solid #d1d5cb;border-radius:8px;font:600 13px system-ui;padding:9px 13px;margin:4px 5px 3px 0;background:white;color:#343c36;cursor:pointer}
-  #roam-import button.ri-primary{background:#254d40;color:white;border-color:transparent}
-  #roam-import button:disabled{opacity:.55;cursor:wait}#roam-import header button{font-size:20px;line-height:1;border:0;background:transparent}
-  #roam-import .ri-result{border-top:1px solid #dedfd6;margin-top:16px;padding-top:7px}
-  #roam-import .ri-coords{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #roam-import .ri-list{max-height:31vh;overflow:auto;padding:5px 0}#roam-import .ri-list button{display:block;width:98%;text-align:left;white-space:normal;overflow-wrap:anywhere}
-  #roam-import details{margin:11px 0}#roam-import summary{cursor:pointer;color:#53665b}#roam-import .ri-status{min-height:1em;color:#804b30}`;
-  document.head.append(style);
   window.openImport=function(mode='link', initialURL=''){
-    document.querySelector('#roam-import')?.close();
-    const dialog=el('dialog'); dialog.id='roam-import';
+    const previous=document.querySelector('#roam-import');
+    if(previous){previous.close();previous.remove();}
+    const opener=document.activeElement;
+    const dialog=el('dialog'); dialog.id='roam-import';dialog.className='modal-layer';dialog.setAttribute('aria-modal','true');dialog.setAttribute('role','dialog');
     const wrap=el('div'), head=el('header'), title=el('h2'), body=el('div'), status=el('p');
-    wrap.className='ri-wrap';status.className='ri-status';status.setAttribute('role','status');
+    wrap.className='ri-wrap modal-surface';status.className='ri-status';status.setAttribute('role','status');
     title.id='ri-title';dialog.setAttribute('aria-labelledby',title.id);
-    const close=button('×',()=>dialog.close()); close.setAttribute('aria-label','닫기');
-    head.append(title,close);wrap.append(head,body,status);dialog.append(wrap);document.body.append(dialog);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
-    function view(name){body.replaceChildren();status.textContent='';title.textContent=name;}
+    const close=button('×',()=>dialog.close()); close.className='modal-close';
+    head.append(title);wrap.append(head,body,status);dialog.append(wrap,close);document.body.append(dialog);
+    dialog.addEventListener('close',()=>{
+      dialog.remove();
+      if(!document.querySelector('dialog[open]')){
+        const target=opener?.isConnected&&opener.getClientRects().length&&opener!==document.body?opener:document.getElementById('integrate');
+        target?.focus({preventScroll:true});
+      }
+    },{once:true});
+    dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+    function view(name){
+      body.replaceChildren();status.textContent='';title.textContent=name;
+      close.setAttribute('aria-label',name+' 닫기');
+    }
     function archive(){
       view(titles[mode]);
       const instagram=mode==='instagram';

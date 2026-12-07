@@ -115,13 +115,20 @@ $('sort').onclick=()=>{sort=!sort;$('sort').textContent=sort?'이름순':'기본
 
 function show(html,detail=false){
   const modal=$('modal');modal.classList.toggle('place-detail',detail);
-  $('dialogBody').innerHTML=html;modal.showModal();
+  const opener=document.activeElement;
+  const body=$('dialogBody');body.innerHTML=html;
+  const title=body.querySelector('h2');title.id='modalTitle';title.tabIndex=-1;
+  $('close').setAttribute('aria-label',title.textContent+' 닫기');
+  modal.addEventListener('close',()=>{
+    if(!document.querySelector('dialog[open]')){
+      const target=opener?.isConnected&&opener.getClientRects().length?opener:$('chooseCity');
+      target.focus({preventScroll:true});
+    }
+  },{once:true});
+  modal.showModal();title.focus({preventScroll:true});
 }
 $('close').onclick=()=>$('modal').close();
-$('modal').onclick=e=>{if(e.target===$('modal')){
-  const r=$('modal').getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('modal').close();
-}};
+$('modal').onclick=event=>{if(event.target===$('modal'))$('modal').close()};
 function details(p){
   const urls=[...new Set([p.url,...(p.urls||[])].filter(Boolean))];
   const links=urls.flatMap((u,i)=>{

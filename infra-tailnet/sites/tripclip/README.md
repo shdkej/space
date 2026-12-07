@@ -19,3 +19,5 @@ MapLibre GL과 Leaflet의 라이선스는 dist/assets에 있다. 지도 데이�
 ## Space 배포와 복구
 
 운영 소스는 `shdkej/space`의 `infra-tailnet/sites/tripclip/`이다. GitHub Actions의 공개 AWS 정적 사이트 경로와 분리했다. Space main의 전체 SHA를 지정하여 기존 Tailscale Serve HTTPS 주소에 배포한다. 사용자 systemd 서비스는 loopback에서 해당 리비전의 정적 파일만 제공한다. 배포 스크립트가 기존 전용 경로, Funnel 상태, 원격 SHA와 내용을 점검하고 실패 시 이전 상태를 복구한다. 운영 명령과 롤백은 [배포 절차](ops/README.md)를 따른다. 기존 GPT Sites나 이전 로컬 미리보기는 배포 입력으로 쓰지 않는다.
+
+장소 상세·기록 가져오기·링크 분석은 공통 유리 모달을 사용한다. 디자인 시스템의 흰색 44% 표면과 18px 블러, 지도 뒤 장면의 5px 블러를 적용하고 닫기 버튼은 화면 하단 중앙에 둔다. 투명도 줄이기 설정이나 배경 블러 미지원 환경에서는 읽을 면을 불투명하게 표시한다.

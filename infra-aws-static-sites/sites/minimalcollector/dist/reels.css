@@ -76,6 +76,10 @@ body:has(.reel-view[open]){overflow:hidden}
   border:0;
 }
 .furniture .wood-front{left:35%;top:52.7%;width:11.1%;height:16.8%}
+.wood-front span{
+  position:absolute;right:5%;bottom:6%;margin:0;
+  height:17%;width:auto;
+}
 .furniture .rail-front{left:56.5%;top:33.5%;width:14.4%;height:10.5%}
 .room-overview{min-height:100dvh;pointer-events:none}
 .room-overview h1{position:absolute;bottom:5vh;left:5vw;margin:0;font:500 clamp(26px,3.3vw,46px)/1.15 "Batang",serif;letter-spacing:-.06em;color:#fffaf1;text-shadow:0 1px 8px #352412b3}

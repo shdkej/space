@@ -92,3 +92,18 @@ body:has(.reel-view[open]){overflow:hidden}
 }
 .room-header{pointer-events:none}
 .room-header a{pointer-events:auto}
+
+/* Keep the right wall in view when the photograph is cropped horizontally. */
+.room[data-view="overview"] .workroom-frame{left:auto;right:0;transform:translateY(-50%)}
+.wall-sheets{position:absolute;left:84%;right:3%;top:37%;display:flex;align-items:center;justify-content:space-around;transform:skewY(-7deg)}
+.furniture .wall-sheets a{position:relative;flex:1;min-width:0;min-height:44px}
+.wall-sheets img{display:block;width:auto;height:clamp(31px,7dvh,84px);max-width:92%;object-fit:contain;filter:sepia(.18) brightness(.87) drop-shadow(1px 1px 1px #432d1f77)}
+.wall-sheets a:focus-visible img,.wall-sheets a:hover img{filter:sepia(.08) brightness(.98) drop-shadow(1px 2px 2px #432d1f88)}
+@media(max-aspect-ratio:1/1){
+  .wall-sheets{left:84.5%;right:1%;top:39%}
+}
+@media(max-width:650px) and (max-aspect-ratio:1/1){
+  .wall-sheets{flex-direction:column;left:86%;right:3%;gap:2px}
+  .furniture .wall-sheets a{width:max(100%,44px)}
+  .wall-sheets img{height:clamp(27px,4.8dvh,42px)}
+}

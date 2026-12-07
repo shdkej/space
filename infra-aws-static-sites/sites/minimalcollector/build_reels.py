@@ -56,3 +56,19 @@ write_page(DIST / "workroom.html", "작업실 · Minimal Collector", '<p><a href
 write_page(DIST / "studio.html", "서랍 · Minimal Collector", listing)
 write_page(DIST / "reels.html", "미니멀 모으기 · Minimal Collector", listing)
 (DIST / "collection.js").write_text("const episodes = " + json.dumps(episodes, ensure_ascii=False, indent=2) + ";\n")
+
+guides = {
+    "brand": ("브랜드 아이덴티티", "미니멀모음의 미션과 가치, 페르소나, 말투와 핵심 어휘, 로고와 색상"),
+    "design": ("디자인 시스템", "Spatial Type의 세 원칙인 공간감, 정보의 위계, 자연 요소와 모달·버튼 적용 사례"),
+}
+for slug, (title, description) in guides.items():
+    other = next(key for key in guides if key != slug)
+    (DIST / "guides" / f"{slug}.html").write_text(f"""<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title} · Minimal Collector</title>
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="guide.css">
+</head><body><header><nav aria-label="둘러보기"><a href="../workroom.html">← 작업실</a>
+<a href="{other}.html">{guides[other][0]} →</a></nav></header>
+<main><h1>{title}</h1><img src="{slug}.png" alt="{description}"></main></body></html>
+""")

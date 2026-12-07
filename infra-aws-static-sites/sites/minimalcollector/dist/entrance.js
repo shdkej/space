@@ -257,7 +257,7 @@ dismissOnBackdrop(reelView, closeReel, [
 ]);
 reelView.querySelector('.reel-close').onclick = closeReel;
 reelView.addEventListener('cancel', e => { e.preventDefault(); closeReel(); });
-for (const link of document.querySelectorAll('.threshold, .enter, .room-header a, .furniture a')) {
+for (const link of document.querySelectorAll('.threshold, .enter, .room-header a, .wood-front, .rail-front')) {
   link.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();

@@ -1,0 +1,15 @@
+[Unit]
+Description=Tripclip private static site
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 19246 --bind 127.0.0.1 --directory %h/.local/share/tripclip/current/dist
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+UMask=0077
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=default.target

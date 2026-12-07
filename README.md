@@ -25,6 +25,8 @@
 
 Status 웹은 독립 [Status 대시보드 저장소](https://github.com/shdkej/status-dashboard)에서 빌드합니다. Space가 `sites/status/release.json`에 고정된 버전을 배포합니다. [정적 사이트 README](infra-aws-static-sites/README.md)에서 릴리스 승격과 롤백 방법을 확인할 수 있습니다.
 
+Tripclip은 테일넷 전용 정적 웹앱이다. 정본과 배포 스크립트는 [infra-tailnet/sites/tripclip](infra-tailnet/sites/tripclip/README.md)에 있으며, 검증된 Space main 리비전을 기존 Tailscale Serve 경로에 배포한다.
+
 ## 2. Lambda — 독립 서비스 코드, Space는 인프라 배포
 
 새 Lambda의 시작 위치는 `/home/ubuntu/workspace/services/<service>/`입니다. 서비스 저장소에는 handler, 의존성 정의, 테스트, artifact 생성 명령, README를 둡니다. 빌드 결과는 immutable version/S3 object 같은 배포 가능한 artifact로 만들고, Space Terraform은 그 artifact의 버전을 입력으로 받아 IAM과 Lambda endpoint를 갱신합니다.

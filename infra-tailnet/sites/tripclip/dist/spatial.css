@@ -1,0 +1,56 @@
+:root{
+ --paper:#fcfbf8;--ink:#232824;--soft:#636961;--rule:#dddfd7;--red:#315844;
+ --desk-light:#fffdf6;--pin:#ab452c;--glass:rgba(255,255,251,.92)
+}
+body{background:var(--paper);color:var(--ink)}
+.mast{background:transparent}
+.brand span{background:#354e3e}.brand{letter-spacing:-1.6px}
+main.frame{padding-top:0}
+.capture{
+ isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;
+ min-height:clamp(300px,28vw,415px);overflow:visible;border-radius:0;color:var(--ink);
+ background:radial-gradient(ellipse at 76% 66%,#e9e4d84d,transparent 53%);
+}
+.capture-copy{grid-column:1;grid-row:1;z-index:2;padding:32px 0 40px;pointer-events:none}
+.capture-copy h1{font-weight:720;font-size:clamp(42px,4.5vw,73px);line-height:1.12;letter-spacing:-.075em}
+.capture-copy h1 span{color:var(--pin)}
+.capture-copy>p{color:var(--soft);font-size:clamp(15px,1.1vw,18px);margin:14px 0 25px;word-break:keep-all}
+#quick{max-width:540px;position:relative;pointer-events:auto;background:#fff;border:1px solid #c7ccc1;
+ box-shadow:0 1px 2px #292d2014,0 9px 20px -14px #29362788;border-radius:9px}
+#quick:focus-within{outline:2px solid #637e67;outline-offset:2px}
+#quick input{color:var(--ink);padding:8px 0}#quick button{color:#fff;background:#35523f;padding:11px 18px}
+.atlas-object{position:relative;grid-column:2;grid-row:1;width:100%;aspect-ratio:1.54;align-self:center;margin:0;padding:0;perspective:850px;
+ background:none;border:0;outline-offset:-8px;touch-action:manipulation}
+.atlas-object img{height:100%;width:100%;object-fit:contain;position:absolute;inset:0;transform-origin:48% 60%;
+ transform:translateY(0) rotateX(0deg);transition:transform 260ms ease}
+.atlas-caption{position:absolute;bottom:10%;right:9%;display:flex;align-items:center;gap:5px;
+ padding:5px 9px;border-radius:20px;background:var(--glass);border:1px solid #d9dcd1;
+ font:600 12px var(--sans);color:#3d4f3f;box-shadow:0 2px 4px #25312216,0 7px 14px -8px #2637214d}
+.atlas-caption svg{width:14px;height:14px}
+.atlas-object:hover{filter:none}
+@media(hover:hover){.atlas-object:hover img{transform:translateY(-4px) rotateX(4deg) rotateZ(-1deg)}}
+.collection{border-top:1px solid var(--rule);padding-top:24px;margin-top:0}
+.sample{box-shadow:0 3px 8px -7px #373b2c;transition:transform .18s ease}
+@media(hover:hover){.sample:hover{transform:translateY(-3px)}}
+#modal,#roam-import{background:var(--glass)!important;color:var(--ink);border:1px solid #ffffffe6!important;
+ box-shadow:0 25px 65px #1d271f42,0 3px 8px #1d271f19!important}
+dialog[open]::backdrop{background:#303a303e!important;backdrop-filter:blur(5px)}
+dialog[open]{animation:object-in 180ms ease-out}
+@keyframes object-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@media(max-width:780px){
+ .capture{grid-template-columns:1.13fr 1fr;min-height:265px}
+ .capture-copy h1{font-size:42px}
+ #quick{gap:6px}#quick input{font-size:14px}
+}
+@media(max-width:600px){
+ .capture{grid-template-columns:1fr;grid-template-rows:auto auto;gap:0;min-height:0;padding-top:14px;
+ background:radial-gradient(ellipse at 60% 76%,#ece6d759,transparent 60%)}
+ .capture-copy{grid-row:1;grid-column:1;padding:10px 0 0}
+ .capture-copy h1{font-size:38px}
+ .capture-copy>p{margin:8px 0 13px;font-size:14px}
+ .atlas-object{grid-row:2;grid-column:1;width:min(100%,350px);height:170px;justify-self:center;aspect-ratio:auto}
+ .atlas-object img{transform:scale(1.10)}.atlas-caption{bottom:6%;right:5%}
+ #quick{padding:5px 5px 5px 10px}#quick button{padding:9px 12px}
+ .collection{padding-top:18px}
+}
+@media(prefers-reduced-motion:reduce){.atlas-object img,.sample{transition:none}.atlas-object:hover img,.sample:hover{transform:none}dialog[open]{animation:none}}

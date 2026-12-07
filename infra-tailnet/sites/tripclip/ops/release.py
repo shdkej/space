@@ -170,7 +170,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="Export, package and validate without changing production.")
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
-    repo = args.repo
+    repo = Path(run("git", "-C", args.repo, "rev-parse", "--show-toplevel").decode().strip())
     url = origin()
     if args.revision == "previous" and args.check:
         parser.error("Use an explicit SHA to check the release.")

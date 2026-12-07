@@ -1,8 +1,43 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>디자인 시스템 · Minimal Collector</title>
-<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="guide.css">
-</head><body><header><nav aria-label="둘러보기"><a href="../workroom.html">← 작업실</a>
-<a href="brand.html">브랜드 아이덴티티 →</a></nav></header>
-<main><h1>디자인 시스템</h1><img src="design.png" alt="Spatial Type의 세 원칙인 공간감, 정보의 위계, 자연 요소와 모달·버튼 적용 사례"></main></body></html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>디자인 시스템 · Minimal Collector</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="system/design.css">
+</head>
+<body>
+  <main>
+    <header><a href="../workroom.html">← 작업실</a><a href="brand.html">브랜드 아이덴티티 →</a></header>
+    <div class="heading">
+      <h1>디자인 시스템</h1>
+      <label class="switch"><input id="theme" type="checkbox" role="switch"><span class="track"></span>다크 모드</label>
+    </div>
+    <nav class="examples" aria-label="예시 선택"><button data-case="paper" aria-pressed="true">한 장의 종이</button></nav>
+    <section id="stage" data-case="paper" aria-labelledby="scene-title">
+      <canvas hidden aria-hidden="true"></canvas>
+      <div class="paper" aria-hidden="true"></div>
+      <div class="mast"><b id="brand">Sam Samuel</b><span id="meta">Spatial Type</span></div>
+      <article>
+        <small id="tag">형태 연구 / 종이</small>
+        <h2 id="scene-title">한 장의 종이</h2>
+        <p id="description">하나의 면이 비틀리며 안쪽과 바깥쪽을 잇는다.</p>
+        <button id="action">작품 보기</button>
+      </article>
+      <div class="scene-controls">
+        <label id="paper-angle">작품 각도 <input type="range" min="0" max="35" value="0" aria-label="작품 각도"></label>
+        <button hidden id="power" aria-pressed="true">조명 켜짐</button>
+      </div>
+    </section>
+    <p id="lighting-note" hidden></p>
+    <section id="buttons">
+      <h3>버튼 조명 비교</h3>
+      <table><thead><tr><td></td><th scope="col">조명 끔</th><th scope="col">조명 켬</th></tr></thead><tbody></tbody></table>
+    </section>
+    <details class="principles"><summary>Spatial Type 디자인 원칙과 규격</summary><img src="design.png" width="1440" height="2140" loading="lazy" alt="Spatial Type의 세 원칙인 공간감, 정보의 위계, 자연 요소와 모달·버튼·활자 적용 사례"></details>
+    <noscript><p>테마 전환과 작품 조작에는 자바스크립트가 필요합니다. 디자인 원칙과 규격은 위에서 펼쳐 볼 수 있습니다.</p></noscript>
+  </main>
+  <dialog aria-labelledby="dialog-title"><small id="dialog-label"></small><h3 id="dialog-title"></h3><p id="dialog-body"></p><form method="dialog"><button autofocus>닫기</button></form></dialog>
+  <script type="module" src="system/design.js"></script>
+</body></html>

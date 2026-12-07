@@ -167,10 +167,7 @@ action.onclick = () => {
   dialog.showModal();
 };
 dialog.onclose = () => action.focus({preventScroll:true});
-dialog.onclick = e => { if (e.target === dialog && !e.target.closest('form')) {
-  const r=dialog.getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dialog.close();
-} };
+dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 new ResizeObserver(() => { if (studio && !canvas.hidden) studio.resize(); }).observe(stage);
 setInterval(refreshTimer, 250);
 setAngle();

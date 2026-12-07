@@ -68,12 +68,12 @@ body:has(.reel-view[open]){overflow:hidden}
 .furniture a:focus-visible{outline:2px solid #fff}
 .furniture span{
   place-self:start end;margin:clamp(3px,.5vw,8px) clamp(3px,.4vw,7px) 0 0;
-  padding:1px 3px;white-space:nowrap;
-  font:600 clamp(8px,.72vw,10px)/1.22 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  letter-spacing:.02em;color:#232222;
+  width:clamp(18px,1.7vw,25px);aspect-ratio:9/16;
+  padding:1px 0 0 1px;text-align:left;white-space:nowrap;
+  font:500 clamp(2.35px,.22vw,3.4px)/1.1 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  letter-spacing:0;color:#252525;
   background:#bbb7b1 url(nameplate-metal.webp) center/100% 100% no-repeat;
-  border:1px solid;border-color:#d1ccc5 #77736d #716d68 #c9c5bd;
-  text-shadow:0 .5px #ffffff60;
+  border:0;
 }
 .furniture .wood-front{left:35%;top:52.7%;width:11.1%;height:16.8%}
 .furniture .rail-front{left:56.5%;top:33.5%;width:14.4%;height:10.5%}

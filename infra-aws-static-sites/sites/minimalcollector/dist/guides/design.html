@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>디자인 시스템 · Minimal Collector</title>
   <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="system/design.css">
+  <link rel="stylesheet" href="system/design.css?v=2">
+  <link rel="stylesheet" href="system/lighting-buttons.css">
 </head>
 <body>
   <main>
@@ -14,6 +15,7 @@
       <h1>디자인 시스템</h1>
       <label class="switch"><input id="theme" type="checkbox" role="switch"><span class="track"></span>다크 모드</label>
     </div>
+    <div class="section-links"><a href="#spatial">Spatial Type 규격</a><a href="#buttons">버튼 규격</a></div>
     <nav class="examples" aria-label="예시 선택"><button data-case="paper" aria-pressed="true">한 장의 종이</button></nav>
     <section id="stage" data-case="paper" aria-labelledby="scene-title">
       <canvas hidden aria-hidden="true"></canvas>
@@ -34,10 +36,19 @@
     <section id="buttons">
       <h3>버튼 조명 비교</h3>
       <table><thead><tr><td></td><th scope="col">조명 끔</th><th scope="col">조명 켬</th></tr></thead><tbody></tbody></table>
+      <div class="recipe">
+        <div class="recipe-head"><h3>버튼 구현 규격</h3><label>사례 <select id="variant"></select></label></div>
+        <p id="recipe-note"></p><dl id="recipe-props"></dl>
+        <div class="specimens" id="specimens"></div>
+        <details class="code"><summary>HTML과 CSS로 재현하기</summary>
+          <pre><code id="snippet"></code></pre>
+          <p><a href="system/lighting-buttons.css" download="lighting-buttons.css">공통 CSS 다운로드</a> · <button type="button" id="download-demo">이 버튼의 HTML 예제 다운로드</button></p>
+        </details>
+      </div>
     </section>
-    <details class="principles"><summary>Spatial Type 디자인 원칙과 규격</summary><img src="design.png" width="1440" height="2140" loading="lazy" alt="Spatial Type의 세 원칙인 공간감, 정보의 위계, 자연 요소와 모달·버튼·활자 적용 사례"></details>
+    <details id="spatial" class="principles"><summary>Spatial Type 디자인 원칙과 규격</summary><img id="spatial-sheet" src="design.png" width="1440" height="2140" loading="lazy" alt="Spatial Type의 세 원칙인 공간감, 정보의 위계, 자연 요소와 모달·버튼·활자 적용 사례"></details>
     <noscript><p>테마 전환과 작품 조작에는 자바스크립트가 필요합니다. 디자인 원칙과 규격은 위에서 펼쳐 볼 수 있습니다.</p></noscript>
   </main>
   <dialog aria-labelledby="dialog-title"><div class="glass"><small id="dialog-label"></small><h3 id="dialog-title"></h3><p id="dialog-body"></p></div><form method="dialog"><button aria-label="작품 정보 닫기" autofocus>×</button></form></dialog>
-  <script type="module" src="system/design.js"></script>
+  <script type="module" src="system/design.js?v=2"></script>
 </body></html>

@@ -1,6 +1,6 @@
 const byId = id => document.getElementById(id);
 const asset = name => new URL(name, import.meta.url).href;
-const cases = await (await fetch(asset('cases.json'))).json();
+const cases = await (await fetch(asset('cases.json?v=2'))).json();
 const paper = {
   id: 'paper', label: '한 장의 종이', title: '한 장의 종이', brand: 'Sam Samuel',
   meta: 'Spatial Type', tag: '형태 연구 / 종이', action: '작품 보기',
@@ -40,10 +40,42 @@ function updateURL() {
   url.searchParams.set('case', selected.id);
   history.replaceState(null, '', url);
 }
-function buttonSkin(element, id, states) {
-  for (const state of states) {
-    element.style.setProperty('--' + state, 'url("' + asset('softkeys/' + id + '-' + state + '.png') + '")');
+function buttonVariant(element, id, enabled) {
+  element.classList.add('lighting-button');
+  element.dataset.light = id;
+  element.dataset.lit = String(enabled);
+}
+function showRecipe(c) {
+  byId('variant').value = c.id;
+  byId('recipe-note').textContent = c.button;
+  const props = byId('recipe-props');
+  props.replaceChildren();
+  const hex = '#' + c.tint.split(',').map(v => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+  for (const [key,value] of [['크기','최소 148 × 48px'],['모서리',c.radius],['광원색',hex],['표면 효과',c.effect]]) {
+    const term = document.createElement('dt');
+    const desc = document.createElement('dd');
+    term.textContent = key;
+    desc.textContent = value;
+    props.append(term,desc);
   }
+  const specimens = byId('specimens');
+  specimens.replaceChildren();
+  for (const [name,state] of [['기본','default'],['호버','hover'],['포커스','focus'],['누름','pressed'],['비활성','disabled']]) {
+    const figure = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    caption.textContent = name;
+    const face = document.createElement('button');
+    face.type = 'button';
+    face.tabIndex = -1;
+    face.setAttribute('aria-hidden','true');
+    face.dataset.state = state;
+    face.disabled = state === 'disabled';
+    buttonVariant(face, c.id, true);
+    face.textContent = c.action;
+    figure.append(caption,face);
+    specimens.append(figure);
+  }
+  byId('snippet').textContent = '<link rel="stylesheet" href="lighting-buttons.css">\n<button type="button" class="lighting-button" data-light="' + c.id + '" data-lit="true">' + c.action + '</button>';
 }
 function setAngle() {
   const frame = Number(angleInput.value);
@@ -72,14 +104,15 @@ function spinRecord() {
 }
 async function renderScene() {
   const isPaper = selected.id === 'paper';
-  stage.classList.toggle('lit', lit && !isPaper);
+  if (isPaper) { action.classList.remove('lighting-button'); delete action.dataset.light; delete action.dataset.lit; }
+  else buttonVariant(action, selected.id, lit);
   paperImage.hidden = !isPaper;
   byId('paper-angle').hidden = !isPaper;
   byId('power').hidden = isPaper;
   byId('power').setAttribute('aria-pressed', String(lit));
   byId('power').textContent = lit ? '조명 켜짐' : '조명 꺼짐';
   if (isPaper) { canvas.hidden = fallback.hidden = true; return; }
-  if (!studioPromise) studioPromise = import('./scene.js').then(m => m.studio(canvas)).catch(() => null);
+  if (!studioPromise) studioPromise = import('./scene.js?v=2').then(m => m.studio(canvas)).catch(() => null);
   studio = await studioPromise;
   if (selected.id === 'paper') return;
   canvas.hidden = !studio;
@@ -93,10 +126,10 @@ async function renderScene() {
   }
   stage.dataset.renderer = studio ? 'three' : 'still';
 }
-function applyTheme() {
+function syncThemeUI() {
+  byId('spatial-sheet').src = theme === 'dark' ? asset('spatial-dark.png') : 'design.png';
   document.documentElement.dataset.theme = theme;
   byId('theme').checked = theme === 'dark';
-  renderScene();
 }
 function select(c) {
   if (selected.id !== c.id) { spin = false; cancelAnimationFrame(animation); }
@@ -108,7 +141,7 @@ function select(c) {
   action.textContent = c.action;
   byId('lighting-note').hidden = c === paper;
   byId('lighting-note').textContent = c.button || '';
-  if (c !== paper) buttonSkin(stage, c.id, ['off','on','hover','pressed']);
+  if (c !== paper) showRecipe(c);
   for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.case === c.id));
   refreshTimer();
   renderScene();
@@ -129,7 +162,7 @@ for (const c of cases) {
   for (const state of ['off','on']) {
     const face = document.createElement('span');
     face.className = 'sample ' + state;
-    buttonSkin(face, c.id, [state]);
+    buttonVariant(face, c.id, state === 'on');
     face.textContent = c.action;
     row.insertCell().append(face);
   }
@@ -137,7 +170,8 @@ for (const c of cases) {
 byId('theme').onchange = e => {
   theme = e.target.checked ? 'dark' : 'light';
   try { localStorage.setItem('mc-guide-theme', theme); } catch {}
-  applyTheme();
+  syncThemeUI();
+  renderScene();
   updateURL();
 };
 byId('power').onclick = () => { lit = !lit; renderScene(); };
@@ -171,6 +205,28 @@ dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
 new ResizeObserver(() => { if (studio && !canvas.hidden) studio.resize(); }).observe(stage);
 setInterval(refreshTimer, 250);
 setAngle();
-document.documentElement.dataset.theme = theme;
-byId('theme').checked = theme === 'dark';
+for (const c of cases) byId('variant').add(new Option(c.name,c.id));
+byId('variant').onchange = e => showRecipe(cases.find(c => c.id === e.target.value));
+byId('download-demo').onclick = async () => {
+  const c = cases.find(c => c.id === byId('variant').value);
+  const css = await (await fetch(asset('lighting-buttons.css'))).text();
+  const sample = '<button type="button" class="lighting-button" data-light="' + c.id + '" data-lit="true">' + c.action + '</button>';
+  const html = '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + c.name + ' 버튼</title><style>' + css + '\nbody{background:'+(theme==='dark'?'#181818':'white')+';font:16px/1.5 system-ui;padding:48px;--focus-ring:'+(theme==='dark'?'white':'black')+'}</style>' + sample + '</html>';
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+  link.download = 'mimo-' + c.id + '-button.html';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+action.onpointermove = e => {
+  const r = action.getBoundingClientRect();
+  action.style.setProperty('--pointer-x', (e.clientX - r.left) * 100 / r.width + '%');
+};
+function revealSection() {
+  if (location.hash === '#spatial') byId('spatial').open = true;
+}
+window.addEventListener('hashchange', revealSection);
+revealSection();
+showRecipe(cases[0]);
+syncThemeUI();
 select(selected);

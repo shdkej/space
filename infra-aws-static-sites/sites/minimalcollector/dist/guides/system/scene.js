@@ -16,9 +16,22 @@ export function studio(canvas){
   while(art.children.length){const o=art.children[0];art.remove(o);o.traverse(n=>{n.geometry?.dispose();n.material?.alphaMap?.dispose();n.material?.dispose();n.shadow?.map?.dispose()})}
   mode=id;on=lit;disc=null;const background=day?0xffffff:0x000000;scene.background=new T.Color(background);scene.fog=new T.FogExp2(background,day?.055:.065);
   art.add(new T.HemisphereLight(day?0xffffff:0xc5c9d0,day?0xd5cfc5:0x827971,day?2.7:lit?.53:.48));const fill=new T.DirectionalLight(0xffedde,.8);fill.position.set(-2,5,5);art.add(fill);
-  // A white cyclorama receives only neutral shadow; colored lights illuminate the objects.
-  const ground = day ? new T.ShadowMaterial({color:0x000000,opacity:.18}) : new T.MeshBasicMaterial({color:0x000000});
-  const floor=box(80,.15,80,ground,0,-.08,0);floor.castShadow=false;
+  // Fade the dark floor into the black canvas while allowing it to receive local light and shadow.
+  if(day){
+   const floor=box(80,.15,80,new T.ShadowMaterial({color:0,opacity:.18}),0,-.08,0);
+   floor.castShadow=false;
+  }else{
+   const falloff=document.createElement('canvas');falloff.width=falloff.height=256;
+   const ctx=falloff.getContext('2d');
+   const gradient=ctx.createRadialGradient(128,128,0,128,128,128);
+   gradient.addColorStop(0,'#fff');gradient.addColorStop(.36,'#ddd');
+   gradient.addColorStop(.7,'#555');gradient.addColorStop(1,'#000');
+   ctx.fillStyle=gradient;ctx.fillRect(0,0,256,256);
+   const floorMat=mat(0x454341,0,.96);
+   floorMat.alphaMap=new T.CanvasTexture(falloff);floorMat.transparent=true;floorMat.depthWrite=false;
+   const floor=mesh(new T.PlaneGeometry(14,10),floorMat,0,-.004,0);
+   floor.rotation.x=-Math.PI/2;floor.castShadow=false;floor.renderOrder=-1;
+  }
   if(day){
    const c=document.createElement('canvas');c.width=c.height=128;
    const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);

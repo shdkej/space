@@ -79,7 +79,7 @@ async function renderScene() {
   byId('power').setAttribute('aria-pressed', String(lit));
   byId('power').textContent = lit ? '조명 켜짐' : '조명 꺼짐';
   if (isPaper) { canvas.hidden = fallback.hidden = true; return; }
-  if (!studioPromise) studioPromise = import('./scene.js?v=5').then(m => m.studio(canvas)).catch(() => null);
+  if (!studioPromise) studioPromise = import('./scene.js?v=6').then(m => m.studio(canvas)).catch(() => null);
   studio = await studioPromise;
   if (selected.id === 'paper') return;
   canvas.hidden = !studio;
@@ -94,7 +94,7 @@ async function renderScene() {
   stage.dataset.renderer = studio ? 'three' : 'still';
 }
 function syncThemeUI() {
-  byId('spatial-sheet').src = theme === 'dark' ? asset('spatial-dark.png?v=5') : 'design.png?v=4';
+  byId('spatial-sheet').src = theme === 'dark' ? asset('spatial-dark.png?v=6') : 'design.png?v=4';
   document.documentElement.dataset.theme = theme;
   byId('theme').checked = theme === 'dark';
 }

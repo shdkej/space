@@ -104,3 +104,10 @@ document.addEventListener('tripclip-history-import',e=>{
   input.files=transfer.files;
   input.dispatchEvent(new Event('change'));
 });
+
+document.addEventListener('tripclip-show-places',()=>{
+  demo=false;
+  selectCity(personalCity());
+  mode(false);
+  document.querySelector('.collection').scrollIntoView({block:'start'});
+});

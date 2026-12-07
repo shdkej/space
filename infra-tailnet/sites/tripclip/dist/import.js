@@ -359,17 +359,17 @@
           const selectAll=button('전체 선택',()=>{const all=selected.size!==rows.length;selected.clear();if(all)rows.forEach(([url])=>selected.add(url));for(const box of list.querySelectorAll('input'))box.checked=all;selectAll.textContent=all?'전체 선택 해제':'전체 선택';status.textContent=selected.size+'개 선택';});
           const run=button('선택한 링크에서 장소 저장',async()=>{
             if(!selected.size){status.textContent='가져올 링크를 먼저 선택하세요.';return;}
-            const queue=[...selected];const pending=[];let saved=0;const failed=[];
+            const queue=[...selected];const pending=[];let saved=0,alreadySaved=0;const failed=[];
             view('여행 기록에서 장소 찾기');body.append(button('가져오기 중단',()=>dialog.close()));
             for(let i=0;i<queue.length&&dialog.open;i++){
               const url=queue[i];status.textContent=(i+1)+' / '+queue.length+' 링크를 확인하고 있어요…';
               try{
                 const items=await extract(url,'',()=>dialog.open);if(!items.length){failed.push(url);continue;}
                 const result=await resolveAndSave(url,items);
-                saved+=result.saved;for(const item of result.pending)pending.push({...item,url});
+                saved+=result.saved;alreadySaved+=result.alreadySaved;for(const item of result.pending)pending.push({...item,url});
               }catch{failed.push(url);}
             }
-            if(dialog.open)summary(saved,pending,failed);
+            if(dialog.open)summary(saved,pending,failed,alreadySaved);
           },true);
           const caption=el('p','선택한 공개 링크만 Jina Reader에서 읽습니다. 링크를 하나씩 확인하며 창을 닫으면 처리가 중단됩니다.');
           list.before(caption,selectAll,run);
@@ -404,7 +404,7 @@
           if(!analyze.isConnected||!dialog.open)return;
           if(!arr.length)throw Error('empty');
           const result=await resolveAndSave(safe,arr);
-          if(dialog.open&&analyze.isConnected)summary(result.saved,result.pending.map(item=>({...item,url:safe})),[]);
+          if(dialog.open&&analyze.isConnected)summary(result.saved,result.pending.map(item=>({...item,url:safe})),[],result.alreadySaved);
         }catch{
           if(!analyze.isConnected)return;
           analyze.disabled=false;paste.open=true;status.textContent='장소를 찾지 못했어요. 본문을 붙여넣거나 장소를 직접 입력해 주세요.';
@@ -416,7 +416,7 @@
       if(mode!=='link')body.append(button('기록으로 돌아가기',archive));
     }
     async function resolveAndSave(url,items){
-      const pending=[],stored=new Set();let saved=0,lookupAvailable=true,step=0;
+      const pending=[],stored=new Set();let saved=0,alreadySaved=0,lookupAvailable=true,step=0;
       for(const item of [...items].sort((a,b)=>Number(!!b.verified)-Number(!!a.verified))){
         if(!dialog.open)break;
         let resolved=item.verified?item:null;
@@ -430,20 +430,25 @@
         if(stored.has(key))continue;
         try{
           const result=await window.savePlace({name:resolved.name,city:resolved.city,country:resolved.country,lat:resolved.lat,lng:resolved.lng,tip:resolved.tip||'',url,urls:resolved.detailURL?[url,resolved.detailURL]:[url],category:resolved.category||'명소',source:sourceOf(url)});
-          stored.add(key);if(result!==false)saved++;
+          stored.add(key);if(result===false)alreadySaved++;else saved++;
         }catch{pending.push(resolved);}
       }
-      return {saved,pending};
+      return {saved,pending,alreadySaved};
     }
-    function summary(saved,pending,failed){
+    function showPlaces(){
+      dialog.close();
+      document.dispatchEvent(new Event('tripclip-show-places'));
+    }
+    function summary(saved,pending,failed,alreadySaved=0){
       view('가져오기 결과');
       body.append(el('p','지도에 저장한 장소 '+saved+'개 · 위치 확인이 필요한 후보 '+pending.length+'개'));
+      if(alreadySaved)body.append(el('p','이미 저장한 장소 '+alreadySaved+'곳은 한 번만 표시합니다.'));
       if(pending.length)body.append(button('후보 위치 확인',()=>review(pending[0].url,pending),true));
       if(failed.length){
         body.append(el('p','본문에서 장소를 찾기 어려운 링크 '+failed.length+'개'));
         for(const url of failed)body.append(button(new URL(url).hostname+' · 본문 입력',()=>link(url)));
       }
-      body.append(button('지도로 돌아가기',()=>dialog.close(),!pending.length));
+      body.append(button('지도에서 보기',showPlaces,!pending.length));
       if(mode!=='link')body.append(button('다른 기록 선택',archive));
     }
     function review(url,items){
@@ -479,15 +484,15 @@
         });
         const advance=()=>{index++;if(index<items.length)edit();else{
           view(saved?'장소를 저장했어요':'확인을 마쳤어요');
-          body.append(el('p',saved+'개 장소를 지도에 저장했어요.'),button('지도로 돌아가기',()=>dialog.close(),true));
+          body.append(el('p',saved+'개 장소를 지도에 저장했어요.'),button('지도에서 보기',showPlaces,true));
           if(mode!=='link')body.append(button('다른 기록 선택',archive));
         }};
         const save=button('지도에 저장',async()=>{
           const point=coordinates(lat.input.value,lng.input.value);
           if(!name.input.value.trim()||!city.input.value.trim()||!point){status.textContent='장소 이름과 도시를 입력하고 위치를 선택해 주세요.';if(!point)details.open=true;return;}
           save.disabled=true;try{
-            await window.savePlace({name:name.input.value.trim(),city:city.input.value.trim(),country:item.country||'',...point,tip:tip.input.value.trim(),url,category:category.value,source:sourceOf(url)});
-            saved++;advance();
+            const result=await window.savePlace({name:name.input.value.trim(),city:city.input.value.trim(),country:item.country||'',...point,tip:tip.input.value.trim(),url,category:category.value,source:sourceOf(url)});
+            if(result!==false)saved++;advance();
           }catch{status.textContent='저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.';save.disabled=false;}
         },true);
         body.append(name.label,city.label,search,matches,details,catLabel,tip.label,save);

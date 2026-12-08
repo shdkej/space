@@ -138,7 +138,7 @@ dialog h2 {font-size: 27px; padding-right: 20px}
   .cover-copy {max-width: 70%; padding-block: 26px 20px}
   h1 {font-size: 56px}
   .cover-copy p {font-size: 13px; line-height: 1.6; margin-top: 12px}
-  .shelf {width: 65%; height: 135px; top: auto; bottom: -3px; right: -17px; object-position: 75% 65%; mask-image: linear-gradient(to right, transparent, black 28%); opacity: .95}
+  .shelf {width: 65%; height: 135px; top: auto; bottom: 0; right: 0; object-position: 75% 65%; mask-image: linear-gradient(to right, transparent, black 28%, black 92%, transparent); opacity: .95}
   .jump {margin-top: 21px; font-size: 12px}
   .catalog {padding-block: 26px 34px}
   .catalog h2 {font-size: 26px}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f9f5">
+  <meta name="description" content="네이버와 도매꾹에서 찾은 상품의 키워드, 판매처, 가격과 리뷰 수를 비교하고 월 판매수량별 예상매출을 살펴보세요.">
+  <title>상품 서가 · Minimal Collector</title>
+  <link rel="stylesheet" href="catalog.css">
+  <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
+  <script src="catalog.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#catalog">상품 목록으로 이동</a>
+<header class="mast"><div class="wrap mast-in">
+  <a href="/" class="brand" aria-label="Minimal Collector 홈"><i class="spines" aria-hidden="true"><i></i><i></i><i></i></i>Minimal Collector</a>
+  <button type="button" class="ink-button" id="open-inquiry">제품 등록 문의 <span aria-hidden="true">↗</span></button>
+</div></header>
+<main>
+  <section class="hero" aria-labelledby="cover-title"><div class="wrap hero-in">
+    <img class="shelf" src="../guides/system/light-window.jpg" alt="" fetchpriority="high">
+    <div class="cover-copy"><h1 id="cover-title">상품 서가<span>.</span></h1>
+      <p>네이버와 도매시장에서 찾은 물건들.<br>판매처와 리뷰를 살피고, 판매수량에 따른 매출을 비교해 보세요.</p>
+      <a class="jump" href="#catalog">목록 둘러보기 <span aria-hidden="true">↓</span></a>
+    </div>
+  </div></section>
+  <section id="catalog" class="wrap catalog" aria-labelledby="list-title">
+    <div class="catalog-head"><h2 id="list-title">상품 목록</h2><a class="feed" href="products.json">전체 데이터 <span>JSON ↗</span></a></div>
+    <div class="tools">
+      <div class="search-field"><span class="lens" aria-hidden="true"></span><input id="search" type="search" aria-label="상품명, 키워드, 판매처 검색" placeholder="상품명, 키워드, 판매처 검색" autocomplete="off"></div>
+      <div class="qty"><label for="units">월 가정 판매수량</label><input id="units" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric" required><span>개</span></div>
+    </div>
+    <p id="units-error" class="error-line" role="status" hidden>월 판매수량은 1~1,000,000 사이의 정수로 입력해 주세요.</p>
+    <div class="filter-row">
+      <div class="sources" role="group" aria-label="상품 출처">
+        <button type="button" data-source="all" aria-pressed="true">전체 <small></small></button>
+        <button type="button" data-source="naver" aria-pressed="false">네이버 <small></small></button>
+        <button type="button" data-source="wholesale" aria-pressed="false">도매상품 <small></small></button>
+      </div>
+      <label class="sort"><span class="sr">상품 정렬</span><select id="sort"><option value="shelf">기본 순서</option><option value="reviews">리뷰 많은 순</option><option value="estimate">예상매출 높은 순</option><option value="price">가격 낮은 순</option></select></label>
+    </div>
+    <div class="info"><span id="result" role="status" aria-live="polite">상품을 불러오는 중입니다.</span><span id="checked"></span></div>
+    <p class="estimate-caption">월 예상매출 = 표시 단가 × 가정 판매수량</p>
+    <noscript><p>전체 상품 정보는 <a href="products.json">JSON 데이터</a>에서 볼 수 있습니다. 화면에서 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
+    <p id="load-error" hidden>목록을 불러오지 못했습니다. <a href="">다시 불러오기</a> · <a href="products.json">원본 데이터 열기</a></p>
+    <table id="items" aria-label="상품별 키워드, 현재 판매처, 가격, 리뷰 수, 월 예상매출" hidden>
+      <thead><tr><th scope="col">상품 · 키워드</th><th scope="col">현재 판매처</th><th scope="col" class="number">가격</th><th scope="col" class="number">리뷰 수</th><th scope="col" class="number">예상매출 <span>/ 월</span></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty" hidden><h3>조건에 맞는 상품이 없습니다.</h3><p>다른 키워드로 검색하거나 출처 필터를 바꿔 보세요.</p><button class="light-button" id="reset" type="button">검색 조건 초기화</button></div>
+    <p class="method" id="method" hidden></p>
+  </section>
+</main>
+<footer><div class="wrap foot"><span>Minimal Collector</span><a href="#cover-title">맨 위로 ↑</a></div></footer>
+<dialog id="detail" aria-labelledby="detail-title"><div class="dialog-in">
+  <button class="cross" type="button" data-close aria-label="상품 상세 닫기">×</button>
+  <p id="detail-source" class="eyeline"></p><h2 id="detail-title"></h2><p id="detail-keywords" class="detail-tags"></p>
+  <dl id="facts" class="facts"></dl><p id="detail-note" class="note"></p>
+  <a id="detail-link" class="ink-button" target="_blank" rel="noopener noreferrer">판매 페이지 열기 ↗</a>
+</div></dialog>
+<dialog id="inquiry" aria-labelledby="inquiry-title"><div class="dialog-in">
+  <button class="cross" type="button" data-close aria-label="제품 등록 문의 닫기">×</button>
+  <h2 id="inquiry-title">제품 등록 문의</h2><p class="intro">서가에 소개하고 싶은 제품을 알려 주세요. 작성 후 메일 앱에서 보내면 운영자에게 전달됩니다.</p>
+  <form id="request-form">
+    <label for="company">브랜드 또는 판매처</label><input name="company" id="company" required maxlength="100" autocomplete="organization" placeholder="판매처 이름">
+    <label for="product">제품명</label><input name="product" id="product" required maxlength="150" placeholder="소개할 제품 이름">
+    <label for="product-url">제품 링크 <small>선택</small></label><input name="url" id="product-url" type="url" maxlength="500" placeholder="https://">
+    <label for="message">전하고 싶은 내용 <small>선택</small></label><textarea name="message" id="message" maxlength="600" rows="2" placeholder="제품의 특징이나 공급 조건"></textarea>
+    <div class="actions"><button type="submit" class="ink-button">메일 앱에서 열기 ↗</button><button id="copy-inquiry" class="light-button" type="button">문의 내용 복사</button></div>
+  </form><p class="contact">받는 주소 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a></p><p class="note" id="copy-status" role="status"></p><textarea id="copy-fallback" aria-label="직접 복사할 문의 내용" rows="5" hidden readonly></textarea>
+</div></dialog>
+</body>
+</html>

@@ -1,0 +1,227 @@
+const get = (id) => document.getElementById(id);
+const sources = new Set(["all", "naver", "wholesale"]);
+const sorts = new Set(["shelf", "reviews", "estimate", "price"]);
+const count = new Intl.NumberFormat("ko-KR");
+const won = (number) => count.format(number) + "원";
+const sourceButtons = Array.from(document.querySelectorAll("[data-source]"));
+const inquiryAddress = "sam@minimalcollector.com";
+let catalog;
+let state;
+
+function node(tag, value, className) {
+  const element = document.createElement(tag);
+  if (value !== undefined) element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+
+function validUnits(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 1000000;
+}
+
+function readState() {
+  const params = new URL(location.href).searchParams;
+  return {
+    query: params.get("q") || "",
+    source: sources.has(params.get("source")) ? params.get("source") : "all",
+    sort: sorts.has(params.get("sort")) ? params.get("sort") : "shelf",
+    units: validUnits(params.get("units")) ? Number(params.get("units")) : catalog.estimate.assumed_monthly_units
+  };
+}
+
+function writeState(push) {
+  const url = new URL(location.href);
+  const values = {q: state.query, source: state.source, sort: state.sort, units: state.units};
+  const defaults = {q: "", source: "all", sort: "shelf", units: catalog.estimate.assumed_monthly_units};
+  for (const [key, value] of Object.entries(values)) {
+    if (value === defaults[key]) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  if (url.href !== location.href) {
+    if (push) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+  }
+  render();
+}
+
+function restore() {
+  state = readState();
+  get("search").value = state.query;
+  get("units").value = state.units;
+  get("sort").value = state.sort;
+  get("units-error").hidden = true;
+  get("units").removeAttribute("aria-invalid");
+  render();
+}
+
+function matchText(value) {
+  return value.normalize("NFKC").toLocaleLowerCase("ko").replace(/\s+/g, "");
+}
+
+function searchProducts() {
+  const terms = state.query.trim().split(/\s+/).filter(Boolean).map(matchText);
+  return catalog.products.filter((p) => {
+    const haystack = matchText([p.name, p.seller, p.category, ...p.keywords, catalog.sources[p.source].label,
+      p.source === "wholesale" ? "도매상품" : ""].join(" "));
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+function reviews(p) {
+  return p.review_count == null ? "미확인" : count.format(p.review_count) + "건";
+}
+
+function estimate(p) {
+  return p.price_krw * state.units;
+}
+
+function openDetail(p) {
+  const source = catalog.sources[p.source];
+  get("detail-source").textContent = source.label + " · " + p.category;
+  get("detail-title").textContent = p.name;
+  get("detail-keywords").textContent = p.keywords.map((k) => "#" + k).join("  ");
+  const fields = [
+    ["현재 판매처", p.seller], ["표시 단가", won(p.price_krw)], ["최소 주문수량", count.format(p.min_order_units) + "개"],
+    ["표시 리뷰 수", reviews(p)], ["월 예상매출", won(estimate(p))],
+    ["매출 계산", won(p.price_krw) + " × 월 " + count.format(state.units) + "개"], ["확인일", p.observed_on]
+  ];
+  get("facts").replaceChildren(...fields.flatMap(([name, value]) => [node("dt", name), node("dd", value)]));
+  get("detail-note").textContent = source.price_basis + " " + source.review_basis + " 월 예상매출은 가정값입니다.";
+  get("detail-link").href = p.listing_url;
+  get("detail").showModal();
+}
+
+function numberCell(label, value, className = "") {
+  const cell = node("td", value, ("number " + className).trim());
+  cell.dataset.label = label;
+  return cell;
+}
+
+function productRow(p) {
+  const row = node("tr");
+  const product = node("button", p.name, "product");
+  product.type = "button";
+  product.setAttribute("aria-haspopup", "dialog");
+  product.addEventListener("click", () => openDetail(p));
+  const item = node("td");
+  item.append(product, node("div", p.keywords.map((k) => "#" + k).join("  "), "keywords"));
+  const outlet = node("td");
+  const link = node("a", p.seller, "store");
+  link.href = p.listing_url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("aria-label", p.seller + "에서 " + p.name + " 보기 (새 창)");
+  link.append(node("span", " ↗"));
+  outlet.append(link, node("div", catalog.sources[p.source].label, "source-caption"));
+  const price = numberCell("가격", won(p.price_krw));
+  if (p.source === "wholesale") price.append(node("div", "최소 " + count.format(p.min_order_units) + "개", "min-order"));
+  row.append(item, outlet, price, numberCell("리뷰 수", reviews(p)), numberCell("예상매출 / 월", won(estimate(p)), "revenue"));
+  return row;
+}
+
+function render() {
+  const matches = searchProducts();
+  const items = matches.filter((p) => state.source === "all" || p.source === state.source);
+  if (state.sort === "reviews") items.sort((a, b) => (b.review_count ?? -1) - (a.review_count ?? -1));
+  if (state.sort === "estimate") items.sort((a, b) => estimate(b) - estimate(a));
+  if (state.sort === "price") items.sort((a, b) => a.price_krw - b.price_krw);
+  for (const button of sourceButtons) {
+    const source = button.dataset.source;
+    button.setAttribute("aria-pressed", String(source === state.source));
+    const n = source === "all" ? matches.length : matches.filter((p) => p.source === source).length;
+    button.querySelector("small").textContent = count.format(n);
+  }
+  get("rows").replaceChildren(...items.map(productRow));
+  get("items").hidden = !items.length;
+  get("empty").hidden = Boolean(items.length);
+  get("result").textContent = "상품 " + count.format(items.length) + "개";
+  get("checked").textContent = "확인 " + catalog.as_of.replaceAll("-", ".");
+  get("method").hidden = !items.length;
+  get("method").textContent = "예상매출은 표시 단가 × 월 " + count.format(state.units) + "개의 모의 계산값입니다. 도매상품은 최소 주문 구간의 도매 단가를 사용합니다. 키워드는 상품의 특징을 기준으로 붙였습니다.";
+}
+
+async function loadCatalog() {
+  try {
+    const response = await fetch("products.json");
+    if (!response.ok) throw new Error("catalog unavailable");
+    catalog = await response.json();
+    restore();
+    get("search").addEventListener("input", (event) => {
+      state.query = event.target.value;
+      writeState(false);
+    });
+    get("sort").addEventListener("change", (event) => {
+      state.sort = event.target.value;
+      writeState(true);
+    });
+    get("units").addEventListener("input", (event) => {
+      const valid = validUnits(event.target.value);
+      get("units-error").hidden = valid;
+      event.target.setAttribute("aria-invalid", String(!valid));
+      if (valid) {
+        state.units = Number(event.target.value);
+        writeState(false);
+      }
+    });
+    for (const button of sourceButtons) button.addEventListener("click", () => {
+      state.source = button.dataset.source;
+      writeState(true);
+    });
+    get("reset").addEventListener("click", () => {
+      state.query = "";
+      state.source = "all";
+      get("search").value = "";
+      writeState(true);
+      get("search").focus();
+    });
+    window.addEventListener("popstate", restore);
+  } catch {
+    get("result").textContent = "목록을 표시할 수 없습니다.";
+    get("load-error").hidden = false;
+  }
+}
+
+function inquiryDraft() {
+  const data = new FormData(get("request-form"));
+  const value = (key) => String(data.get(key) || "").trim();
+  const subject = "[상품 서가] " + value("company") + " · " + value("product") + " 등록 문의";
+  const body = ["브랜드 또는 판매처: " + value("company"), "제품명: " + value("product"),
+    "제품 링크: " + (value("url") || "미입력"), "", value("message")].join("\n");
+  return {subject, body};
+}
+
+get("open-inquiry").addEventListener("click", () => {
+  get("copy-status").textContent = "";
+  get("copy-fallback").hidden = true;
+  get("inquiry").showModal();
+});
+document.querySelectorAll("dialog").forEach((dialog) => {
+  dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+});
+get("request-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const {subject, body} = inquiryDraft();
+  location.href = "mailto:" + inquiryAddress + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+});
+get("copy-inquiry").addEventListener("click", async () => {
+  if (!get("request-form").reportValidity()) return;
+  const {subject, body} = inquiryDraft();
+  const text = "받는 주소: " + inquiryAddress + "\n제목: " + subject + "\n\n" + body;
+  try {
+    await navigator.clipboard.writeText(text);
+    get("copy-status").textContent = "받는 주소와 문의 내용을 복사했습니다.";
+    get("copy-fallback").hidden = true;
+  } catch {
+    const fallback = get("copy-fallback");
+    fallback.value = text;
+    fallback.hidden = false;
+    fallback.focus();
+    fallback.select();
+    get("copy-status").textContent = "선택된 문의 내용을 복사해 메일에 붙여 넣으세요.";
+  }
+});
+loadCatalog();

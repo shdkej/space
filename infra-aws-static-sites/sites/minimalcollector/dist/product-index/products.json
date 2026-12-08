@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-09",
+  "timezone": "Asia/Seoul",
+  "currency": "KRW",
+  "sources": {
+    "naver": {
+      "label": "네이버",
+      "price_basis": "상품 페이지에 표시된 판매가. 배송비·선택 옵션·추가 쿠폰 제외.",
+      "review_basis": "상품 페이지에 표시된 리뷰 수."
+    },
+    "wholesale": {
+      "label": "도매꾹",
+      "price_basis": "최소 주문수량 구간의 판매단위당 도매가. 배송비 제외.",
+      "review_basis": "상품 페이지 구매후기 탭에 표시된 건수. 도매꾹은 후기 본문을 최근 6개월 이내로 안내합니다."
+    }
+  },
+  "estimate": {
+    "type": "scenario",
+    "period": "month",
+    "assumed_monthly_units": 100,
+    "formula": "price_krw * assumed_monthly_units",
+    "note": "표시 단가로 가정 수량만큼 팔았을 때의 금액입니다. 실거래 매출, 이익, 수요 예측을 뜻하지 않습니다."
+  },
+  "products": [
+    {
+      "id": "naver-12165923272",
+      "name": "브릭사 가죽 데스크매트 800×400",
+      "keywords": [
+        "데스크매트",
+        "가죽",
+        "데스크테리어"
+      ],
+      "category": "데스크",
+      "source": "naver",
+      "seller": "브릭사",
+      "listing_url": "https://brand.naver.com/brixa/products/12165923272",
+      "price_krw": 24900,
+      "min_order_units": 1,
+      "review_count": 3370,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 2490000
+    },
+    {
+      "id": "wholesale-67690091",
+      "name": "케이블 정리 클립",
+      "keywords": [
+        "케이블정리",
+        "데스크테리어"
+      ],
+      "category": "데스크",
+      "source": "wholesale",
+      "seller": "JYtrade",
+      "listing_url": "https://www.domeggook.com/67690091",
+      "price_krw": 600,
+      "min_order_units": 9,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 60000
+    },
+    {
+      "id": "naver-4810598138",
+      "name": "케이시스 타공판 액세서리",
+      "keywords": [
+        "타공판",
+        "데스크수납"
+      ],
+      "category": "수납",
+      "source": "naver",
+      "seller": "큐데스크",
+      "listing_url": "https://smartstore.naver.com/keisys/products/4810598138",
+      "price_krw": 5000,
+      "min_order_units": 1,
+      "review_count": 385,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 500000
+    },
+    {
+      "id": "wholesale-65791728",
+      "name": "반투명 서랍 정리 트레이",
+      "keywords": [
+        "서랍정리",
+        "트레이",
+        "수납"
+      ],
+      "category": "수납",
+      "source": "wholesale",
+      "seller": "밀셀코유통",
+      "listing_url": "https://www.domeggook.com/65791728",
+      "price_krw": 1810,
+      "min_order_units": 3,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 181000
+    },
+    {
+      "id": "naver-11421420626",
+      "name": "SPM 원목 팜레스트 PT65·75·80·100",
+      "keywords": [
+        "팜레스트",
+        "손목받침대",
+        "원목"
+      ],
+      "category": "데스크",
+      "source": "naver",
+      "seller": "spm",
+      "listing_url": "https://smartstore.naver.com/spmshop/products/11421420626",
+      "price_krw": 9500,
+      "min_order_units": 1,
+      "review_count": 473,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 950000
+    },
+    {
+      "id": "wholesale-7917998",
+      "name": "부직포 독일행주",
+      "keywords": [
+        "행주",
+        "부직포",
+        "주방청소"
+      ],
+      "category": "주방",
+      "source": "wholesale",
+      "seller": "새땅무역",
+      "listing_url": "https://www.domeggook.com/7917998",
+      "price_krw": 95,
+      "min_order_units": 100,
+      "review_count": 3,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 9500
+    },
+    {
+      "id": "naver-13879544751",
+      "name": "레토 조약돌 가죽 마우스패드",
+      "keywords": [
+        "마우스패드",
+        "가죽",
+        "데스크테리어"
+      ],
+      "category": "데스크",
+      "source": "naver",
+      "seller": "레토",
+      "listing_url": "https://smartstore.naver.com/letogms/products/13879544751",
+      "price_krw": 6500,
+      "min_order_units": 1,
+      "review_count": 88,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 650000
+    },
+    {
+      "id": "wholesale-64934348",
+      "name": "사이즈 조절 키친 트레이",
+      "keywords": [
+        "주방수납",
+        "트레이",
+        "서랍정리"
+      ],
+      "category": "주방",
+      "source": "wholesale",
+      "seller": "라이즈올",
+      "listing_url": "https://www.domeggook.com/64934348",
+      "price_krw": 3600,
+      "min_order_units": 2,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 360000
+    },
+    {
+      "id": "naver-13279731120",
+      "name": "Q108 PBT 유무선 기계식 키보드",
+      "keywords": [
+        "기계식키보드",
+        "PBT",
+        "유무선"
+      ],
+      "category": "데스크",
+      "source": "naver",
+      "seller": "QSENN",
+      "listing_url": "https://smartstore.naver.com/qsenn/products/13279731120",
+      "price_krw": 54800,
+      "min_order_units": 1,
+      "review_count": 15,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 5480000
+    },
+    {
+      "id": "wholesale-63802649",
+      "name": "산리오 한교동 편지지·볼펜·떡메모지 3종",
+      "keywords": [
+        "한교동",
+        "편지지",
+        "문구세트"
+      ],
+      "category": "문구",
+      "source": "wholesale",
+      "seller": "phileo",
+      "listing_url": "https://www.domeggook.com/63802649",
+      "price_krw": 2460,
+      "min_order_units": 3,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 246000
+    },
+    {
+      "id": "naver-11573609422",
+      "name": "각자장 데스크매트",
+      "keywords": [
+        "데스크매트",
+        "전통문양"
+      ],
+      "category": "데스크",
+      "source": "naver",
+      "seller": "케이티풀",
+      "listing_url": "https://smartstore.naver.com/talloweenday/products/11573609422",
+      "price_krw": 30000,
+      "min_order_units": 1,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 3000000
+    },
+    {
+      "id": "wholesale-65347468",
+      "name": "국산 실리콘 뒤집개 1P",
+      "keywords": [
+        "뒤집개",
+        "실리콘",
+        "조리도구"
+      ],
+      "category": "주방",
+      "source": "wholesale",
+      "seller": "주식회사보드미",
+      "listing_url": "https://www.domeggook.com/65347468",
+      "price_krw": 6700,
+      "min_order_units": 1,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 670000
+    },
+    {
+      "id": "wholesale-68171425",
+      "name": "실리콘 주방집게 블랙",
+      "keywords": [
+        "주방집게",
+        "실리콘",
+        "조리도구"
+      ],
+      "category": "주방",
+      "source": "wholesale",
+      "seller": "molgorang",
+      "listing_url": "https://www.domeggook.com/68171425",
+      "price_krw": 4100,
+      "min_order_units": 2,
+      "review_count": 0,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 410000
+    },
+    {
+      "id": "wholesale-62905533",
+      "name": "달콤 케이크 핸드타올",
+      "keywords": [
+        "핸드타올",
+        "답례품",
+        "수건"
+      ],
+      "category": "생활",
+      "source": "wholesale",
+      "seller": "별별창고",
+      "listing_url": "https://www.domeggook.com/62905533",
+      "price_krw": 1600,
+      "min_order_units": 4,
+      "review_count": 1,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 160000
+    },
+    {
+      "id": "wholesale-8327331",
+      "name": "노네타 아동 니트 쁘띠목도리 120×9cm",
+      "keywords": [
+        "아동목도리",
+        "니트",
+        "겨울소품"
+      ],
+      "category": "패션",
+      "source": "wholesale",
+      "seller": "노네타",
+      "listing_url": "https://www.domeggook.com/8327331",
+      "price_krw": 1740,
+      "min_order_units": 3,
+      "review_count": 5,
+      "observed_on": "2026-12-09",
+      "estimated_monthly_revenue_krw": 174000
+    }
+  ]
+}

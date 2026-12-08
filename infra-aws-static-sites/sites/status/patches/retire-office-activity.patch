@@ -11,3 +11,132 @@
 -systemctl --user enable --now office-activity.timer
 -systemctl --user list-timers --no-pager | grep -E 'system-dashboard|office-activity'
 +systemctl --user list-timers --no-pager | grep system-dashboard
+--- a/collector/manifest.yaml
++++ b/collector/manifest.yaml
+@@ -102,109 +102,6 @@
+     - shdkej/infinity
+     - shdkej/knowledge-lab
+
+-# LCML /office/: metadata-only public snapshots, using the existing 10-minute timer.
+-office:
+-  # Read-only forced-command key; private key and host keys stay on this host.
+-  hermes:
+-    ssh_host: 100.101.116.51
+-    ssh_user: sam
+-    ssh_port: 22
+-    ssh_key_path: /home/ubuntu/.local/state/openclaw/office-remote/id_ed25519
+-    ssh_known_hosts: /home/ubuntu/.ssh/known_hosts
+-    timeout_seconds: 5
+-  prometheus_service: /api/v1/namespaces/monitoring/services/http:kube-prometheus-stack-prometheus:9090/proxy/api/v1/query
+-  local_path: /home/ubuntu/.local/state/openclaw/office-live.json
+-  public_key: office-live.json
+-  state_db: /home/ubuntu/.openclaw/state/openclaw.sqlite
+-  agents_root: /home/ubuntu/.openclaw/agents
+-  openclaw_config: /home/ubuntu/.openclaw/openclaw.json
+-  codex_history_db: /home/ubuntu/.codex/thread_history_1.sqlite
+-  codex_state_db: /home/ubuntu/.codex/state_5.sqlite
+-  # Agent seats are filtered by current agents.entries registration; owner is a defined seat.
+-  residents:
+-    - {agentId: genie, name: 피오, floor: 1, role: 제품실 · 프로젝트 오너, kind: agent}
+-    - {agentId: red, name: 레드, floor: 1, role: 제품 검토, kind: agent}
+-    - {agentId: marketing, name: 고딘, floor: 2, role: 고객실 · CMO, kind: agent}
+-    - {agentId: design, name: 디자인, floor: 2, role: 디자인, kind: agent}
+-    - {agentId: main, name: SAM, floor: 3, role: 비즈니스실 · 참모, kind: agent}
+-    - {agentId: taxops, name: 세미, floor: 3, role: 세무, kind: agent}
+-    - {agentId: hj, name: HJ, floor: 4, role: 여행 운영 · 개인 보좌, kind: agent}
+-    - {agentId: owner, name: 대표, floor: 4, role: 대표 자리, kind: owner}
+-  intents_path: /home/ubuntu/workspace/infinity/INTENTS.yaml
+-  intents_url: https://github.com/shdkej/infinity/blob/main/INTENTS.yaml
+-  kubectl: /usr/local/bin/kubectl
+-  kubeconfig: /etc/rancher/k3s/k3s.yaml
+-  day:
+-    time_zone: Asia/Seoul
+-    close_hour: 23
+-    open_hour: 8
+-  repositories:
+-    - name: OpenClaw
+-      path: /home/ubuntu/.openclaw/workspace
+-      url: https://github.com/shdkej/openclaw-backups
+-    - name: Infinity
+-      path: /home/ubuntu/workspace/infinity
+-      url: https://github.com/shdkej/infinity
+-    - name: Knowledge Lab
+-      path: /home/ubuntu/workspace/knowledge-lab
+-      url: https://github.com/shdkej/knowledge-lab
+-  # Documented projects stay visible even without an exporter label.
+-  # Additional actual exporter service labels are discovered from the metric rows.
+-  projects:
+-    - id: policycock
+-      name: 모두의정책
+-    - id: minimalmoeum
+-      name: 미니멀모음
+-  strategy:
+-    strategy:
+-      - id: policycock-purpose
+-        title: 정책 정보에서 다음 행동으로
+-        detail: 내 삶에 필요한 정책을 찾고, 변화를 따라가며, 근거를 확인해 행동할 수 있게 하는 서비스를 지향합니다.
+-        source_path: /home/ubuntu/workspace/projects/policycock/PROJECT.md
+-        source_label: 모두의정책 PROJECT.md · 목적
+-        evidence: 내 삶에 필요한 정책을 찾고, 변화를 따라가며, 근거를 확인해 행동할 수 있게 하는 서비스
+-        sourceUrl: https://github.com/shdkej/policycock/blob/main/PROJECT.md
+-      - id: minimalmoeum-purpose
+-        title: 다시 찾을 만한 큐레이션
+-        detail: 오래 쓰고 다시 찾을 만한 물건·공간·생활 사례를 선별합니다.
+-        source_path: /home/ubuntu/workspace/projects/minimalmoeum/PROJECT.md
+-        source_label: 미니멀모음 PROJECT.md · 목적
+-        evidence: 취향과 신뢰가 쌓이는 큐레이션
+-        sourceUrl: https://github.com/shdkej/minimalmoeum/blob/main/PROJECT.md
+-    values:
+-      - id: easy-start
+-        title: 시작을 쉽게
+-        detail: 첫 화면에서 무엇을 하면 되는지 바로 보여줍니다.
+-        source_path: /home/ubuntu/workspace/prompt-archive/BRAND.md
+-        source_label: BRAND.md · 핵심 가치
+-        evidence: 첫 화면에서 무엇을 하면 되는지 바로 보여준다.
+-      - id: self-growth
+-        title: 스스로 성장하는 환경
+-        detail: 써보면서 이해하게 만드는 구조를 만듭니다.
+-        source_path: /home/ubuntu/workspace/prompt-archive/BRAND.md
+-        source_label: BRAND.md · 핵심 가치
+-        evidence: 써보면서 이해하게 만드는 구조를 만든다.
+-      - id: fewer-tools
+-        title: 최소 도구, 최대 가능성
+-        detail: 기능을 쌓는 대신 제약을 줄입니다.
+-        source_path: /home/ubuntu/workspace/prompt-archive/BRAND.md
+-        source_label: BRAND.md · 핵심 가치
+-        evidence: 기능을 쌓는 대신 제약을 줄인다.
+-    # Research hypotheses are documented, not validated product decisions.
+-    hypotheses:
+-      - id: minimalmoeum-one-object
+-        title: 대상 하나와 질문 하나
+-        detail: '미검증 · 2026-10-08 리서치 가설: 대상 하나 + 질문 하나 + 다음 관찰거리 하나가 신뢰 자산을 만든다.'
+-        source_path: /home/ubuntu/workspace/infinity/artifacts/research-minimalmoeum-trust-synthesis-20261008/final/trust-synthesis-report.md
+-        source_label: 신뢰 종합 리서치 · 서사 라이브러리 가설
+-        evidence: '대상 하나 + 질문 하나 + 다음 관찰거리 하나'
+-        sourceUrl: https://github.com/shdkej/infinity/blob/main/artifacts/research-minimalmoeum-trust-synthesis-20261008/final/trust-synthesis-report.md#L24
+-        next_action: '문서의 관찰 신호: 저장·공유·재방문·질문의 반복 여부 확인'
+-      - id: minimalmoeum-paid-participation
+-        title: 추천 수보다 참여와 기준 교환
+-        detail: '미검증 · 2026-10-08 리서치 가설: 유료 전환을 기록 참여, 한정된 편집물, 운영자와 기준을 교환하는 접점으로 설계할 수 있다.'
+-        source_path: /home/ubuntu/workspace/infinity/artifacts/research-minimalmoeum-trust-synthesis-20261008/final/trust-synthesis-report.md
+-        source_label: 신뢰 종합 리서치 · 민음북클럽 가설
+-        evidence: '운영자와 기준을 교환하는 접점'
+-        sourceUrl: https://github.com/shdkej/infinity/blob/main/artifacts/research-minimalmoeum-trust-synthesis-20261008/final/trust-synthesis-report.md#L34
+-        next_action: '문서의 관찰 신호: 개인 조건을 보낸 맞춤 큐레이션 문의 확인'
++# Office collection retired by user request on 2026-12-08.
++# Keep unrelated System/Loop feeds on the existing ten-minute timer.
++office: null
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,11 @@
+ # system-dashboard
++
++## Office 수집 종료 — 2026-12-08
++
++현재 `collector/manifest.yaml`의 `office: null`과 제거한 `office-activity` unit이 운영 기준이다. 설치기는 Office timer를 다시 설치하지 않는다. 10분 Office 수집·게시·원격 snapshot 및 같은 설정을 쓰는 일별 아웃풋 집계도 중단했다. 공용 System/Loop 피드와 10분 타이머는 유지한다. 과거 JSON과 단계 sidecar는 기록으로만 남긴다.
++
++소스·설치·복구 정본은 상위 Status README와 `../patches/retire-office-activity.patch`, 실제 검증·원격 내부 훅 미제거 경계는 Knowledge Lab `LCML_REMOTE_ACTIVITY.md`다. 아래 도입 당시 Office 설치·수동 게시·단계 발행 절차는 현재 사용하지 않으며 새 사용자 요청 없이 재활성화하지 않는다.
+
+ ## 일별 아웃풋 파일 수 (2026-11-30)
+
+ System의 `일별 아웃풋`은 등록된 OpenClaw 에이전트와 원격 지니의 `outputs/`에

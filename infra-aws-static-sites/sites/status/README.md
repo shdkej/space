@@ -10,15 +10,18 @@
 
 호스트 수집기에서 먼저 `git apply --check`로 적용 대상을 검증하세요. 적용 여부를 확인할 때는 게시 없이 전략 수집 결과가 8건(전략 2·가치 4·가설 2), `failedSources=0`인지 확인합니다. 운영 적용은 별도이며 롤백은 이 증분만 역적용합니다. 기존 타이머와 게시 설정은 변경하지 않습니다.
 
-### 정적 오피스와 활동 수집기
+### 정적 오피스와 상태 수집 종료 — 2026-12-08
 
 Agents 메뉴(`/#agents`)와 기존 `/#office`, `/agents`, `/office` 계열 주소는 네 층의 오피스를 연다. 캐릭터와 공간 배치는 웹 릴리스에 포함된다. 이 화면과 상위 Status는 Agents 메뉴에서 실시간 상태 피드를 요청하지 않는다. 홈이나 System으로 돌아가면 해당 화면의 조회를 재개한다.
 
-아래 절차는 별도의 서버 반영을 위한 준비다. 이번 웹 배포에서는 운영 서버의 타이머를 변경하지 않는다.
+사용자가 Office 관련 상태 수집과 크론 제거를 요청해 아래 서버 변경을 적용했다. 정적 오피스와 현재 웹 릴리스는 유지한다.
 
-수집기 복구 시 기존 패치 다음에 `patches/retire-office-activity.patch`를 적용한다. 이 패치는 설치기가 30초 활동 타이머를 다시 설치하거나 활성화하는 코드를 제거한다. 운영 호스트에서는 다음 순서로 전환한다.
+- `office-activity.timer`를 disable/stop하고 설치된 timer/service 두 파일을 제거했다. 설치기의 재등록 코드도 제거했다.
+- 기존 10분 수집기는 유지하되 `collector/manifest.yaml`의 `office: null`로 Office 수집·게시·원격 snapshot 조회를 종료했다. 같은 설정에 의존하던 System 일별 아웃풋 집계도 미수집이 된다. System/Loop/크론 현황 등 나머지 피드는 유지한다.
+- 비활성 레거시 OpenClaw `Status dashboard collector` 예약(`6caccac0-f59f-480a-af71-45ec71ee53fd`)을 삭제했다. 통합 운영 감사는 Office probe를 제거하고 종료 상태를 복구 대상으로 삼지 않도록 지시문·정본을 수정했다. 중지한 팀 일과 예약은 재개하지 않는다.
 
-1. Knowledge Lab의 팀 점검 입력 변경(`2d2ed9d`)을 반영한다. 로컬 `office-live.json`에서 Hermes 원천의 성공과 720초 이내 관측, 원격 세션 필드를 확인한다. 중지한 팀 일과 예약은 그대로 둔다.
-2. 실제 수집기 checkout에서 패치 적용 여부를 확인한다. 미적용이면 `git apply --check` 후 적용하고 `bash -n collector/install.sh`로 검증한다.
-3. 수집기 소유 사용자로 `systemctl --user disable --now office-activity.timer`를 실행한다. 진행 중인 수집 한 회가 끝난 후 비활성·비실행 및 다음 실행 없음, 연속 90초 이상 활동 피드 시각 고정을 확인한다. 10분 타이머의 다음 실행과 실제 `office-live.json` 갱신도 확인한다. 원격 스냅샷과 기존 감사·아웃풋 집계는 계속 사용한다.
-4. 웹 롤백은 이전 릴리스 pin으로 한다. 30초 수집까지 복구해야 할 때만 종료 패치를 역적용하고 기존 전용 타이머를 다시 활성화한다.
+소스·복구 정본은 기존 수집기와 이 디렉터리의 `patches/retire-office-activity.patch`다. 운영 checkout에 적용하기 전 `git apply --check`로 확인하고, 이미 종료 패치의 설치기 부분만 적용했다면 manifest 부분만 적용한다. `bash -n collector/install.sh`, YAML 파싱, Office 수집·게시 경로 미호출, 제거한 unit의 `not-found/inactive`, 공용 타이머의 정상 실행과 Office 파일 시각 고정을 검증한다. 과거 설치·10분 Office 유지 절차보다 이 종료 기준을 우선한다.
+
+복구 사본은 호스트의 `~/.local/state/openclaw/backups/retire-office-20261208T093616Z/`에 있다. 재활성화는 새 사용자 요청이 있을 때만 manifest·unit·설치기를 복원하고 daemon-reload/enable한다. 이전 공개 JSON은 마지막 관측 기록으로 보존하며 다시 최신 시각으로 게시하지 않는다. 원격 Hermes의 이벤트 훅과 전용 SSH 키 자체는 별도 원격 설치물이므로 서버의 조회 중단과 구분한다. 현재 범위와 검증 경계는 Knowledge Lab의 `LCML_REMOTE_ACTIVITY.md`가 소유한다.
+
+운영 검증: 2026-12-08 09:40 UTC 공용 타이머 자동 실행은 exit 0·section error 0이고 공개 agents 피드가 갱신됐다. 두 Office 파일은 종료 전 관측 시각으로 고정됐다. 감사 회귀 21개와 나머지 다섯 실제 probe도 통과했다.

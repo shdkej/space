@@ -8,7 +8,8 @@
       "label": "네이버",
       "price_basis": "상품 페이지에 표시된 판매가. 배송비·선택 옵션·추가 쿠폰 제외.",
       "review_basis": "상품 페이지에 표시된 리뷰 수.",
-      "connect_home": "https://brandconnect.naver.com/"
+      "connect_home": "https://brandconnect.naver.com/",
+      "connect_products_url": "https://brandconnect.naver.com/1025937860094752/affiliate/products"
     },
     "wholesale": {
       "label": "도매꾹",

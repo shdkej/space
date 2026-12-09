@@ -8,7 +8,7 @@
   <title>상품 서가 · Minimal Collector</title>
   <link rel="stylesheet" href="catalog.css">
   <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
-  <script src="catalog.js?v=connect-2" defer></script>
+  <script src="catalog.js?v=connect-3" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">상품 목록으로 이동</a>
@@ -25,7 +25,7 @@
     </div>
   </div></section>
   <section id="catalog" class="wrap catalog" aria-labelledby="list-title">
-    <div class="catalog-head"><h2 id="list-title">상품 목록</h2><div class="catalog-links"><button class="feed" type="button" id="open-connect" aria-haspopup="dialog">내 쇼핑 커넥트 연결</button><a class="feed" href="products.json">전체 데이터 <span>JSON ↗</span></a></div></div>
+    <div class="catalog-head"><h2 id="list-title">상품 목록</h2><div class="catalog-links"><button class="feed" type="button" id="open-connect" aria-haspopup="dialog">쇼핑 커넥트 설정</button><a class="feed" href="products.json">전체 데이터 <span>JSON ↗</span></a></div></div>
     <div class="tools">
       <div class="search-field"><span class="lens" aria-hidden="true"></span><input id="search" type="search" aria-label="상품명, 키워드, 판매처 검색" placeholder="상품명, 키워드, 판매처 검색" autocomplete="off"></div>
       <div class="qty"><label for="units">월 가정 판매수량</label><input id="units" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric" required><span>개</span></div>
@@ -60,15 +60,15 @@
 </div></dialog>
 <dialog id="connect-settings" aria-labelledby="connect-title"><div class="dialog-in">
   <button class="cross" type="button" data-close aria-label="쇼핑 커넥트 설정 닫기">×</button>
-  <h2 id="connect-title">내 쇼핑 커넥트 연결</h2>
+  <h2 id="connect-title">쇼핑 커넥트 설정</h2>
   <p id="connect-target" class="eyeline" hidden></p>
-  <p class="intro">네이버에서 ‘쇼핑 커넥트 → 상품 찾기’를 열고 주소를 붙여 넣으세요. 이 브라우저에서 상품 상세와 검색 결과로 바로 이동할 수 있습니다.</p>
-  <a class="connect-portal" href="https://brandconnect.naver.com/" target="_blank" rel="noopener noreferrer">네이버 브랜드 커넥트 열기 ↗</a>
+  <p class="intro">상품 링크는 기본으로 운영자의 쇼핑 커넥트에서 열립니다. 다른 스페이스를 쓰려면 네이버의 ‘쇼핑 커넥트 → 상품 찾기’ 주소를 붙여 넣으세요.</p>
+  <a class="connect-portal" href="https://brandconnect.naver.com/" target="_blank" rel="noopener noreferrer">내 스페이스 주소 확인 ↗</a>
   <form id="connect-form">
     <label for="connect-url">내 상품 찾기 주소</label>
     <input type="url" id="connect-url" required placeholder="https://brandconnect.naver.com/…" autocomplete="off" spellcheck="false" aria-describedby="connect-hint">
     <p id="connect-hint" class="note">스페이스 번호만 이 브라우저에 저장합니다.</p>
-    <div class="actions"><button class="ink-button" id="connect-submit" type="submit">연결하기</button><button class="light-button" type="button" id="disconnect" hidden>연결 해제</button></div>
+    <div class="actions"><button class="ink-button" id="connect-submit" type="submit">연결하기</button><button class="light-button" type="button" id="disconnect" hidden>기본 스페이스 사용</button></div>
   </form>
   <a id="personal-shelf" class="connect-portal" target="_blank" rel="noopener noreferrer" hidden>다른 기기에서 쓸 내 상품 서가 링크 ↗</a>
 </div></dialog>

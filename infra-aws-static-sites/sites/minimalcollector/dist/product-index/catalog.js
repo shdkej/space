@@ -30,16 +30,14 @@ function productDestination(p) {
   const info = p.shopping_connect;
   const verified = info?.status === "verified" && info.product_id;
   const label = verified ? "쇼핑 커넥트에서 보기" : "쇼핑 커넥트에서 찾기";
-  if (!naverSpace) return {url: null, label};
-  const base = "https://brandconnect.naver.com/" + naverSpace + "/affiliate/products";
+  const base = naverSpace
+    ? "https://brandconnect.naver.com/" + naverSpace + "/affiliate/products"
+    : catalog.sources.naver.connect_products_url;
+  if (!base) return {url: null, label};
   if (verified) return {url: base + "/" + info.product_id, label};
   const url = new URL(base + "/search");
   url.searchParams.set("query", info?.search_term || p.name);
   return {url: url.href, label};
-}
-
-function updateConnectButton() {
-  get("open-connect").textContent = naverSpace ? "쇼핑 커넥트 연결 설정" : "내 쇼핑 커넥트 연결";
 }
 
 function setSpace(id) {
@@ -48,7 +46,6 @@ function setSpace(id) {
     if (id) localStorage.setItem(spaceKey, id);
     else localStorage.removeItem(spaceKey);
   } catch { /* Keep the selection in memory if storage is unavailable. */ }
-  updateConnectButton();
   if (catalog) render();
   const next = id && pendingProduct ? productDestination(pendingProduct).url : null;
   get("connect-settings").close();
@@ -88,7 +85,6 @@ get("connect-form").addEventListener("submit", (event) => {
   input.reportValidity();
 });
 get("disconnect").addEventListener("click", () => setSpace(""));
-updateConnectButton();
 
 function node(tag, value, className) {
   const element = document.createElement(tag);
@@ -249,7 +245,7 @@ function render() {
 
 async function loadCatalog() {
   try {
-    const response = await fetch("products.json");
+    const response = await fetch("products.json?v=connect-3");
     if (!response.ok) throw new Error("catalog unavailable");
     catalog = await response.json();
     restore();

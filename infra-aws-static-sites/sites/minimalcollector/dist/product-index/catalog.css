@@ -45,7 +45,7 @@ option:checked {color: var(--ink); background: var(--sky)}
 .sr,.skip:not(:focus) {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap}
 .skip:focus {position: fixed; z-index: 5; padding: 12px; background: var(--canvas)}
 .mast {border-bottom: 1px solid var(--ink)}
-.mast-in,.foot,.catalog-head,.filter-row,.info,.list-meta {display: flex; align-items: center; justify-content: space-between; gap: 16px}
+.mast-in,.foot {display: flex; align-items: center; justify-content: space-between; gap: 16px}
 .mast-in {min-height: 72px}
 .brand {display: inline-flex; align-items: center; min-height: 44px}
 .brand img,.footer-mark {display: block;height: auto}
@@ -62,14 +62,13 @@ h1 {font-size: clamp(50px,5.8vw,76px); line-height: 1.08; letter-spacing: -.085e
 .overview dt {font-size: 13px; font-weight: 540}
 .overview dd {width: fit-content; margin-top: 4px; font-size: clamp(32px,3.1vw,48px); line-height: 1.15; letter-spacing: -.07em; font-variant-numeric: tabular-nums; font-weight: 600}
 .overview div:last-child dd {text-decoration: underline; text-decoration-color: var(--butter); text-decoration-thickness: .12em; text-underline-offset: .04em; text-decoration-skip-ink: none}
-.catalog {padding-block: 36px 60px; scroll-margin-top: 12px}
-.catalog-head {margin-bottom: 18px; align-items: baseline}
+.catalog {display: grid; grid-template-columns: 264px minmax(0,1fr); align-items: start; gap: clamp(24px,3vw,48px); padding-block: 36px 60px; scroll-margin-top: 12px}
 .catalog h2,dialog h2 {font-size: 28px; font-weight: 650; letter-spacing: -.06em; line-height: 1.25}
 .catalog-links,.detail-actions,#china-links,.actions {display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px}
-.catalog-links {justify-content: flex-end}
+.catalog-links {justify-content: flex-start}
 .feed,.foot a {font-size: 13px; text-decoration: none}
 button.feed {text-decoration: underline; text-underline-offset: .24em}
-.tools,.qty,.search-field {display: flex; align-items: center; gap: 12px}
+.qty,.search-field {display: flex; align-items: center; gap: 12px}
 .search-field,.qty,.market-search input,#connect-url,#request-form input,#request-form textarea,#copy-fallback {border: 1px solid var(--ink); border-radius: 8px}
 .search-field,.qty {min-height: 48px; padding-inline: 14px}
 .search-field {flex: 1; min-width: 0}
@@ -80,25 +79,19 @@ button.feed {text-decoration: underline; text-underline-offset: .24em}
 .qty input {width: 6ch; padding: 2px 0; text-align: right; border-bottom: 1px solid var(--ink); font-weight: 650; font-variant-numeric: tabular-nums}
 .icon-button,.cross {display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%}
 .icon-button:hover,.cross:hover {background: var(--sky)}
-.filter-row {flex-wrap: wrap; margin: 12px 0 14px}
-.sources {display: flex; flex-wrap: wrap; gap: 2px 4px}
-.sources button {min-height: 40px; padding: 6px 12px; border-radius: 999px; font-size: 14px; white-space: nowrap}
-.sources small {font-variant-numeric: tabular-nums; margin-left: 3px; font-size: 12px}
-.sources button[aria-pressed=true] {background: var(--sky); font-weight: 700}
-.sources button:hover {text-decoration: underline; text-underline-offset: 4px}
+.sources button:hover,.filter-chip:hover {text-decoration: underline; text-underline-offset: 4px}
 .select-field {position: relative; display: inline-flex; align-items: center}
 .select-field select {min-height: 40px; padding: 4px 24px 4px 6px}
 .select-field>.icon {position: absolute; right: 5px; pointer-events: none; width: 14px; height: 14px}
-.info {font-size: 13px}
 #result {font-weight: 650}
 #checked {font-size: 12px}
 .connect-portal {min-height: 40px; width: fit-content; font-size: 14px; font-weight: 560}
-.list-meta {flex-wrap: wrap; margin: 3px 0 7px}
 .estimate-caption,.keywords,.source-caption,.min-order,.detail-tags {font-size: 12px; line-height: 1.5}
 .pagination {display: flex; align-items: center; gap: 6px}
 .pagination button,.pagination select {min-height: 40px}
 .pagination button {min-width: 40px; font-size: 13px; border: 1px solid var(--ink); border-radius: 6px}
 .pagination button:disabled {border-style: dashed; cursor: default}
+.result-section > .pagination:not([data-bottom]) {justify-content: flex-end; margin: 8px 0}
 .pagination[data-bottom] {justify-content: center; margin-top: 16px}
 #items {width: 100%; border-collapse: collapse; font-size: 15px}
 th,td {text-align: left; padding: 24px 12px; vertical-align: middle}
@@ -152,6 +145,97 @@ dialog h2 {padding-right: 40px; font-size: 26px}
 .actions {margin-top: 10px}
 .contact,#copy-status {margin-top: 12px; font-size: 13px}
 #copy-status:empty {display: none}
+/* Keep the filter work area distinct from the comparison table. */
+.filter-panel {min-width: 0; border: 1px solid var(--ink); border-radius: 12px}
+.panel-heading {display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: var(--sky); border-bottom: 1px solid var(--ink); border-radius: 11px 11px 0 0}
+.panel-heading .icon {width: 20px; height: 20px}
+.catalog .panel-heading h2 {font-size: 20px; letter-spacing: -.045em}
+.panel-body {padding: 16px}
+.panel-body .search-field {gap: 6px; padding-inline: 10px}
+.search-field input {width: 100%}
+.desktop-source {margin-top: 20px}
+.desktop-source h3,.facet-label,.price-field legend {font-size: 14px; font-weight: 620}
+.sources {margin-top: 8px; display: grid; gap: 2px}
+.sources button {display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 7px 12px; border-radius: 6px; text-align: left; font-size: 14px}
+.sources button[aria-pressed=true] {background: var(--sky); font-weight: 680}
+.sources small {font-size: 13px; font-variant-numeric: tabular-nums}
+#advanced-filters {margin-top: 16px; border-top: 1px solid var(--ink)}
+#advanced-filters summary,.estimate-settings summary,.resources-menu summary {display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; min-height: 44px; font-size: 14px; font-weight: 620}
+#advanced-filters summary > .icon {margin-left: auto}
+#advanced-filters[open] > summary > .icon,.estimate-settings[open] > summary > .icon,.resources-menu[open] > summary > .icon {transform: rotate(180deg)}
+#facet-count {min-width: 21px; text-align: center; border-radius: 999px; background: var(--butter); font-variant-numeric: tabular-nums}
+.facet-fields {display: grid; gap: 16px; padding-block: 4px}
+.facet-label {display: grid; gap: 5px; min-width: 0}
+.mobile-source,#results-link {display: none}
+.facet-select,.facet-number {position: relative; display: flex; align-items: center; min-width: 0; height: 44px; border: 1px solid var(--ink); border-radius: 6px; background: var(--canvas); font-weight: 450}
+.facet-select select {height: 100%; width: 100%; min-width: 0; padding: 5px 32px 5px 10px; border-radius: inherit; text-overflow: ellipsis}
+.facet-select .icon {position: absolute; right: 10px; pointer-events: none}
+.facet-number input {flex: 1; width: 0; min-width: 0; height: 100%; padding: 5px 6px 5px 10px; border-radius: inherit; font-variant-numeric: tabular-nums}
+.facet-number > span {flex: none; padding-right: 8px; font-size: 12px}
+.price-field {min-width: 0; padding: 0; margin: 0; border: 0}
+.price-field legend {padding: 0; margin-bottom: 5px}
+.price-range {display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 4px}
+.facet-number:focus-within,.facet-select:focus-within {outline: 2px solid var(--ink); outline-offset: 2px}
+.facet-number input:focus-visible,.facet-select select:focus-visible {outline: none}
+.result-section {min-width: 0; border-top: 3px solid var(--ink); padding-top: 16px}
+.results-head,.applied-filters,.result-tools {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px}
+.results-head {align-items: flex-start}
+.refine-link {display: none}
+.result-actions {display: flex; align-items: center; gap: 12px}
+#filter-title {scroll-margin-top: 24px}
+@media (min-width: 960px) {
+  .filter-panel {position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; touch-action: manipulation}
+}
+.results-head .sort {flex-shrink: 0}
+.results-head h2 {font-size: 32px}
+.result-count {display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-top: 4px}
+#result {font-size: 16px; scroll-margin-top: 16px}
+#total-count {font-size: 13px}
+#checked {margin-top: 6px}
+.applied-filters {justify-content: flex-start; margin-top: 12px}
+#filter-chips {display: flex; flex-wrap: wrap; gap: 6px; min-width: 0}
+.filter-chip {display: inline-flex; align-items: center; gap: 7px; min-height: 38px; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: var(--butter); font-size: 13px; font-weight: 580; overflow-wrap: anywhere}
+.filter-chip .icon {width: 14px; height: 14px}
+#clear-filters {min-height: 40px}
+.result-tools {margin: 8px 0; align-items: baseline}
+.estimate-settings {max-width: 100%}
+.estimate-settings summary {justify-content: flex-end; font-weight: 500}
+.calc-panel {padding: 0 0 8px}
+.calc-panel .qty {padding: 0; min-height: 38px; border: 0}
+.resources-menu {max-width: 100%}
+.resources-menu summary {font-weight: 500}
+.catalog-resources {display: grid; gap: 4px; padding: 0 0 12px}
+.catalog-resources .feed {min-height: 40px}
+@media (min-width: 960px) and (max-width: 1150px) {
+  .catalog.wrap {width: calc(100% - 40px); grid-template-columns: 230px minmax(0,1fr); gap: 20px}
+  .result-section td {padding-inline: 6px}
+  .result-section td:first-child {padding-left: 0}
+  .result-section td:last-child {padding-right: 0}
+  .result-section td:first-child {width: 30%}
+  .result-section td:nth-child(2) {width: 21%}
+}
+@media (max-width: 959px) {
+  .catalog {display: block}
+  .filter-panel {margin-bottom: 32px}
+  .result-section:has(#rows tr:nth-child(9)) .results-head {position: sticky; top: 0; z-index: 1; background: var(--canvas); align-items: center; padding-block: 8px}
+  .result-section:has(#rows tr:nth-child(9)) .refine-link {display: inline-flex; align-items: center; min-height: 44px; gap: 4px; font-size: 13px}
+  .result-actions {gap: 6px}
+  #rows .product {scroll-margin-top: 96px}
+  .panel-heading {padding: 12px 16px}
+  .panel-body {display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; padding: 14px 16px 4px}
+  .panel-body .search-field {grid-column: 1/-1}
+  .desktop-source {display: none}
+  .mobile-source {display: flex; align-items: center; gap: 8px; grid-column: 1/-1}
+  .mobile-source .facet-select {flex: 1}
+  #advanced-filters {grid-column: 1/-1; margin: 0}
+  .facet-fields {grid-template-columns: repeat(2,minmax(0,1fr)); padding-block: 4px 12px}
+  #results-link {display: inline-flex; grid-column: 1/-1}
+}
+@media (max-width: 520px) {
+  .facet-fields {grid-template-columns: minmax(0,1fr); gap: 12px}
+  .results-head h2 {font-size: 28px}
+  .results-head {gap: 6px}
+}
 @media (max-width: 950px) {
   .wrap {width: calc(100% - 56px)}
   .hero-in {gap: 24px}
@@ -170,17 +254,11 @@ dialog h2 {padding-right: 40px; font-size: 26px}
   .overview dd {font-size: 29px}
   .overview dt {font-size: 12px}
   .catalog {padding-block: 24px 40px}
-  .catalog-head {gap: 10px; flex-wrap: wrap; margin-bottom: 12px}
   .catalog h2 {font-size: 24px}
   .catalog-links {gap: 10px; flex-wrap: wrap}
-  .tools {align-items: stretch; flex-direction: column; gap: 4px}
   .search-field {min-height: 44px; flex: none}
   .qty {width: fit-content; min-height: 40px; padding: 0; border: 0}
-  .filter-row {align-items: flex-start; gap: 2px 12px; margin: 4px 0 8px}
-  .sources {gap: 0}
-  .sources button {padding: 6px 9px; font-size: 13px}
   .select-field select {min-height: 36px}
-  .info {gap: 6px; font-size: 12px}
   .connect-portal {font-size: 13px}
   #items,tbody {display: block}
   thead {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}

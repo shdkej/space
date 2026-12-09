@@ -7,9 +7,9 @@
   <meta name="description" content="네이버 쇼핑 커넥트 제휴 상품의 수수료·가격·리뷰를 한눈에 비교하세요.">
   <title>상품 서가 · Minimal Collector</title>
   <link rel="icon" type="image/svg+xml" href="mimo-wordmark.svg">
-  <link rel="stylesheet" href="catalog.css?v=shelf-spacing-2">
+  <link rel="stylesheet" href="catalog.css?v=shelf-facets-1">
   <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
-  <script src="catalog.js?v=mimo-four-1" defer></script>
+  <script src="catalog.js?v=shelf-facets-1" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">상품 목록으로 이동</a>
@@ -20,7 +20,7 @@
 <main>
   <section class="hero" aria-labelledby="cover-title"><div class="wrap hero-in">
     <div class="cover-copy"><h1 id="cover-title">상품 서가</h1>
-      <p>네이버 쇼핑 커넥트 제휴 상품을 모았습니다.<br>수수료와 리뷰를 비교하고 바로 상품 상세를 열어 보세요.</p>
+      <p>네이버 쇼핑 커넥트의 제휴 상품을 비교하고,<br>도매·중국 마켓에서 소싱 후보를 찾아보세요.</p>
       <a class="jump" href="#catalog">목록 둘러보기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-down"></use></svg></a>
     </div>
     <dl class="overview" id="overview" hidden>
@@ -28,41 +28,66 @@
       <div><dt>제휴 수수료 범위</dt><dd id="cover-commission"></dd></div>
     </dl>
   </div></section>
-  <section id="catalog" class="wrap catalog" aria-labelledby="list-title">
-    <div class="catalog-head"><h2 id="list-title">상품 목록</h2><div class="catalog-links"><button class="feed" type="button" id="open-connect" aria-haspopup="dialog">쇼핑 커넥트 설정</button><a class="feed" href="products.json">전체 데이터 <span>JSON</span> <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a></div></div>
-    <div class="tools">
-      <div class="search-field"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#search"></use></svg><input id="search" type="search" aria-label="상품명, 키워드, 판매처 검색" placeholder="상품명, 키워드, 판매처 검색" autocomplete="off"><button type="button" id="clear-search" class="icon-button" aria-label="검색어 지우기" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#x"></use></svg></button></div>
-      <div class="qty"><label for="units">월 가정 판매수량</label><input id="units" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric" required><span>개</span></div>
-    </div>
-    <p id="units-error" class="error-line" role="status" hidden>월 판매수량은 1~1,000,000 사이의 정수로 입력해 주세요.</p>
-    <div class="filter-row">
-      <div class="sources" role="group" aria-label="상품 출처">
+  <div id="catalog" class="wrap catalog">
+    <aside class="filter-panel" aria-labelledby="filter-title">
+      <div class="panel-heading"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#sliders-horizontal"></use></svg><h2 id="filter-title" tabindex="-1">상품 필터</h2></div>
+      <div class="panel-body">
+        <div class="search-field"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#search"></use></svg><input id="search" type="search" aria-label="상품명, 키워드, 판매처 검색" placeholder="상품명, 키워드, 판매처 검색" autocomplete="off"><button type="button" id="clear-search" class="icon-button" aria-label="검색어 지우기" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#x"></use></svg></button></div>
+        <div class="desktop-source"><h3>상품 출처</h3>
+          <div class="sources" role="group" aria-label="상품 출처">
         <button type="button" data-source="naver" aria-pressed="true">쇼핑 커넥트 <small></small></button>
         <button type="button" data-source="wholesale" aria-pressed="false">도매꾹 <small></small></button>
         <button type="button" data-source="china" aria-pressed="false">중국 마켓 후보 <small></small></button>
         <button type="button" data-source="candidate" aria-pressed="false">네이버 제휴 미확인 <small></small></button>
         <button type="button" data-source="all" aria-pressed="false">전체 <small></small></button>
       </div>
-      <label class="sort select-field"><span class="sr">상품 정렬</span><select id="sort"><option value="shelf">기본 순서</option><option value="commission">수수료 높은 순</option><option value="reviews">리뷰 많은 순</option><option value="estimate">예상매출 높은 순</option><option value="price">가격 낮은 순</option></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></label>
-    </div>
-    <div class="info"><span id="result" role="status" aria-live="polite">상품을 불러오는 중입니다.</span><span id="checked"></span></div>
-    <a id="discover-connect" class="connect-portal" target="_blank" rel="noopener noreferrer" href="https://brandconnect.naver.com/1025937860094752/affiliate/products">쇼핑 커넥트 전체 상품 찾기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a>
-    <div class="list-meta"><p class="estimate-caption">월 예상매출 = 원화 단가 × 가정 판매수량</p>
+        </div>
+        <label class="mobile-source facet-label" for="source-mobile">상품 출처<span class="facet-select"><select id="source-mobile"><option value="naver">쇼핑 커넥트</option><option value="wholesale">도매꾹</option><option value="china">중국 마켓 후보</option><option value="candidate">네이버 제휴 미확인</option><option value="all">전체</option></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span></label>
+        <details id="advanced-filters">
+          <summary>상세 조건 <span id="facet-count" hidden></span><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
+          <div class="facet-fields">
+            <label class="facet-label" for="category">카테고리<span class="facet-select"><select id="category"><option value="">전체 카테고리</option></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span></label>
+            <label class="facet-label" id="market-field" for="market" hidden>중국 마켓<span class="facet-select"><select id="market"><option value="">모든 마켓</option></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span></label>
+            <fieldset class="price-field"><legend>상품 가격</legend>
+              <div class="price-range"><span class="facet-number"><input id="minPrice" type="number" inputmode="numeric" min="0" step="1" placeholder="최저" aria-label="최저 가격(원)" aria-describedby="price-error"><span>원</span></span><span aria-hidden="true">–</span><span class="facet-number"><input id="maxPrice" type="number" inputmode="numeric" min="0" step="1" placeholder="최고" aria-label="최고 가격(원)" aria-describedby="price-error"><span>원</span></span></div>
+            </fieldset>
+            <label class="facet-label" for="minReviews">리뷰 수<span class="facet-number"><input id="minReviews" aria-describedby="price-error" type="number" inputmode="numeric" min="0" step="1" placeholder="제한 없음"><span>건 이상</span></span></label>
+            <label class="facet-label" id="commission-field" for="minCommission">제휴 수수료<span class="facet-number"><input id="minCommission" aria-describedby="price-error" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="제한 없음"><span>% 이상</span></span></label>
+            <label class="facet-label" id="order-field" for="maxOrder" hidden>최소 주문 수량<span class="facet-number"><input id="maxOrder" aria-describedby="price-error" type="number" inputmode="numeric" min="0" step="1" placeholder="제한 없음"><span>개 이하</span></span></label>
+            <p id="price-error" class="validation" role="status" hidden></p>
+            <button type="button" id="results-link" class="ink-button">결과 보기</button>
+          </div>
+        </details>
+      </div>
+    </aside>
+    <section class="result-section" aria-labelledby="list-title">
+      <div class="results-head"><div><h2 id="list-title">상품 목록</h2><div class="result-count"><span id="result" role="status" aria-live="polite" tabindex="-1">상품을 불러오는 중입니다.</span><span id="total-count"></span></div></div><div class="result-actions"><a class="refine-link" href="#filter-title">필터 수정 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up"></use></svg></a><label class="sort select-field"><span class="sr">상품 정렬</span><select id="sort"><option value="shelf">기본 순서</option><option value="commission">수수료 높은 순</option><option value="reviews">리뷰 많은 순</option><option value="estimate">예상매출 높은 순</option><option value="price">가격 낮은 순</option></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></label></div></div>
+      <div class="applied-filters"><div id="filter-chips" role="group" aria-label="적용한 필터"></div><button type="button" id="clear-filters" class="feed" hidden>조건 초기화</button></div>
+      <div class="result-tools">
+        <details class="resources-menu"><summary>커넥트 · 데이터 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
+          <div class="catalog-resources"><a id="discover-connect" class="connect-portal" target="_blank" rel="noopener noreferrer" href="https://brandconnect.naver.com/1025937860094752/affiliate/products">쇼핑 커넥트 전체 상품 찾기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a><div class="catalog-links"><button class="feed" type="button" id="open-connect" aria-haspopup="dialog">쇼핑 커넥트 설정</button><a class="feed" href="products.json">전체 데이터 <span>JSON</span> <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a></div></div>
+        </details>
+        <details class="estimate-settings"><summary>예상매출 계산 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
+          <div class="calc-panel"><div class="qty"><label for="units">월 가정 판매수량</label><input id="units" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric" required><span>개</span></div>
+          <p class="estimate-caption">원화 단가 × 가정 판매수량</p><p id="units-error" class="error-line" role="status" hidden>월 판매수량은 1~1,000,000 사이의 정수로 입력해 주세요.</p></div>
+        </details>
+      </div>
       <nav class="pagination" aria-label="상품 목록 위 페이지 이동" hidden><button type="button" data-prev aria-label="이전 페이지"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-left"></use></svg></button><span class="select-field"><select aria-label="페이지 선택"></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span><button type="button" data-next aria-label="다음 페이지"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-right"></use></svg></button></nav>
-    </div>
-    <noscript><p>전체 상품 정보는 <a href="products.json">JSON 데이터</a>에서 볼 수 있습니다. 화면에서 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
-    <p id="load-error" hidden>목록을 불러오지 못했습니다. <a href="">다시 불러오기</a> · <a href="products.json">원본 데이터 열기</a></p>
-    <table id="items" aria-label="상품별 키워드, 판매처, 가격, 리뷰 수, 월 예상매출" hidden>
-      <thead><tr><th scope="col">상품 · 키워드</th><th scope="col">판매처 · 제휴 수수료</th><th scope="col" class="number">가격</th><th scope="col" class="number">리뷰 수</th><th scope="col" class="number">예상매출 <span>/ 월</span></th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <nav class="pagination" data-bottom aria-label="상품 목록 아래 페이지 이동" hidden><button type="button" data-prev>이전</button><span class="select-field"><select aria-label="페이지 선택"></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span><button type="button" data-next>다음</button></nav>
-    <div id="empty" class="empty" hidden><h3>조건에 맞는 상품이 없습니다.</h3><p>다른 키워드로 검색하거나 출처 필터를 바꿔 보세요.</p><button class="light-button" id="reset" type="button">검색 조건 초기화</button></div>
-    <p class="method" id="method" hidden></p>
-    <details class="china-sourcing"><summary>타오바오·테무·1688에서 찾기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
-      <div class="market-search"><label for="china-search">중국 마켓 검색어</label><input id="china-search" type="search" value="收纳盒" placeholder="상품명 또는 키워드"><span id="china-links"></span></div>
-    </details>
-  </section>
+      <noscript><p>전체 상품 정보는 <a href="products.json">JSON 데이터</a>에서 볼 수 있습니다. 화면에서 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
+      <p id="load-error" hidden>목록을 불러오지 못했습니다. <a href="">다시 불러오기</a> · <a href="products.json">원본 데이터 열기</a></p>
+      <table id="items" aria-label="상품별 키워드, 판매처, 가격, 리뷰 수, 월 예상매출" hidden>
+        <thead><tr><th scope="col">상품 · 키워드</th><th scope="col">판매처 · 제휴 수수료</th><th scope="col" class="number">가격</th><th scope="col" class="number">리뷰 수</th><th scope="col" class="number">예상매출 <span>/ 월</span></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <nav class="pagination" data-bottom aria-label="상품 목록 아래 페이지 이동" hidden><button type="button" data-prev>이전</button><span class="select-field"><select aria-label="페이지 선택"></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span><button type="button" data-next>다음</button></nav>
+      <div id="empty" class="empty" hidden><h3>조건에 맞는 상품이 없습니다.</h3><p id="empty-hint">적용한 조건을 하나씩 해제하거나 가격 범위를 넓혀 보세요.</p><button class="light-button" id="reset" type="button">검색 조건 초기화</button></div>
+      <p class="method" id="method" hidden></p>
+      <p id="checked"></p>
+      <details class="china-sourcing"><summary>타오바오·테무·1688에서 찾기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
+        <div class="market-search"><label for="china-search">중국 마켓 검색어</label><input id="china-search" type="search" value="收纳盒" placeholder="상품명 또는 키워드"><span id="china-links"></span></div>
+      </details>
+    </section>
+  </div>
 </main>
 <footer><div class="wrap foot"><img class="footer-mark" src="mimo-wordmark.svg" width="78" height="22" alt="미니멀모음"><a href="#cover-title">맨 위로 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up"></use></svg></a></div></footer>
 <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-in">

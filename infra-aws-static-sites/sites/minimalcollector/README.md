@@ -49,7 +49,7 @@ Spatial Type 시트는 같은 ‘작품 보기’ 버튼을 기본·보조·포�
 
 서가의 화면 색은 흰색 `#FFFFFF`, 검정 `#000000`, Sky `#BBD4E7`, Butter `#ECDBA6` 네 가지입니다. 글자와 주요 버튼은 흑백, 선택한 출처는 Sky, 수수료 범위 밑줄은 Butter로 표시합니다. 헤더·푸터·서가 전용 파비콘은 미니멀모음 브랜드 키트의 검정 `mimo-wordmark.svg` 원본입니다. 기능 아이콘은 로컬 Lucide 0.475.0 스프라이트에 포함한 정식 도형을 사용합니다. 디자인 변경 후에는 모바일·데스크톱의 기본 목록, 포커스·오류 상태와 세 대화상자를 확인합니다.
 
-[상품 목록](https://minimalcollector.com/product-index/)과 [에이전트용 JSON](https://minimalcollector.com/product-index/products.json)은 `dist/product-index/`에 있습니다. 검색어, 출처, 정렬, 가정 판매수량, 페이지 번호가 주소에 반영됩니다. 한 페이지에 50개를 표시합니다. 예를 들어 `?source=wholesale&sort=price&units=200`은 도매상품을 낮은 가격순으로 보여 주고 월 200개를 판 경우의 매출을 계산합니다. 제품 등록 문의는 방문자가 작성한 내용을 기본 메일 앱으로 넘기며, 수신 후 운영자가 공개할 항목을 확인해 목록에 반영합니다.
+[상품 목록](https://minimalcollector.com/product-index/)과 [에이전트용 JSON](https://minimalcollector.com/product-index/products.json)은 `dist/product-index/`에 있습니다. 검색어, 출처, 정렬, 가정 판매수량, 페이지 번호가 주소에 반영됩니다. 검색어와 출처에 카테고리(`category`), 원화 가격 범위(`minPrice`, `maxPrice`), 최소 리뷰 수(`minReviews`)를 조합합니다. 네이버 제휴는 최소 수수료율(`minCommission`), 도매는 주문 가능한 최소 수량의 상한(`maxOrder`), 중국 소싱은 마켓(`market`)을 선택합니다. ‘전체’에서도 각 전용 조건을 사용할 수 있습니다. 숫자 조건은 확인된 값에만 적용하며, 카테고리와 출처의 건수는 다른 조건에 따라 갱신됩니다. 전체 데이터를 먼저 필터링한 뒤 한 페이지에 50개를 표시합니다. 예를 들어 `?source=wholesale&sort=price&units=200`은 도매상품을 낮은 가격순으로 보여 주고 월 200개를 판 경우의 매출을 계산합니다. 제품 등록 문의는 방문자가 작성한 내용을 기본 메일 앱으로 넘기며, 수신 후 운영자가 공개할 항목을 확인해 목록에 반영합니다.
 
 초기 목록은 네이버와 도매꾹의 개별 판매 페이지에서 수기로 확인한 스냅샷입니다. 갱신할 때는 `products.json`의 해당 판매 페이지에서 표시 가격, 리뷰 수, 최소 주문수량을 다시 확인하고 레코드의 `observed_on`을 바꿉니다. 리뷰 수가 보이지 않으면 `null`을 씁니다. `as_of`는 목록을 갱신한 날짜입니다. 새 상품에는 출처와 플랫폼 상품번호를 합친 고유 ID를 부여합니다. 기본 월 예상매출은 표시 단가에 `estimate.assumed_monthly_units`를 곱한 정수 금액으로 함께 갱신합니다. 도매 단가는 최소 주문수량에 적용되는 판매단위당 금액입니다.
 

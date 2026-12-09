@@ -1,6 +1,7 @@
 const get = (id) => document.getElementById(id);
 const sorts = new Set(["shelf", "reviews", "estimate", "price", "commission"]);
 const pageSize = 50;
+const defaultEmptyHint = get("empty").querySelector("p").textContent;
 const count = new Intl.NumberFormat("ko-KR");
 const won = (number) => number == null ? "미확인" : count.format(number) + "원";
 const sourceButtons = Array.from(document.querySelectorAll("[data-source]"));
@@ -24,6 +25,13 @@ if (validSpace.test(linkedSpace || "") && (!naverSpace || naverSpace === linkedS
 let catalog;
 let state;
 let pendingProduct;
+let categories;
+let searchIndex;
+const numericFilters = ["minPrice", "maxPrice", "minReviews", "minCommission", "maxOrder"];
+const defaultFilters = {
+  query: "", source: "naver", category: "", market: "",
+  minPrice: "", maxPrice: "", minReviews: "", minCommission: "", maxOrder: ""
+};
 
 function connectBase() {
   return naverSpace
@@ -144,22 +152,46 @@ function shelfGroup(p) {
   return p.shopping_connect?.status === "verified" && p.shopping_connect.product_id ? "naver" : "candidate";
 }
 
+function allowsSource(scope, group) {
+  return scope === "all" || scope === group;
+}
+
+function clearInapplicableFilters(filters) {
+  if (!allowsSource(filters.source, "china")) filters.market = "";
+  if (!allowsSource(filters.source, "naver")) filters.minCommission = "";
+  if (!allowsSource(filters.source, "wholesale")) filters.maxOrder = "";
+}
+
+function numericValue(key, raw) {
+  if (raw == null || !/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw.trim())) return "";
+  const value = Number(raw);
+  if (key === "minCommission") return value <= 100 ? value : "";
+  return Number.isSafeInteger(value) ? value : "";
+}
+
 function readState() {
   const params = new URL(location.href).searchParams;
-  return {
+  const filters = {
+    ...defaultFilters,
     query: params.get("q") || "",
     source: sourceButtons.some(b => b.dataset.source === params.get("source")) ? params.get("source") : "naver",
+    category: categories.includes(params.get("category")) ? params.get("category") : "",
+    market: Object.hasOwn(catalog.china_marketplaces, params.get("market")) ? params.get("market") : "",
     page: /^[1-9]\d{0,5}$/.test(params.get("page") || "") ? Number(params.get("page")) : 1,
     sort: sorts.has(params.get("sort")) ? params.get("sort") : "shelf",
     units: validUnits(params.get("units")) ? Number(params.get("units")) : catalog.estimate.assumed_monthly_units
   };
+  for (const key of numericFilters) filters[key] = numericValue(key, params.get(key));
+  clearInapplicableFilters(filters);
+  return filters;
 }
 
 function writeState(push) {
   render();
   const url = new URL(location.href);
-  const values = {q: state.query, source: state.source, sort: state.sort, units: state.units, page: state.page};
-  const defaults = {q: "", source: "naver", sort: "shelf", units: catalog.estimate.assumed_monthly_units, page: 1};
+  const {query, ...rest} = state;
+  const values = {q: query, ...rest};
+  const defaults = {...defaultFilters, q: "", sort: "shelf", units: catalog.estimate.assumed_monthly_units, page: 1};
   for (const [key, value] of Object.entries(values)) {
     if (value === defaults[key]) url.searchParams.delete(key);
     else url.searchParams.set(key, value);
@@ -170,9 +202,14 @@ function writeState(push) {
   }
 }
 
+function syncFilterInputs() {
+  get("search").value = state.query;
+  for (const key of numericFilters) get(key).value = state[key];
+}
+
 function restore() {
   state = readState();
-  get("search").value = state.query;
+  syncFilterInputs();
   get("units").value = state.units;
   get("sort").value = state.sort;
   get("units-error").hidden = true;
@@ -184,13 +221,96 @@ function matchText(value) {
   return value.normalize("NFKC").toLocaleLowerCase("ko").replace(/\s+/g, "");
 }
 
-function searchProducts() {
+function makeSearchIndex(p) {
+  return matchText([p.name, p.seller, p.category, ...(p.keywords || []), catalog.sources[p.source].label,
+    p.source === "wholesale" ? "도매상품" : ""].join(" "));
+}
+
+function commonMatches() {
   const terms = state.query.trim().split(/\s+/).filter(Boolean).map(matchText);
-  return catalog.products.filter((p) => {
-    const haystack = matchText([p.name, p.seller, p.category, ...p.keywords, catalog.sources[p.source].label,
-      p.source === "wholesale" ? "도매상품" : ""].join(" "));
-    return terms.every((term) => haystack.includes(term));
+  return catalog.products.filter((p, i) => {
+    if (state.minPrice !== "" && !(Number.isFinite(p.price_krw) && p.price_krw >= state.minPrice)) return false;
+    if (state.maxPrice !== "" && !(Number.isFinite(p.price_krw) && p.price_krw <= state.maxPrice)) return false;
+    if (state.minReviews !== "" && !(Number.isFinite(p.review_count) && p.review_count >= state.minReviews)) return false;
+    return terms.every(term => searchIndex[i].includes(term));
   });
+}
+
+// Counts on source tabs predict the state after switching, including the removal of source-specific conditions.
+function matchesSource(p, scope, ignoreMarket = false) {
+  const group = shelfGroup(p);
+  if (!allowsSource(scope, group)) return false;
+  if (allowsSource(scope, "naver") && state.minCommission !== "") {
+    const rate = p.shopping_connect?.commission_percent;
+    if (group !== "naver" || !Number.isFinite(rate) || rate < state.minCommission) return false;
+  }
+  if (allowsSource(scope, "wholesale") && state.maxOrder !== "") {
+    if (group !== "wholesale" || !Number.isFinite(p.min_order_units) || p.min_order_units > state.maxOrder) return false;
+  }
+  return ignoreMarket || !allowsSource(scope, "china") || !state.market || p.source === state.market;
+}
+
+function updateOptions(key, choices, items, field) {
+  const totals = new Map();
+  for (const p of items) totals.set(p[field], (totals.get(p[field]) || 0) + 1);
+  const options = [new Option("전체 (" + count.format(items.length) + ")", "")];
+  for (const [value, label] of choices) {
+    const n = totals.get(value) || 0;
+    if (n || state[key] === value) options.push(new Option(label + " (" + count.format(n) + ")", value));
+  }
+  const select = get(key);
+  select.replaceChildren(...options);
+  select.value = state[key];
+}
+
+function filterLabel(key, value) {
+  switch (key) {
+    case "query": return "검색어 “" + value + "”";
+    case "source": return sourceButtons.find(b => b.dataset.source === value).firstChild.textContent.trim();
+    case "category": return value;
+    case "market": return catalog.china_marketplaces[value].label;
+    case "minPrice": return won(value) + " 이상";
+    case "maxPrice": return won(value) + " 이하";
+    case "minReviews": return "리뷰 " + count.format(value) + "건 이상";
+    case "minCommission": return "수수료 " + value + "% 이상";
+    case "maxOrder": return "최소 주문 " + count.format(value) + "개 이하";
+  }
+}
+
+function updateFilterSummary() {
+  const chips = [];
+  let detailed = 0;
+  for (const key of Object.keys(defaultFilters)) {
+    const value = state[key];
+    if (value === "" || (key === "source" && value === "all")) continue;
+    if (key !== "source" && key !== "query") detailed++;
+    const label = filterLabel(key, value);
+    const chip = node("button", label, "filter-chip");
+    chip.type = "button";
+    chip.dataset.remove = key;
+    chip.setAttribute("aria-label", label + " 조건 해제");
+    chip.append(icon("x"));
+    chips.push(chip);
+  }
+  get("filter-chips").replaceChildren(...chips);
+  get("facet-count").textContent = String(detailed);
+  get("facet-count").hidden = detailed === 0;
+  get("clear-filters").hidden = Object.entries(defaultFilters).every(([key, value]) => state[key] === value);
+}
+
+function filterError() {
+  const invalid = numericFilters.filter(key => !get(key).validity.valid ||
+    (get(key).value !== "" && numericValue(key, get(key).value) === ""));
+  const reversed = state.minPrice !== "" && state.maxPrice !== "" && state.minPrice > state.maxPrice;
+  const message = get("price-error");
+  message.textContent = invalid.length ? "조건에 올바른 숫자를 입력해 주세요. 수수료는 0~100%, 수량과 원화 금액은 0 이상의 정수로 입력합니다." :
+    reversed ? "최저 가격을 최고 가격 이하로 입력해 주세요." : "";
+  message.hidden = !message.textContent;
+  for (const key of numericFilters) {
+    if (invalid.includes(key) || (reversed && ["minPrice", "maxPrice"].includes(key))) get(key).setAttribute("aria-invalid", "true");
+    else get(key).removeAttribute("aria-invalid");
+  }
+  return invalid.length > 0 || reversed;
 }
 
 function reviews(p) {
@@ -265,9 +385,35 @@ function productRow(p) {
   return row;
 }
 
+function emptyHint() {
+  const priced = state.minPrice !== "" || state.maxPrice !== "";
+  const reviewed = state.minReviews !== "";
+  if (!priced && !reviewed) return defaultEmptyHint;
+  const scope = catalog.products.filter(p => allowsSource(state.source, shelfGroup(p)) && (!state.market || p.source === state.market));
+  if (!scope.length) return defaultEmptyHint;
+  const missingPrice = priced && !scope.some(p => Number.isFinite(p.price_krw));
+  const missingReviews = reviewed && !scope.some(p => Number.isFinite(p.review_count));
+  if (!missingPrice && !missingReviews) return defaultEmptyHint;
+  const fields = missingPrice && missingReviews ? "가격과 리뷰 수" : missingPrice ? "가격" : "리뷰 수";
+  return "이 출처에는 " + fields + " 정보가 확인된 상품이 없습니다. 해당 조건을 해제하거나 다른 출처를 선택해 주세요.";
+}
+
 function render() {
-  const matches = searchProducts();
-  const items = matches.filter((p) => state.source === "all" || shelfGroup(p) === state.source);
+  const invalid = filterError();
+  const pool = invalid ? [] : commonMatches();
+  const inCategory = p => !state.category || p.category === state.category;
+  const scoped = pool.filter(p => matchesSource(p, state.source));
+  const items = scoped.filter(inCategory);
+  const categorized = pool.filter(inCategory);
+  get("market-field").hidden = !allowsSource(state.source, "china");
+  get("order-field").hidden = !allowsSource(state.source, "wholesale");
+  get("commission-field").hidden = !allowsSource(state.source, "naver");
+  updateOptions("category", categories.map(c => [c, c]), scoped, "category");
+  if (!get("market-field").hidden) {
+    const markets = Object.entries(catalog.china_marketplaces).map(([value, market]) => [value, market.label]);
+    updateOptions("market", markets, categorized.filter(p => matchesSource(p, state.source, true)), "source");
+  }
+  updateFilterSummary();
   if (state.sort === "reviews") items.sort((a, b) => (b.review_count ?? -1) - (a.review_count ?? -1));
   if (state.sort === "estimate") items.sort((a, b) => estimate(b) - estimate(a));
   if (state.sort === "price") items.sort((a, b) => (a.price_krw ?? Infinity) - (b.price_krw ?? Infinity));
@@ -281,12 +427,15 @@ function render() {
   search.href = query ? connectSearch(query) : connectBase();
   search.replaceChildren(query ? "쇼핑 커넥트에서 이 검색어로 찾기" : "쇼핑 커넥트 전체 상품 찾기", icon("arrow-up-right"));
   get("clear-search").hidden = !state.query;
+  const mobileSource = get("source-mobile");
   for (const button of sourceButtons) {
     const source = button.dataset.source;
     button.setAttribute("aria-pressed", String(source === state.source));
-    const n = source === "all" ? matches.length : matches.filter((p) => shelfGroup(p) === source).length;
+    const n = categorized.filter(p => matchesSource(p, source)).length;
     button.querySelector("small").textContent = count.format(n);
+    mobileSource.querySelector('option[value="' + source + '"]').textContent = filterLabel("source", source) + " (" + count.format(n) + ")";
   }
+  mobileSource.value = state.source;
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   state.page = Math.min(state.page, pages);
   const start = (state.page - 1) * pageSize;
@@ -304,6 +453,9 @@ function render() {
   }
   get("items").hidden = !items.length;
   get("empty").hidden = Boolean(items.length);
+  if (!items.length) get("empty-hint").textContent = invalid ? get("price-error").textContent : emptyHint();
+  get("total-count").textContent = "/ 전체 " + count.format(catalog.products.length) + "개";
+  get("results-link").textContent = "상품 " + count.format(items.length) + "개 보기";
   get("result").textContent = "상품 " + count.format(items.length) + "개" +
     (pages > 1 ? " · " + count.format(start + 1) + "–" + count.format(start + visible.length) + "번째" : "");
   get("checked").textContent = "목록 갱신 " + catalog.as_of.replaceAll("-", ".");
@@ -314,7 +466,7 @@ function render() {
 function goToPage(page, fromBottom) {
   state.page = page;
   writeState(true);
-  if (fromBottom) get("result").scrollIntoView({block: "start"});
+  if (fromBottom) document.querySelector(".result-section").scrollIntoView({block: "start"});
 }
 
 function refreshChinaSearch() {
@@ -339,6 +491,8 @@ async function loadCatalog() {
     const response = await fetch("products.json?v=connect-primary-1");
     if (!response.ok) throw new Error("catalog unavailable");
     catalog = await response.json();
+    categories = [...new Set(catalog.products.map(p => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+    searchIndex = catalog.products.map(makeSearchIndex);
     const confirmed = catalog.products.filter(p => shelfGroup(p) === "naver");
     const rates = confirmed.map(p => p.shopping_connect.commission_percent).filter(Number.isFinite);
     if (rates.length) {
@@ -349,6 +503,10 @@ async function loadCatalog() {
     }
     get("china-search").addEventListener("input", refreshChinaSearch);
     refreshChinaSearch();
+    const wide = matchMedia("(min-width: 960px)");
+    const syncDisclosure = () => { get("advanced-filters").open = wide.matches; };
+    syncDisclosure();
+    wide.addEventListener("change", syncDisclosure);
     restore();
     for (const nav of document.querySelectorAll(".pagination")) {
       const fromBottom = nav.hasAttribute("data-bottom");
@@ -356,10 +514,22 @@ async function loadCatalog() {
       nav.querySelector("[data-next]").addEventListener("click", () => goToPage(state.page + 1, fromBottom));
       nav.querySelector("select").addEventListener("change", (event) => goToPage(Number(event.target.value), fromBottom));
     }
-    get("search").addEventListener("input", (event) => {
-      state.query = event.target.value;
+    for (const id of ["search", ...numericFilters]) {
+      const field = get(id);
+      let editing = false;
+      field.addEventListener("blur", () => { editing = false; });
+      field.addEventListener("input", () => {
+        const key = id === "search" ? "query" : id;
+        state[key] = id === "search" ? field.value : numericValue(key, field.value);
+        state.page = 1;
+        writeState(!editing);
+        editing = true;
+      });
+    }
+    for (const key of ["market", "category"]) get(key).addEventListener("change", event => {
+      state[key] = event.target.value;
       state.page = 1;
-      writeState(false);
+      writeState(true);
     });
     get("clear-search").addEventListener("click", () => {
       const input = get("search");
@@ -381,18 +551,44 @@ async function loadCatalog() {
         writeState(false);
       }
     });
+    get("source-mobile").addEventListener("change", event => {
+      sourceButtons.find(button => button.dataset.source === event.target.value).click();
+    });
     for (const button of sourceButtons) button.addEventListener("click", () => {
       state.source = button.dataset.source;
+      clearInapplicableFilters(state);
       state.page = 1;
+      syncFilterInputs();
       writeState(true);
     });
-    get("reset").addEventListener("click", () => {
-      state.query = "";
-      state.source = "naver";
+    get("filter-chips").addEventListener("click", event => {
+      const chip = event.target.closest("button[data-remove]");
+      if (!chip) return;
+      const key = chip.dataset.remove;
+      const index = Array.from(chip.parentElement.children).indexOf(chip);
+      state[key] = key === "source" ? "all" : "";
       state.page = 1;
-      get("search").value = "";
+      syncFilterInputs();
+      writeState(true);
+      const chips = get("filter-chips").children;
+      (chips[Math.min(index, chips.length - 1)] || get("result")).focus();
+    });
+    for (const id of ["reset", "clear-filters"]) get(id).addEventListener("click", () => {
+      Object.assign(state, defaultFilters, {page: 1});
+      syncFilterInputs();
       writeState(true);
       get("search").focus();
+    });
+    get("results-link").addEventListener("click", () => {
+      const invalid = get("advanced-filters").querySelector('[aria-invalid="true"]');
+      if (invalid) {
+        invalid.focus();
+        return;
+      }
+      if (!wide.matches) get("advanced-filters").open = false;
+      const result = get("result");
+      result.focus({preventScroll: true});
+      document.querySelector(".result-section").scrollIntoView({block: "start"});
     });
     window.addEventListener("popstate", restore);
   } catch {

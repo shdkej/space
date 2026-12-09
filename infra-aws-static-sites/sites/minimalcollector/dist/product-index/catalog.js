@@ -5,8 +5,67 @@ const count = new Intl.NumberFormat("ko-KR");
 const won = (number) => count.format(number) + "원";
 const sourceButtons = Array.from(document.querySelectorAll("[data-source]"));
 const inquiryAddress = "sam@minimalcollector.com";
+const spaceKey = "product-index.naver-space";
+let naverSpace = "";
+try {
+  const saved = localStorage.getItem(spaceKey);
+  if (/^\d{1,24}$/.test(saved || "")) naverSpace = saved;
+} catch { /* The connection can still be used for the current page. */ }
 let catalog;
 let state;
+
+function productDestination(p) {
+  if (p.source !== "naver") return {url: p.listing_url, label: "판매 페이지 열기"};
+  const home = "https://brandconnect.naver.com/";
+  if (!naverSpace) return {url: home, label: "브랜드 커넥트 열기"};
+  const base = home + naverSpace + "/affiliate/products";
+  const info = p.shopping_connect;
+  if (info?.status === "verified" && info.product_id) {
+    return {url: base + "/" + info.product_id, label: "쇼핑 커넥트에서 보기"};
+  }
+  const url = new URL(base + "/search");
+  url.searchParams.set("query", info?.search_term || p.name);
+  return {url: url.href, label: "쇼핑 커넥트에서 찾기"};
+}
+
+function updateConnectButton() {
+  get("open-connect").textContent = naverSpace ? "쇼핑 커넥트 연결 설정" : "내 쇼핑 커넥트 연결";
+}
+
+function setSpace(id) {
+  naverSpace = id;
+  try {
+    if (id) localStorage.setItem(spaceKey, id);
+    else localStorage.removeItem(spaceKey);
+  } catch { /* Keep the selection in memory if storage is unavailable. */ }
+  updateConnectButton();
+  if (catalog) render();
+  get("connect-settings").close();
+}
+
+get("open-connect").addEventListener("click", () => {
+  get("connect-url").value = naverSpace ? "https://brandconnect.naver.com/" + naverSpace + "/affiliate/products" : "";
+  get("connect-url").setCustomValidity("");
+  get("disconnect").hidden = !naverSpace;
+  get("connect-settings").showModal();
+});
+get("connect-url").addEventListener("input", (event) => event.target.setCustomValidity(""));
+get("connect-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = get("connect-url");
+  let id;
+  try {
+    const url = new URL(input.value.trim());
+    if (url.origin === "https://brandconnect.naver.com" && !url.username && !url.password) {
+      id = url.pathname.match(/^\/(\d{1,24})(?:\/|$)/)?.[1];
+    }
+  } catch { /* Native URL validation handles incomplete addresses. */ }
+  if (id) return setSpace(id);
+  input.setCustomValidity("네이버 브랜드 커넥트에 로그인한 뒤 주소에 스페이스 번호가 보이는 상품 찾기 주소를 붙여 넣어 주세요.");
+  input.reportValidity();
+});
+get("disconnect").addEventListener("click", () => setSpace(""));
+updateConnectButton();
 
 function node(tag, value, className) {
   const element = document.createElement(tag);
@@ -86,9 +145,18 @@ function openDetail(p) {
     ["표시 리뷰 수", reviews(p)], ["월 예상매출", won(estimate(p))],
     ["매출 계산", won(p.price_krw) + " × 월 " + count.format(state.units) + "개"], ["확인일", p.observed_on]
   ];
+  if (p.source === "naver") {
+    const info = p.shopping_connect;
+    const status = info?.status === "verified" ? "제휴 확인 · 수수료 " + info.commission_percent + "%" : "제휴 미확인";
+    fields.push(["쇼핑 커넥트", status + (info?.checked_on ? " (" + info.checked_on + ")" : "")]);
+  }
   get("facts").replaceChildren(...fields.flatMap(([name, value]) => [node("dt", name), node("dd", value)]));
   get("detail-note").textContent = source.price_basis + " " + source.review_basis + " 월 예상매출은 가정값입니다.";
-  get("detail-link").href = p.listing_url;
+  const destination = productDestination(p);
+  get("detail-link").href = destination.url;
+  get("detail-link").textContent = destination.label + " ↗";
+  get("original-link").hidden = p.source !== "naver";
+  get("original-link").href = p.listing_url;
   get("detail").showModal();
 }
 
@@ -107,13 +175,16 @@ function productRow(p) {
   const item = node("td");
   item.append(product, node("div", p.keywords.map((k) => "#" + k).join("  "), "keywords"));
   const outlet = node("td");
-  const link = node("a", p.seller, "store");
-  link.href = p.listing_url;
+  const destination = productDestination(p);
+  const isNaver = p.source === "naver";
+  const link = node("a", isNaver ? destination.label : p.seller, isNaver ? "connect-row" : "store");
+  link.href = destination.url;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  link.setAttribute("aria-label", p.seller + "에서 " + p.name + " 보기 (새 창)");
+  link.setAttribute("aria-label", p.name + " · " + destination.label + " (새 창)");
   link.append(node("span", " ↗"));
-  outlet.append(link, node("div", catalog.sources[p.source].label, "source-caption"));
+  if (isNaver) outlet.append(node("span", p.seller, "store"), link);
+  else outlet.append(link, node("div", catalog.sources[p.source].label, "source-caption"));
   const price = numberCell("가격", won(p.price_krw));
   if (p.source === "wholesale") price.append(node("div", "최소 " + count.format(p.min_order_units) + "개", "min-order"));
   row.append(item, outlet, price, numberCell("리뷰 수", reviews(p)), numberCell("예상매출 / 월", won(estimate(p)), "revenue"));

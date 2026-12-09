@@ -7,7 +7,8 @@
     "naver": {
       "label": "네이버",
       "price_basis": "상품 페이지에 표시된 판매가. 배송비·선택 옵션·추가 쿠폰 제외.",
-      "review_basis": "상품 페이지에 표시된 리뷰 수."
+      "review_basis": "상품 페이지에 표시된 리뷰 수.",
+      "connect_home": "https://brandconnect.naver.com/"
     },
     "wholesale": {
       "label": "도매꾹",
@@ -39,7 +40,13 @@
       "min_order_units": 1,
       "review_count": 3370,
       "observed_on": "2026-12-09",
-      "estimated_monthly_revenue_krw": 2490000
+      "estimated_monthly_revenue_krw": 2490000,
+      "shopping_connect": {
+        "checked_on": "2026-12-09",
+        "status": "verified",
+        "product_id": "856620755939312",
+        "commission_percent": 10
+      }
     },
     {
       "id": "wholesale-67690091",
@@ -73,7 +80,12 @@
       "min_order_units": 1,
       "review_count": 385,
       "observed_on": "2026-12-09",
-      "estimated_monthly_revenue_krw": 500000
+      "estimated_monthly_revenue_krw": 500000,
+      "shopping_connect": {
+        "checked_on": "2026-12-09",
+        "status": "unconfirmed",
+        "search_term": "케이시스 타공판"
+      }
     },
     {
       "id": "wholesale-65791728",
@@ -109,7 +121,13 @@
       "min_order_units": 1,
       "review_count": 473,
       "observed_on": "2026-12-09",
-      "estimated_monthly_revenue_krw": 950000
+      "estimated_monthly_revenue_krw": 950000,
+      "shopping_connect": {
+        "checked_on": "2026-12-09",
+        "status": "verified",
+        "product_id": "814726405282676",
+        "commission_percent": 5
+      }
     },
     {
       "id": "wholesale-7917998",
@@ -145,7 +163,12 @@
       "min_order_units": 1,
       "review_count": 88,
       "observed_on": "2026-12-09",
-      "estimated_monthly_revenue_krw": 650000
+      "estimated_monthly_revenue_krw": 650000,
+      "shopping_connect": {
+        "checked_on": "2026-12-09",
+        "status": "unconfirmed",
+        "search_term": "레토 조약돌 마우스패드"
+      }
     },
     {
       "id": "wholesale-64934348",
@@ -181,7 +204,12 @@
       "min_order_units": 1,
       "review_count": 15,
       "observed_on": "2026-12-09",
-      "estimated_monthly_revenue_krw": 5480000
+      "estimated_monthly_revenue_krw": 5480000,
+      "shopping_connect": {
+        "checked_on": "2026-12-09",
+        "status": "unconfirmed",
+        "search_term": "큐센 Q108"
+      }
     },
     {
       "id": "wholesale-63802649",
@@ -216,7 +244,12 @@
       "min_order_units": 1,
       "review_count": 0,
       "observed_on": "2026-12-09",
-      "estimated_monthly_revenue_krw": 3000000
+      "estimated_monthly_revenue_krw": 3000000,
+      "shopping_connect": {
+        "checked_on": "2026-12-09",
+        "status": "unconfirmed",
+        "search_term": "각자장 데스크매트"
+      }
     },
     {
       "id": "wholesale-65347468",

@@ -1,8 +1,8 @@
 const get = (id) => document.getElementById(id);
-const sorts = new Set(["shelf", "reviews", "estimate", "price"]);
+const sorts = new Set(["shelf", "reviews", "estimate", "price", "commission"]);
 const pageSize = 50;
 const count = new Intl.NumberFormat("ko-KR");
-const won = (number) => count.format(number) + "원";
+const won = (number) => number == null ? "미확인" : count.format(number) + "원";
 const sourceButtons = Array.from(document.querySelectorAll("[data-source]"));
 const inquiryAddress = "sam@minimalcollector.com";
 const spaceKey = "product-index.naver-space";
@@ -126,11 +126,17 @@ function validUnits(value) {
   return Number.isInteger(n) && n >= 1 && n <= 1000000;
 }
 
+function shelfGroup(p) {
+  if (Object.hasOwn(catalog.china_marketplaces, p.source)) return "china";
+  if (p.source !== "naver") return p.source;
+  return p.shopping_connect?.status === "verified" && p.shopping_connect.product_id ? "naver" : "candidate";
+}
+
 function readState() {
   const params = new URL(location.href).searchParams;
   return {
     query: params.get("q") || "",
-    source: Object.hasOwn(catalog.sources, params.get("source")) ? params.get("source") : "all",
+    source: sourceButtons.some(b => b.dataset.source === params.get("source")) ? params.get("source") : "naver",
     page: /^[1-9]\d{0,5}$/.test(params.get("page") || "") ? Number(params.get("page")) : 1,
     sort: sorts.has(params.get("sort")) ? params.get("sort") : "shelf",
     units: validUnits(params.get("units")) ? Number(params.get("units")) : catalog.estimate.assumed_monthly_units
@@ -141,7 +147,7 @@ function writeState(push) {
   render();
   const url = new URL(location.href);
   const values = {q: state.query, source: state.source, sort: state.sort, units: state.units, page: state.page};
-  const defaults = {q: "", source: "all", sort: "shelf", units: catalog.estimate.assumed_monthly_units, page: 1};
+  const defaults = {q: "", source: "naver", sort: "shelf", units: catalog.estimate.assumed_monthly_units, page: 1};
   for (const [key, value] of Object.entries(values)) {
     if (value === defaults[key]) url.searchParams.delete(key);
     else url.searchParams.set(key, value);
@@ -169,7 +175,7 @@ function matchText(value) {
 function searchProducts() {
   const terms = state.query.trim().split(/\s+/).filter(Boolean).map(matchText);
   return catalog.products.filter((p) => {
-    const haystack = matchText([p.name, p.seller, p.brand, p.manufacturer, p.name_zh, p.name_zh_hans, p.category, ...p.keywords, catalog.sources[p.source].label,
+    const haystack = matchText([p.name, p.seller, p.category, ...p.keywords, catalog.sources[p.source].label,
       p.source === "wholesale" ? "도매상품" : ""].join(" "));
     return terms.every((term) => haystack.includes(term));
   });
@@ -180,13 +186,11 @@ function reviews(p) {
 }
 
 function estimate(p) {
-  return p.price_krw * state.units;
+  return p.price_krw == null ? null : p.price_krw * state.units;
 }
 
 function displayPrice(p) {
-  return p.local_currency
-    ? new Intl.NumberFormat("ko-KR", {style: "currency", currency: p.local_currency, currencyDisplay: "code"}).format(p.local_price)
-    : won(p.price_krw);
+  return won(p.price_krw);
 }
 
 function openDetail(p) {
@@ -195,21 +199,16 @@ function openDetail(p) {
   get("detail-title").textContent = p.name;
   get("detail-keywords").textContent = p.keywords.map((k) => "#" + k).join("  ");
   const fields = [
-    [p.store_count ? "조사 판매처" : "판매처", p.seller], ["표시 단가", displayPrice(p)],
+    ["판매처", p.seller || source.label + " · 입점 판매자 미확인"], ["표시 단가", displayPrice(p)],
     ["표시 리뷰 수", reviews(p)], ["월 예상매출", won(estimate(p))],
-    ["매출 계산", won(p.price_krw) + " × 월 " + count.format(state.units) + "개"], ["확인일", p.observed_on]
+    ["매출 계산", p.price_krw == null ? "단가 확인 후 계산" : won(p.price_krw) + " × 월 " + count.format(state.units) + "개"], ["확인일", p.observed_on]
   ];
-  if (p.min_order_units != null) fields.push(["최소 주문수량", count.format(p.min_order_units) + "개"]);
-  if (p.manufacturer) fields.push(["제조사", p.manufacturer]);
-  if (p.local_currency) {
-    const fx = catalog.exchange_rates;
-    const unitRate = fx.rates.KRW / fx.rates[p.local_currency];
-    fields.push(["원화 환산", "약 " + won(p.price_krw)],
-      ["기준환율", fx.as_of + " · 1 " + p.local_currency + " = " + unitRate.toFixed(2) + "원"]);
+  if (p.reference_price) {
+    const ref = p.reference_price;
+    const amount = new Intl.NumberFormat("ko-KR", {style: "currency", currency: ref.currency}).format(ref.amount);
+    fields.push(["과거 참고가", amount + " · " + ref.basis + " (" + ref.period + ")"]);
   }
-  if (p.stock_last_checked_by_seller) fields.push(["공급사 재고 확인일", p.stock_last_checked_by_seller]);
-  if (p.name_zh) fields.push(["중문 상품명", p.name_zh]);
-  if (p.store_count) fields.push(["가격 조사 범위", count.format(p.store_count) + "곳"]);
+  if (p.min_order_units != null) fields.push(["최소 주문수량", count.format(p.min_order_units) + "개"]);
   if (p.source === "naver") {
     const info = p.shopping_connect;
     const status = info?.status === "verified" ? "제휴 확인 · 수수료 " + info.commission_percent + "%" : "제휴 미확인";
@@ -222,11 +221,6 @@ function openDetail(p) {
   get("detail-link").replaceWith(primary);
   get("original-link").hidden = p.source !== "naver";
   get("original-link").href = p.listing_url;
-  const search = get("compare-connect");
-  const searchUrl = p.source === "kca" ? connectSearch(p.name) : null;
-  search.hidden = !searchUrl;
-  if (searchUrl) search.href = searchUrl;
-  else search.removeAttribute("href");
   get("detail").showModal();
 }
 
@@ -248,10 +242,12 @@ function productRow(p) {
   const isNaver = p.source === "naver";
   const separateSource = isNaver || Boolean(catalog.sources[p.source].link_label);
   const link = destinationControl(p, separateSource ? "connect-row" : "store", separateSource ? undefined : p.seller);
-  if (separateSource) outlet.append(node("span", p.seller, "store"), link);
+  if (separateSource) outlet.append(node("span", p.seller || catalog.sources[p.source].label, "store"), link);
   else outlet.append(link, node("div", catalog.sources[p.source].label, "source-caption"));
   const price = numberCell("가격", displayPrice(p));
-  if (p.local_currency) price.append(node("div", "약 " + won(p.price_krw), "min-order"));
+  if (shelfGroup(p) === "naver") {
+    outlet.append(node("div", "수수료 " + p.shopping_connect.commission_percent + "%", "source-caption"));
+  }
   if (p.source === "wholesale") price.append(node("div", "최소 " + count.format(p.min_order_units) + "개", "min-order"));
   row.append(item, outlet, price, numberCell("리뷰 수", reviews(p)), numberCell("예상매출 / 월", won(estimate(p)), "revenue"));
   return row;
@@ -259,14 +255,23 @@ function productRow(p) {
 
 function render() {
   const matches = searchProducts();
-  const items = matches.filter((p) => state.source === "all" || p.source === state.source);
+  const items = matches.filter((p) => state.source === "all" || shelfGroup(p) === state.source);
   if (state.sort === "reviews") items.sort((a, b) => (b.review_count ?? -1) - (a.review_count ?? -1));
   if (state.sort === "estimate") items.sort((a, b) => estimate(b) - estimate(a));
-  if (state.sort === "price") items.sort((a, b) => a.price_krw - b.price_krw);
+  if (state.sort === "price") items.sort((a, b) => (a.price_krw ?? Infinity) - (b.price_krw ?? Infinity));
+  if (state.sort === "commission") items.sort((a, b) =>
+    (b.shopping_connect?.commission_percent ?? -1) - (a.shopping_connect?.commission_percent ?? -1));
+  if (state.source === "all") {
+    items.sort((a, b) => Number(shelfGroup(b) === "naver") - Number(shelfGroup(a) === "naver"));
+  }
+  const search = get("discover-connect");
+  const query = state.query.trim();
+  search.href = query ? connectSearch(query) : connectBase();
+  search.textContent = query ? "쇼핑 커넥트에서 이 검색어로 찾기 ↗" : "쇼핑 커넥트 전체 상품 찾기 ↗";
   for (const button of sourceButtons) {
     const source = button.dataset.source;
     button.setAttribute("aria-pressed", String(source === state.source));
-    const n = source === "all" ? matches.length : matches.filter((p) => p.source === source).length;
+    const n = source === "all" ? matches.length : matches.filter((p) => shelfGroup(p) === source).length;
     button.querySelector("small").textContent = count.format(n);
   }
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
@@ -290,7 +295,7 @@ function render() {
     (pages > 1 ? " · " + count.format(start + 1) + "–" + count.format(start + visible.length) + "번째" : "");
   get("checked").textContent = "목록 갱신 " + catalog.as_of.replaceAll("-", ".");
   get("method").hidden = !items.length;
-  get("method").textContent = "월 예상매출은 원화 단가 × " + count.format(state.units) + "개로 계산합니다. 해외 상품은 환산 단가, 도매상품은 최소 주문 구간의 단가를 적용합니다.";
+  get("method").textContent = "월 예상매출은 원화 단가 × " + count.format(state.units) + "개로 계산합니다. 도매꾹은 최소 주문 구간의 단가를 사용합니다.";
 }
 
 function goToPage(page, fromBottom) {
@@ -299,11 +304,29 @@ function goToPage(page, fromBottom) {
   if (fromBottom) get("result").scrollIntoView({block: "start"});
 }
 
+function refreshChinaSearch() {
+  const term = get("china-search").value.trim();
+  const links = get("china-links");
+  links.replaceChildren();
+  if (!term) return;
+  for (const market of Object.values(catalog.china_marketplaces)) {
+    const url = new URL(market.search_url);
+    url.searchParams.set(market.query_param, term);
+    const anchor = node("a", market.label + " ↗", "feed");
+    anchor.href = url.href;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    links.append(anchor);
+  }
+}
+
 async function loadCatalog() {
   try {
-    const response = await fetch("products.json?v=shelf-1000");
+    const response = await fetch("products.json?v=connect-primary-1");
     if (!response.ok) throw new Error("catalog unavailable");
     catalog = await response.json();
+    get("china-search").addEventListener("input", refreshChinaSearch);
+    refreshChinaSearch();
     restore();
     for (const nav of document.querySelectorAll(".pagination")) {
       const fromBottom = nav.hasAttribute("data-bottom");
@@ -337,7 +360,7 @@ async function loadCatalog() {
     });
     get("reset").addEventListener("click", () => {
       state.query = "";
-      state.source = "all";
+      state.source = "naver";
       state.page = 1;
       get("search").value = "";
       writeState(true);

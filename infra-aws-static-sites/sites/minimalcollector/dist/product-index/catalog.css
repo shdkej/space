@@ -297,3 +297,18 @@ dialog h2 {padding-right: 40px; font-size: 26px}
   option:hover,option:focus {background: var(--butter); color: var(--ink)}
   option::checkmark {display: none}
 }
+
+.list-trend-guide {margin: 12px 0; font-size: 13px}
+.list-trend {margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--sky); font-size: 13px}
+.trend-heading,.trend-links {display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: baseline}
+.trend-heading strong {font-weight: 620}
+.trend-heading .select-field {min-width: 0; max-width: 100%}
+.trend-heading select {min-height: 36px; max-width: 100%; font-size: 16px; text-overflow: ellipsis}
+.trend-line {display: block; width: min(220px,100%); height: auto; margin: 8px 0 4px; border-bottom: 1px solid var(--sky)}
+.list-trend small {display: block; font-size: 11px}
+.trend-links a,.trend-body > a {display: inline-flex; align-items: center; min-height: 32px}
+.trend-widget {position: relative; overflow: hidden; width: min(320px,100%); height: 195px; margin: 4px 0}
+.trend-widget iframe {display: block; width: 166.6667%; height: 325px; border: 0; transform: scale(.6); transform-origin: top left}
+.trend-widget.unavailable {height: auto}
+@media (min-width:721px) {#rows td {vertical-align: top}}
+@media (max-width:720px) {.list-trend {margin-top: 6px}.trend-links a,.trend-body > a {min-height: 36px}}

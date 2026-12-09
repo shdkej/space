@@ -364,8 +364,23 @@ async function loadReports() {
   }
 }
 
-function googleQuery() {
-  return new URLSearchParams({q: selectedKeyword, geo: "KR", date: "today 12-m", hl: "ko"});
+function googleQuery(keyword) {
+  return new URLSearchParams({q: keyword, geo: "KR", date: "today 12-m", hl: "ko"});
+}
+
+function googleTrendsURL(keyword) {
+  return "https://trends.google.com/trends/explore?" + googleQuery(keyword);
+}
+
+function googleFrame(keyword) {
+  const request = {comparisonItem: [{keyword, geo: "KR", time: "today 12-m"}], category: 0, property: ""};
+  const query = new URLSearchParams({hl: "ko", tz: "-540", req: JSON.stringify(request), eq: googleQuery(keyword).toString()});
+  const frame = node("iframe");
+  frame.title = keyword + " · Google 검색 관심도";
+  frame.dataset.keyword = keyword;
+  frame.referrerPolicy = "strict-origin-when-cross-origin";
+  frame.src = "https://trends.google.com/trends/embed/explore/TIMESERIES?" + query;
+  return frame;
 }
 
 function showGoogleChart() {
@@ -375,14 +390,7 @@ function showGoogleChart() {
     return;
   }
   if (chart.firstElementChild?.dataset.keyword === selectedKeyword) return;
-  const request = {comparisonItem: [{keyword: selectedKeyword, geo: "KR", time: "today 12-m"}], category: 0, property: ""};
-  const query = new URLSearchParams({hl: "ko", tz: "-540", req: JSON.stringify(request), eq: googleQuery().toString()});
-  const frame = node("iframe");
-  frame.title = selectedKeyword + " · Google 검색 관심도";
-  frame.dataset.keyword = selectedKeyword;
-  frame.referrerPolicy = "no-referrer";
-  frame.src = "https://trends.google.com/trends/embed/explore/TIMESERIES?" + query;
-  chart.replaceChildren(frame);
+  chart.replaceChildren(googleFrame(selectedKeyword));
 }
 
 function selectKeyword(keyword) {
@@ -392,7 +400,7 @@ function selectKeyword(keyword) {
     button.setAttribute("aria-pressed", String(button.dataset.keyword === keyword));
   }
   get("keyword-volume").href = "https://app.mgunexcel.com/keyword?" + new URLSearchParams({q: keyword});
-  get("keyword-google").href = "https://trends.google.com/trends/explore?" + googleQuery();
+  get("keyword-google").href = googleTrendsURL(keyword);
   showNaverReport();
   showGoogleChart();
 }
@@ -471,6 +479,127 @@ function numberCell(label, value, className = "") {
   return cell;
 }
 
+const googleSnapshots = new Map([
+  ["데스크매트", {src: "google-deskmat-20261209.png", checked: "2026.12.09", alt: "데스크매트의 1년 검색 관심도. 봄에 최고점을 찍고 연말에 다시 상승했습니다."}]
+]);
+
+const listChartObserver = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    listChartObserver.unobserve(entry.target);
+    if (entry.target.isConnected) loadListChart(entry.target);
+  }
+}) : null;
+
+function loadListChart(slot) {
+  if (!slot.isConnected || slot.querySelector("iframe")) return;
+  const frame = googleFrame(slot.dataset.keyword);
+  frame.loading = "lazy";
+  frame.addEventListener("error", () => {
+    slot.replaceChildren(node("p", "차트를 불러오지 못했습니다. Google 트렌드 원문을 확인해 주세요."));
+    slot.classList.add("unavailable");
+  }, {once: true});
+  slot.replaceChildren(frame);
+}
+
+function sourceLink(label, url) {
+  const link = node("a", label);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+const listKeywordChoices = new Map();
+
+function listTrend(p) {
+  const box = node("section", undefined, "list-trend");
+  box.id = "google-trend-" + p.id;
+  box.tabIndex = -1;
+  const heading = node("label", undefined, "trend-heading");
+  const picker = node("select");
+  picker.setAttribute("aria-label", p.name + "의 Google 검색 키워드");
+  for (const keyword of p.keywords) picker.add(new Option(keyword, keyword));
+  picker.value = listKeywordChoices.get(p.id) || p.keywords[0];
+  picker.addEventListener("change", () => {
+    listKeywordChoices.set(p.id, picker.value);
+    syncListTrends(get("rows"));
+  });
+  const field = node("span", undefined, "select-field");
+  field.append(picker, icon("chevron-down"));
+  heading.append(node("strong", "Google 검색 관심도"), field);
+  box.append(heading, node("div", undefined, "trend-body"));
+  return box;
+}
+
+function jumpToListChart(id) {
+  const link = node("a", "목록의 같은 키워드 차트 보기");
+  link.href = "#" + id;
+  link.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = get(id);
+    if (!target) return;
+    event.preventDefault();
+    target.focus({preventScroll: true});
+    target.scrollIntoView({block: "center"});
+  });
+  return link;
+}
+
+function syncListTrends(rows) {
+  const first = new Map();
+  for (const box of rows.querySelectorAll(".list-trend")) {
+    const keyword = box.querySelector("select").value;
+    const snapshot = googleSnapshots.get(keyword);
+    const owner = snapshot ? "" : first.get(keyword) || "";
+    if (!owner) first.set(keyword, box.id);
+    if (keyword === box.dataset.keyword && owner === box.dataset.owner) continue;
+    box.dataset.keyword = keyword;
+    box.dataset.owner = owner;
+    box.setAttribute("aria-label", keyword + " Google 검색 관심도");
+    const body = box.querySelector(".trend-body");
+    const oldSlot = body.querySelector(".trend-widget");
+    if (oldSlot) listChartObserver?.unobserve(oldSlot);
+    body.replaceChildren();
+    if (snapshot) {
+      const img = node("img", undefined, "trend-line");
+      img.src = snapshot.src;
+      img.width = 459;
+      img.height = 157;
+      img.alt = snapshot.alt;
+      body.append(img, node("small", snapshot.checked + " 확인 · 이전 12개월"));
+    } else if (owner) {
+      body.append(jumpToListChart(owner));
+    } else {
+      const slot = node("div", undefined, "trend-widget");
+      slot.dataset.keyword = keyword;
+      body.append(slot);
+      if (listChartObserver) listChartObserver.observe(slot);
+      else loadListChart(slot);
+    }
+    const links = node("div", undefined, "trend-links");
+    links.append(sourceLink("Google 검색", "https://www.google.com/search?" + new URLSearchParams({q: keyword})),
+      sourceLink("트렌드 원문", googleTrendsURL(keyword)));
+    body.append(links);
+  }
+}
+
+let previousList = [];
+let previousUnits;
+let previousSpace;
+
+function showRows(products) {
+  if (previousUnits === state.units && previousSpace === naverSpace && previousList.length === products.length &&
+      products.every((product, index) => product === previousList[index])) return;
+  listChartObserver?.disconnect();
+  const rows = get("rows");
+  rows.replaceChildren(...products.map(productRow));
+  syncListTrends(rows);
+  previousList = products;
+  previousUnits = state.units;
+  previousSpace = naverSpace;
+}
+
 function productRow(p) {
   const row = node("tr");
   const product = node("button", p.name, "product");
@@ -487,6 +616,7 @@ function productRow(p) {
     keywords.append(button);
   }
   item.append(product, keywords);
+  if (p.keywords?.length) item.append(listTrend(p));
   const outlet = node("td");
   const isNaver = p.source === "naver";
   const separateSource = isNaver || Boolean(catalog.sources[p.source].link_label);
@@ -557,7 +687,7 @@ function render() {
   state.page = Math.min(state.page, pages);
   const start = (state.page - 1) * pageSize;
   const visible = items.slice(start, start + pageSize);
-  get("rows").replaceChildren(...visible.map(productRow));
+  showRows(visible);
   for (const nav of document.querySelectorAll(".pagination")) {
     nav.hidden = pages === 1;
     nav.querySelector("[data-prev]").disabled = state.page === 1;
@@ -568,6 +698,7 @@ function render() {
     }
     select.value = String(state.page);
   }
+  get("list-trend-guide").hidden = !items.length;
   get("items").hidden = !items.length;
   get("empty").hidden = Boolean(items.length);
   if (!items.length) get("empty-hint").textContent = invalid ? get("price-error").textContent : emptyHint();
@@ -625,6 +756,9 @@ async function loadCatalog() {
     syncDisclosure();
     wide.addEventListener("change", syncDisclosure);
     restore();
+    if (location.hash.startsWith("#google-trend-")) {
+      get(location.hash.slice(1))?.scrollIntoView({block: "center"});
+    }
     for (const nav of document.querySelectorAll(".pagination")) {
       const fromBottom = nav.hasAttribute("data-bottom");
       nav.querySelector("[data-prev]").addEventListener("click", () => goToPage(state.page - 1, fromBottom));

@@ -7,9 +7,9 @@
   <meta name="description" content="네이버 쇼핑 커넥트 제휴 상품의 수수료·가격·리뷰를 한눈에 비교하세요.">
   <title>상품 서가 · Minimal Collector</title>
   <link rel="icon" type="image/svg+xml" href="mimo-wordmark.svg">
-  <link rel="stylesheet" href="catalog.css?v=shelf-keywords-1">
+  <link rel="stylesheet" href="catalog.css?v=shelf-google-list-1">
   <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
-  <script src="catalog.js?v=shelf-keywords-1" defer></script>
+  <script src="catalog.js?v=shelf-google-list-1" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">상품 목록으로 이동</a>
@@ -75,6 +75,7 @@
       <nav class="pagination" aria-label="상품 목록 위 페이지 이동" hidden><button type="button" data-prev aria-label="이전 페이지"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-left"></use></svg></button><span class="select-field"><select aria-label="페이지 선택"></select><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></span><button type="button" data-next aria-label="다음 페이지"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-right"></use></svg></button></nav>
       <noscript><p>전체 상품 정보는 <a href="products.json">JSON 데이터</a>에서 볼 수 있습니다. 화면에서 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
       <p id="load-error" hidden>목록을 불러오지 못했습니다. <a href="">다시 불러오기</a> · <a href="products.json">원본 데이터 열기</a></p>
+      <p class="list-trend-guide" id="list-trend-guide" hidden>Google 검색 관심도는 대한민국 기준으로, 각 키워드의 12개월 중 최고점이 100입니다. 차트가 비어 있으면 트렌드 원문에서 확인하세요.</p>
       <table id="items" aria-label="상품별 키워드, 판매처, 가격, 리뷰 수, 월 예상매출" hidden>
         <thead><tr><th scope="col">상품 · 키워드</th><th scope="col">판매처 · 제휴 수수료</th><th scope="col" class="number">가격</th><th scope="col" class="number">리뷰 수</th><th scope="col" class="number">예상매출 <span>/ 월</span></th></tr></thead>
         <tbody id="rows"></tbody>

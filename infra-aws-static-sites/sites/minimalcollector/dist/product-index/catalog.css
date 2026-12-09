@@ -79,6 +79,14 @@ button.connect-row {padding: 0; text-decoration: underline}
 .qty input {font-variant-numeric: tabular-nums; width: 71px; background: #f4f5ef; border: 0; border-radius: 4px; color: var(--ink); font-weight: 650; padding: 3px 6px; text-align: right; appearance: textfield}
 .qty input::-webkit-inner-spin-button,.qty input::-webkit-outer-spin-button {-webkit-appearance: none}
 .filter-row {gap: 10px; margin: 17px 0 16px}
+.list-meta,.pagination {display: flex; align-items: center; justify-content: space-between; gap: 8px}
+.list-meta {flex-wrap: wrap; margin-bottom: 8px}
+.list-meta .estimate-caption {margin: 0}
+.pagination button,.pagination select {font: inherit; color: var(--ink); border: 1px solid var(--line); background: var(--paper); border-radius: 5px; min-height: 32px; padding: 0 9px; font-size: 13px}
+.pagination button:disabled {opacity: .35; cursor: default}
+.pagination[data-bottom] {justify-content: center; margin-top: 20px}
+.credits {font-size: 12px; color: var(--muted); margin: 16px 0 0}
+.credits a {text-underline-offset: 2px}
 .sources {gap: 5px; flex-wrap: wrap}
 .sources button {border-radius: 30px; padding: 6px 12px; font-size: 14px; font-weight: 520; color: var(--muted)}
 .sources button:hover {background: #eff0e9}
@@ -161,7 +169,7 @@ dialog h2 {font-size: 27px; padding-right: 20px}
   .sources {gap: 1px}
   .sources button {padding: 5px 8px; font-size: 13px}
   .sort select {font-size: 12px; max-width: 112px}
-  .filter-row {margin: 10px 0}
+  .filter-row {margin: 10px 0; flex-wrap: wrap; align-items: flex-start}
   .info {font-size: 11px}
   #items,tbody {display: block}
   thead {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}

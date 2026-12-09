@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f9f5">
-  <meta name="description" content="네이버와 도매꾹에서 찾은 상품의 키워드, 판매처, 가격과 리뷰 수를 비교하고 월 판매수량별 예상매출을 살펴보세요.">
+  <meta name="description" content="한국·중국·홍콩 상품을 판매처·키워드로 검색하고, 가격과 판매수량에 따른 예상매출을 비교하세요.">
   <title>상품 서가 · Minimal Collector</title>
-  <link rel="stylesheet" href="catalog.css">
+  <link rel="stylesheet" href="catalog.css?v=shelf-1000">
   <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
-  <script src="catalog.js?v=connect-3" defer></script>
+  <script src="catalog.js?v=shelf-1000" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">상품 목록으로 이동</a>
@@ -20,7 +20,7 @@
   <section class="hero" aria-labelledby="cover-title"><div class="wrap hero-in">
     <img class="shelf" src="../guides/system/light-window.jpg" alt="" fetchpriority="high">
     <div class="cover-copy"><h1 id="cover-title">상품 서가<span>.</span></h1>
-      <p>네이버와 도매시장에서 찾은 물건들.<br>판매처와 리뷰를 살피고, 판매수량에 따른 매출을 비교해 보세요.</p>
+      <p>한국·중국·홍콩의 상품과 판매처를 살펴보세요.<br>월 판매수량을 바꾸면 상품별 예상매출을 비교할 수 있습니다.</p>
       <a class="jump" href="#catalog">목록 둘러보기 <span aria-hidden="true">↓</span></a>
     </div>
   </div></section>
@@ -36,19 +36,26 @@
         <button type="button" data-source="all" aria-pressed="true">전체 <small></small></button>
         <button type="button" data-source="naver" aria-pressed="false">네이버 <small></small></button>
         <button type="button" data-source="wholesale" aria-pressed="false">도매상품 <small></small></button>
+        <button type="button" data-source="frontwinner" aria-pressed="false">중국 공급사 <small></small></button>
+        <button type="button" data-source="kca" aria-pressed="false">국내 참가격 <small></small></button>
+        <button type="button" data-source="hongkong" aria-pressed="false">홍콩 소매 <small></small></button>
       </div>
       <label class="sort"><span class="sr">상품 정렬</span><select id="sort"><option value="shelf">기본 순서</option><option value="reviews">리뷰 많은 순</option><option value="estimate">예상매출 높은 순</option><option value="price">가격 낮은 순</option></select></label>
     </div>
     <div class="info"><span id="result" role="status" aria-live="polite">상품을 불러오는 중입니다.</span><span id="checked"></span></div>
-    <p class="estimate-caption">월 예상매출 = 표시 단가 × 가정 판매수량</p>
+    <div class="list-meta"><p class="estimate-caption">월 예상매출 = 원화 단가 × 가정 판매수량</p>
+      <nav class="pagination" aria-label="상품 목록 위 페이지 이동" hidden><button type="button" data-prev aria-label="이전 페이지">←</button><select aria-label="페이지 선택"></select><button type="button" data-next aria-label="다음 페이지">→</button></nav>
+    </div>
     <noscript><p>전체 상품 정보는 <a href="products.json">JSON 데이터</a>에서 볼 수 있습니다. 화면에서 검색하려면 자바스크립트를 켜 주세요.</p></noscript>
     <p id="load-error" hidden>목록을 불러오지 못했습니다. <a href="">다시 불러오기</a> · <a href="products.json">원본 데이터 열기</a></p>
-    <table id="items" aria-label="상품별 키워드, 현재 판매처, 가격, 리뷰 수, 월 예상매출" hidden>
-      <thead><tr><th scope="col">상품 · 키워드</th><th scope="col">현재 판매처</th><th scope="col" class="number">가격</th><th scope="col" class="number">리뷰 수</th><th scope="col" class="number">예상매출 <span>/ 월</span></th></tr></thead>
+    <table id="items" aria-label="상품별 키워드, 판매처 · 조사 매장, 가격, 리뷰 수, 월 예상매출" hidden>
+      <thead><tr><th scope="col">상품 · 키워드</th><th scope="col">판매처 · 조사 매장</th><th scope="col" class="number">가격</th><th scope="col" class="number">리뷰 수</th><th scope="col" class="number">예상매출 <span>/ 월</span></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <nav class="pagination" data-bottom aria-label="상품 목록 아래 페이지 이동" hidden><button type="button" data-prev>이전</button><select aria-label="페이지 선택"></select><button type="button" data-next>다음</button></nav>
     <div id="empty" class="empty" hidden><h3>조건에 맞는 상품이 없습니다.</h3><p>다른 키워드로 검색하거나 출처 필터를 바꿔 보세요.</p><button class="light-button" id="reset" type="button">검색 조건 초기화</button></div>
     <p class="method" id="method" hidden></p>
+    <p class="credits">가격 자료 · <a href="https://www.data.go.kr/data/15083256/fileData.do">한국소비자원 참가격</a> · <a href="https://data.gov.hk/en-data/dataset/cc-pricewatch-pricewatch">© Hong Kong Consumer Council · DATA.GOV.HK, Government of the HKSAR</a> · <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">ECB 기준환율</a></p>
   </section>
 </main>
 <footer><div class="wrap foot"><span>Minimal Collector</span><a href="#cover-title">맨 위로 ↑</a></div></footer>
@@ -56,7 +63,7 @@
   <button class="cross" type="button" data-close aria-label="상품 상세 닫기">×</button>
   <p id="detail-source" class="eyeline"></p><h2 id="detail-title"></h2><p id="detail-keywords" class="detail-tags"></p>
   <dl id="facts" class="facts"></dl><p id="detail-note" class="note"></p>
-  <div class="detail-actions"><a id="detail-link" class="ink-button" target="_blank" rel="noopener noreferrer">판매 페이지 열기 ↗</a><a id="original-link" class="feed" target="_blank" rel="noopener noreferrer" hidden>판매 페이지 ↗</a></div>
+  <div class="detail-actions"><a id="detail-link" class="ink-button" target="_blank" rel="noopener noreferrer">판매 페이지 열기 ↗</a><a id="original-link" class="feed" target="_blank" rel="noopener noreferrer" hidden>판매 페이지 ↗</a><a id="compare-connect" class="feed" target="_blank" rel="noopener noreferrer" hidden>쇼핑 커넥트에서 상품명 검색 ↗</a></div>
 </div></dialog>
 <dialog id="connect-settings" aria-labelledby="connect-title"><div class="dialog-in">
   <button class="cross" type="button" data-close aria-label="쇼핑 커넥트 설정 닫기">×</button>

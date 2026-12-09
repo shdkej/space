@@ -45,9 +45,13 @@ for episode in episodes:
                 raise FileNotFoundError(episode[key])
         content += f'<video controls preload="none" src="reels/{escape(episode["video"])}"></video>'
     content += "".join(f"<p>{escape(p)}</p>" for p in episode["paragraphs"])
+    content += "<h3>사진·영상·음원 크레디트</h3>"
     for credit in episode.get("credits", []):
-        content += (f'<p>{escape(credit["text"])} <a href="{escape(credit["source"])}">사진 원본</a> · '
-                    f'<a href="{escape(credit["license"])}">{escape(credit["label"])}</a></p>')
+        parts = [escape(credit["text"])]
+        for url, label in ((credit.get("source"), "원본 자료"), (credit.get("license"), credit.get("label"))):
+            if url:
+                parts.append(f'<a href="{escape(url)}">{escape(label)}</a>')
+        content += "<p>" + " · ".join(parts) + "</p>"
     write_page(DIST / path, episode["title"] + " · Minimal Collector", content)
 
 listing = '<h2>미니멀 모으기</h2><ol>' + "".join(links) + "</ol>"

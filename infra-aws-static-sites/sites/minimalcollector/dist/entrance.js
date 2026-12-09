@@ -121,14 +121,15 @@ function showReel(episode) {
   reelView.querySelector('h3').textContent = episode.subject;
   reelView.querySelector('.reel-text').replaceChildren(...episode.paragraphs.map(p => element('p', '', p)));
   const footer = reelView.querySelector('footer');
-  footer.replaceChildren();
+  footer.replaceChildren(element('h4', '', '사진·영상·음원 크레디트'));
   for (const credit of episode.credits || []) {
-    const source = element('a', '', '사진 원본');
-    const license = element('a', '', credit.label);
-    source.href = credit.source;
-    license.href = credit.license;
-    const line = element('p', '', credit.text + ' ');
-    line.append(source, ' · ', license);
+    const line = element('p', '', credit.text);
+    for (const [url, label] of [[credit.source, '원본 자료'], [credit.license, credit.label]]) {
+      if (!url) continue;
+      const link = element('a', '', label);
+      link.href = url;
+      line.append(' · ', link);
+    }
     footer.append(line);
   }
   const index = episodes.indexOf(episode);

@@ -15,16 +15,29 @@ const episodes = [
     "poster": "01-tizio.webp",
     "credits": [
       {
-        "text": "티지오 사진 · Sailko. 화면에 맞춰 편집.",
-        "source": "https://commons.wikimedia.org/wiki/File:Richard_sapper_per_artemide_spa.,_lampada_da_tavolo_tizio,_1971-72.jpg",
-        "license": "https://creativecommons.org/licenses/by/3.0/",
-        "label": "CC BY 3.0"
+        "text": "표지 티지오 제품 사진 · Artemide. 흰 배경에 맞춰 편집.",
+        "source": "https://www.artemide.com/en/subfamily/18869/tizio"
       },
       {
-        "text": "카이저 이델 6740 사진 · Yaz Vintage (Yusuf Özcan). 화면에 맞춰 편집.",
-        "source": "https://commons.wikimedia.org/wiki/File:Kaiser_Idell_6740_clamp_lamp_by_Christian_Dell,_black_%28Yaz_Vintage%29.jpg",
-        "license": "https://creativecommons.org/licenses/by/4.0/",
-        "label": "CC BY 4.0"
+        "text": "책상 위 티지오 사진 · Artemide 공식 갤러리. 화면에 맞춰 크롭.",
+        "source": "https://www.artemide.com/contents/immagini/subfamily/tizio_gallery4876026-1920x1080.jpg"
+      },
+      {
+        "text": "책상과 구형 작업등은 AI로 재연했습니다. 공간 설명과 인사이트 도해는 미니멀 모으기에서 제작했습니다."
+      },
+      {
+        "text": "리차드 사퍼 인터뷰 · Knoll, Inc., Richard Sapper on the Sapper Monitor Arm. 모니터 암에 대한 발언에서 약 4초를 발췌하고 한국어 자막을 붙였습니다.",
+        "source": "https://www.knoll.com/nkdc/videos/SAPPER_on_Sapper_Monitor_Arm.mp4"
+      },
+      {
+        "text": "작품 목록 화면 녹화 · Richard Sapper Design Archive.",
+        "source": "https://richardsapperdesign.com/"
+      },
+      {
+        "text": "전환음 · artisticdude, Swishes Sound Pack 중 swish-4 편집.",
+        "source": "https://opengameart.org/content/swishes-sound-pack",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "label": "CC0"
       }
     ],
     "featured": true
@@ -40,7 +53,7 @@ const episodes = [
       "2. 비초에 606은 서로 다른 집에 놓인 모습을 나란히 보고 나서 더 좋아졌어요. 이사를 가도 쓰던 선반을 새집 벽에 맞춰 다시 걸 수 있어요. (이건 진짜 사고 싶다)",
       "제게 오래 남은 건 이사를 가도 쓰던 선반을 가져갈 수 있다는 점이에요. 람스에게서 배운 건, 오래 쓸 수 있는 물건을 만드는 태도예요."
     ],
-    "video": "02-rams-t3-606-v10.mp4",
+    "video": "02-rams-t3-606-flow.mp4",
     "poster": "02-rams-t3-606-v8.webp",
     "credits": [
       {
@@ -78,6 +91,114 @@ const episodes = [
         "source": "https://commons.wikimedia.org/wiki/File:Vitsoe606.jpg",
         "license": "https://creativecommons.org/licenses/by-sa/3.0/",
         "label": "CC BY-SA 3.0"
+      },
+      {
+        "text": "전환음 · artisticdude, Swishes Sound Pack 중 swish-4 편집.",
+        "source": "https://opengameart.org/content/swishes-sound-pack",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "label": "CC0"
+      }
+    ]
+  },
+  {
+    "number": 3,
+    "category": "사람",
+    "subject": "알바루 시자",
+    "title": "바위마저 활용해버린 건축가에게 배우는 제약의 기술",
+    "paragraphs": [
+      "레사 해수 수영장 사진에서 오래 보게 된 건 물가의 바위였어요. 바위 사이에 낮은 벽을 잇자 사람들이 수영할 자리가 생겼습니다. 그 바위는 물을 담는 벽이면서 헤엄치는 사람이 바라보는 풍경이기도 해요.",
+      "시자의 작업에서 제가 모으고 싶은 건 이런 태도예요. 먼저 그곳의 분위기에 머물러 보고, 이미 있는 것 중 무엇을 살릴 수 있는지 살피는 것. 군위 소요헌에서는 산의 모양이, 파주 미메시스에서는 전시실로 들어오는 빛이 건물에 남았습니다.",
+      "내가 제약이라고 부르는 것 중에 재료로 쓸 수 있는 건 뭘까요?"
+    ],
+    "video": "03-siza-90bb926170.mp4",
+    "poster": "03-siza-90bb926170.webp",
+    "credits": [
+      {
+        "text": "레사 항공사진 · CEAU-FAUP, 2023. Cunha Ferreira 외, Built Heritage 8, Fig. 5 (2024). 발표 자료에 포함된 항공사진을 크롭했습니다. 논문은 CC BY 4.0으로 배포됩니다.",
+        "source": "https://link.springer.com/article/10.1186/s43238-024-00138-z/figures/5",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "label": "CC BY 4.0"
+      },
+      {
+        "text": "레사 물가 · Šarūnas Burdulis. 「Piscina das Marés」. CC BY-SA 2.0. 가로 프레임에 맞춘 크롭과 미세 확대, 편집 사진에도 동일 조건 적용.",
+        "source": "https://commons.wikimedia.org/wiki/File:Piscina_das_Mar%C3%A9s_(54192196590).jpg",
+        "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "label": "CC BY-SA 2.0"
+      },
+      {
+        "text": "레사 수영장 전경 · Ricardo Saraiva de Almeida. 「Piscina das Marés」. CC BY-SA 4.0. 가로 프레임에 맞춘 크롭과 미세 확대, 편집 사진에도 동일 조건 적용.",
+        "source": "https://commons.wikimedia.org/wiki/File:Piscina_das_Mar%C3%A9s.jpg",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "label": "CC BY-SA 4.0"
+      },
+      {
+        "text": "알바루 시자 인터뷰 · Michael Blackwood 감독·제작, Álvaro Siza: Transforming Reality (2004). 케네스 프램프턴과의 대담. Fundación Arquia 공식 예고편 02:42.82–02:47.07. 앞 문장의 “reuse, or new use” 중 편집본에는 “new use” 부분이 들립니다. 원문 맥락은 이미 만들어진 건축 요소의 재사용과 새로운 쓰임입니다. 영어 원음, 한국어 번역, 화면 크롭과 음량 보정.",
+        "source": "https://centro-documentacion.arquia.es/es/audiovisual/alvaro-siza"
+      },
+      {
+        "text": "소요헌 · 촬영 Fernando Guerra / FG+SG. 설계 알바루 시자·카를루스 카스타녜이라. 산등성이에 뻗은 콘크리트 벽이 보이도록 사진을 가로로 잘랐습니다.",
+        "source": "https://divisare.com/projects/399192-alvaro-siza-vieira-carlos-castanheira-fernando-guerra-fg-sg-art-pavilion-in-saya-park"
+      },
+      {
+        "text": "미메시스 아트 뮤지엄 · 촬영 Fernando Guerra / FG+SG. 설계 알바루 시자·카를루스 카스타녜이라·김준성. 계단 위 천창의 곡선과 벽을 비추는 빛이 보이도록 사진 일부를 잘랐습니다.",
+        "source": "https://www.archdaily.com/78936/mimesis-museum-alvaro-siza-castanheira-bastai-arquitectos-associados-jun-sung-kim/50129a0428ba0d671700087a-mimesis-museum-alvaro-siza-castanheira-bastai-arquitectos-associados-jun-sung-kim-photo"
+      },
+      {
+        "text": "파도 환경음 · Félix Blume, Waves (recording close to the water) on the beach close to Lisbon. 포르투갈 세투발에서 녹음한 대서양 파도를 편집 음향으로 썼습니다. CC0.",
+        "source": "https://freesound.org/people/felix.blume/sounds/468534/",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "label": "CC0"
+      }
+    ]
+  },
+  {
+    "number": 4,
+    "category": "물건",
+    "subject": "덴마크의 크래프트맨",
+    "title": "이 방의 분위기는 의자에서 온 걸까?",
+    "paragraphs": [
+      "덴마크 가구를 보다 보면 의자 하나를 보다가 어느새 방 전체를 보게 돼요. 핀 율의 집 사진이 그랬어요. 책이 빼곡한 벽, 창에서 들어오는 햇빛, 식탁을 둘러싼 의자까지 같이 보고 싶었거든요.",
+      "1. 다른 덴마크 디자이너인 한스 웨그너의 위시본 체어에서는 그 느낌을 가까이서 살펴봤어요. 등받이에서 팔걸이까지 나무 한 줄기가 휘어져요. 가운데 Y자 나무가 그 곡선을 받쳐요. 좌판을 가까이 보면 손으로 엮은 종이끈 한 올 한 올이 보여요.",
+      "2. 다시 방을 보니, 의자 사이로 보이는 바닥이나 식탁 아래의 빈자리에도 눈이 가요. 저도 다음에 뭘 만들면 완성한 것만 크게 들여다보다 끝내지 않고, 실제로 놓일 곳에 두고 한 걸음 물러나 보고 싶어요."
+    ],
+    "video": "04-danish-craft.mp4",
+    "poster": "04-danish-craft.webp",
+    "credits": [
+      {
+        "text": "Finn Juhl House interior.jpg · John Lord from Edinburgh, Scotland. 화면 비율에 맞춰 편집.",
+        "source": "https://commons.wikimedia.org/wiki/File:Finn_Juhl_House_interior.jpg",
+        "license": "https://creativecommons.org/licenses/by/2.0",
+        "label": "CC BY 2.0"
+      },
+      {
+        "text": "Wegner Furniture on display at Linds Bolighus.jpg · 촬영자 미상, arkiv.dk. 화면 비율에 맞춰 편집. 덴마크 기준 퍼블릭 도메인 표기입니다.",
+        "source": "https://commons.wikimedia.org/wiki/File:Wegner_Furniture_on_display_at_Linds_Bolighus.jpg",
+        "license": "https://commons.wikimedia.org/wiki/Template:PD-Denmark50",
+        "label": "Public domain (PD-Denmark50)"
+      },
+      {
+        "text": "Hans J Wegner Wishbone Chair.jpg · Frode Larsen / Nasjonalmuseet. 화면 비율에 맞춰 편집. 좌판 디테일은 이 사진의 일부입니다.",
+        "source": "https://commons.wikimedia.org/wiki/File:Hans_J_Wegner_Wishbone_Chair.jpg",
+        "license": "https://creativecommons.org/licenses/by/4.0",
+        "label": "CC BY 4.0"
+      },
+      {
+        "text": "Hans Wegner - Y Chair detail.jpg · robin red from Toronto, Canada. 화면 비율에 맞춰 편집.",
+        "source": "https://commons.wikimedia.org/wiki/File:Hans_Wegner_-_Y_Chair_detail.jpg",
+        "license": "https://creativecommons.org/licenses/by/2.0",
+        "label": "CC BY 2.0"
+      },
+      {
+        "text": "WIshbone Chairs on display at Illums Bolighus.jpg · Ew3234. 화면 비율에 맞춰 편집. 편집 사진에도 같은 라이선스를 적용합니다.",
+        "source": "https://commons.wikimedia.org/wiki/File:WIshbone_Chairs_on_display_at_Illums_Bolighus.jpg",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0",
+        "label": "CC BY-SA 4.0"
+      },
+      {
+        "text": "전환음 · artisticdude, Swishes Sound Pack 중 swish-4 편집.",
+        "source": "https://opengameart.org/content/swishes-sound-pack",
+        "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "label": "CC0"
       }
     ]
   }

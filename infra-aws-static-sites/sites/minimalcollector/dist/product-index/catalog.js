@@ -103,6 +103,18 @@ function node(tag, value, className) {
   return element;
 }
 
+function icon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "lucide.svg#" + name);
+  svg.append(use);
+  return svg;
+}
+
 function destinationControl(p, className, caption) {
   const {url, label} = productDestination(p);
   const control = node(url ? "a" : "button", caption || label, className);
@@ -110,7 +122,7 @@ function destinationControl(p, className, caption) {
     control.href = url;
     control.target = "_blank";
     control.rel = "noopener noreferrer";
-    control.append(node("span", " ↗"));
+    control.append(icon("arrow-up-right"));
     control.setAttribute("aria-label", p.name + " · " + label + " (새 창)");
   } else {
     control.type = "button";
@@ -267,7 +279,8 @@ function render() {
   const search = get("discover-connect");
   const query = state.query.trim();
   search.href = query ? connectSearch(query) : connectBase();
-  search.textContent = query ? "쇼핑 커넥트에서 이 검색어로 찾기 ↗" : "쇼핑 커넥트 전체 상품 찾기 ↗";
+  search.replaceChildren(query ? "쇼핑 커넥트에서 이 검색어로 찾기" : "쇼핑 커넥트 전체 상품 찾기", icon("arrow-up-right"));
+  get("clear-search").hidden = !state.query;
   for (const button of sourceButtons) {
     const source = button.dataset.source;
     button.setAttribute("aria-pressed", String(source === state.source));
@@ -312,10 +325,11 @@ function refreshChinaSearch() {
   for (const market of Object.values(catalog.china_marketplaces)) {
     const url = new URL(market.search_url);
     url.searchParams.set(market.query_param, term);
-    const anchor = node("a", market.label + " ↗", "feed");
+    const anchor = node("a", market.label, "feed");
     anchor.href = url.href;
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
+    anchor.append(icon("arrow-up-right"));
     links.append(anchor);
   }
 }
@@ -325,6 +339,14 @@ async function loadCatalog() {
     const response = await fetch("products.json?v=connect-primary-1");
     if (!response.ok) throw new Error("catalog unavailable");
     catalog = await response.json();
+    const confirmed = catalog.products.filter(p => shelfGroup(p) === "naver");
+    const rates = confirmed.map(p => p.shopping_connect.commission_percent).filter(Number.isFinite);
+    if (rates.length) {
+      const lo = Math.min(...rates), hi = Math.max(...rates);
+      get("cover-count").textContent = count.format(confirmed.length) + "개";
+      get("cover-commission").textContent = (lo === hi ? lo : lo + "–" + hi) + "%";
+      get("overview").hidden = false;
+    }
     get("china-search").addEventListener("input", refreshChinaSearch);
     refreshChinaSearch();
     restore();
@@ -338,6 +360,12 @@ async function loadCatalog() {
       state.query = event.target.value;
       state.page = 1;
       writeState(false);
+    });
+    get("clear-search").addEventListener("click", () => {
+      const input = get("search");
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+      input.focus();
     });
     get("sort").addEventListener("change", (event) => {
       state.sort = event.target.value;
@@ -380,6 +408,27 @@ function inquiryDraft() {
   const body = ["브랜드 또는 판매처: " + value("company"), "제품명: " + value("product"),
     "제품 링크: " + (value("url") || "미입력"), "", value("message")].join("\n");
   return {subject, body};
+}
+
+for (const form of [get("connect-form"), get("request-form")]) {
+  const message = form.querySelector(".validation");
+  form.addEventListener("invalid", (event) => {
+    event.preventDefault();
+    const field = event.target;
+    if (field !== form.querySelector(":invalid")) return;
+    message.hidden = false;
+    message.textContent = field.labels[0].textContent + " · " + field.validationMessage;
+    field.setAttribute("aria-invalid", "true");
+    field.focus();
+  }, true);
+  form.addEventListener("input", (event) => {
+    message.hidden = true;
+    event.target.removeAttribute("aria-invalid");
+  });
+  form.closest("dialog").addEventListener("close", () => {
+    message.hidden = true;
+    form.querySelectorAll("[aria-invalid]").forEach(field => field.removeAttribute("aria-invalid"));
+  });
 }
 
 get("open-inquiry").addEventListener("click", () => {

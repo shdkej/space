@@ -7,9 +7,9 @@
   <meta name="description" content="네이버 쇼핑 커넥트 제휴 상품의 수수료·가격·리뷰를 한눈에 비교하세요.">
   <title>상품 서가 · Minimal Collector</title>
   <link rel="icon" type="image/svg+xml" href="mimo-wordmark.svg">
-  <link rel="stylesheet" href="catalog.css?v=shelf-facets-1">
+  <link rel="stylesheet" href="catalog.css?v=shelf-keywords-1">
   <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
-  <script src="catalog.js?v=shelf-facets-1" defer></script>
+  <script src="catalog.js?v=shelf-keywords-1" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">상품 목록으로 이동</a>
@@ -92,7 +92,28 @@
 <footer><div class="wrap foot"><img class="footer-mark" src="mimo-wordmark.svg" width="78" height="22" alt="미니멀모음"><a href="#cover-title">맨 위로 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up"></use></svg></a></div></footer>
 <dialog id="detail" aria-labelledby="detail-title"><div class="dialog-in">
   <button class="cross" type="button" data-close aria-label="상품 상세 닫기"><svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#x"></use></svg></button>
-  <p id="detail-source" class="eyeline"></p><h2 id="detail-title"></h2><p id="detail-keywords" class="detail-tags"></p>
+  <p id="detail-source" class="eyeline"></p><h2 id="detail-title"></h2>
+  <details id="keyword-insights">
+    <summary>키워드 검색량·트렌드 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
+    <div id="detail-keywords" role="group" aria-label="조회할 상품 키워드"></div>
+    <div class="keyword-metric">
+      <h3>네이버 월간 검색량</h3>
+      <a id="keyword-volume" target="_blank" rel="noopener noreferrer">PC·모바일 검색수 보기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a>
+      <p>엠군엑셀에서 기기별 검색 횟수를 확인할 수 있습니다.</p>
+    </div>
+    <div class="keyword-metric">
+      <h3>검색 트렌드</h3>
+      <p>조회 기간 중 검색 관심도가 가장 높았던 때가 100입니다.</p>
+      <a id="keyword-naver" target="_blank" rel="noopener noreferrer">네이버 데이터랩 열기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a>
+      <div id="naver-search-help" hidden><p id="naver-search-hint"></p><button type="button" class="feed" id="copy-keyword">키워드 복사</button><span class="note" id="keyword-copy-status" role="status"></span></div>
+      <details id="google-trend">
+        <summary>Google 트렌드 차트 보기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#chevron-down"></use></svg></summary>
+        <p>대한민국 · 최근 12개월</p>
+        <div id="google-chart"></div>
+        <a id="keyword-google" target="_blank" rel="noopener noreferrer">Google 트렌드 원문 열기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a>
+      </details>
+    </div>
+  </details>
   <dl id="facts" class="facts"></dl><p id="detail-note" class="note"></p>
   <div class="detail-actions"><a id="detail-link" class="ink-button" target="_blank" rel="noopener noreferrer">판매 페이지 열기 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a><a id="original-link" class="feed" target="_blank" rel="noopener noreferrer" hidden>판매 페이지 <svg class="icon" aria-hidden="true" focusable="false"><use href="lucide.svg#arrow-up-right"></use></svg></a></div>
 </div></dialog>

@@ -325,11 +325,119 @@ function displayPrice(p) {
   return won(p.price_krw);
 }
 
-function openDetail(p) {
+let selectedKeyword = "";
+let reportIndex;
+let reportRequest;
+const insights = get("keyword-insights");
+const googleTrend = get("google-trend");
+
+function keywordButton(keyword) {
+  const button = node("button", "#" + keyword);
+  button.type = "button";
+  return button;
+}
+
+function showNaverReport() {
+  const link = get("keyword-naver");
+  const hash = reportIndex?.reports?.[selectedKeyword];
+  const ready = /^N_[a-f0-9]{32}$/.test(hash || "");
+  link.href = ready ? "https://datalab.naver.com/keyword/trendResult.naver?hashKey=" + hash :
+    "https://datalab.naver.com/keyword/trendSearch.naver";
+  link.replaceChildren(document.createTextNode(ready
+    ? "네이버 데이터랩 · " + reportIndex.start + " ~ " + reportIndex.end + " "
+    : "네이버 데이터랩 검색창 열기 "), icon("arrow-up-right"));
+  get("naver-search-help").hidden = ready;
+  get("naver-search-hint").textContent = ready ? "" : "검색창의 주제어에 ‘" + selectedKeyword + "’를 입력해 주세요.";
+}
+
+async function loadReports() {
+  if (reportIndex) return;
+  try {
+    reportRequest ??= fetch("keyword-trends.json").then(response => {
+      if (!response.ok) throw Error("report index unavailable");
+      return response.json();
+    });
+    reportIndex = await reportRequest;
+    showNaverReport();
+  } catch {
+    reportRequest = null; // The source link works while offline or before a new keyword is indexed.
+  }
+}
+
+function googleQuery() {
+  return new URLSearchParams({q: selectedKeyword, geo: "KR", date: "today 12-m", hl: "ko"});
+}
+
+function showGoogleChart() {
+  const chart = get("google-chart");
+  if (!selectedKeyword || !insights.open || !googleTrend.open || !get("detail").open) {
+    chart.replaceChildren();
+    return;
+  }
+  if (chart.firstElementChild?.dataset.keyword === selectedKeyword) return;
+  const request = {comparisonItem: [{keyword: selectedKeyword, geo: "KR", time: "today 12-m"}], category: 0, property: ""};
+  const query = new URLSearchParams({hl: "ko", tz: "-540", req: JSON.stringify(request), eq: googleQuery().toString()});
+  const frame = node("iframe");
+  frame.title = selectedKeyword + " · Google 검색 관심도";
+  frame.dataset.keyword = selectedKeyword;
+  frame.referrerPolicy = "no-referrer";
+  frame.src = "https://trends.google.com/trends/embed/explore/TIMESERIES?" + query;
+  chart.replaceChildren(frame);
+}
+
+function selectKeyword(keyword) {
+  selectedKeyword = keyword;
+  get("keyword-copy-status").textContent = "";
+  for (const button of get("detail-keywords").children) {
+    button.setAttribute("aria-pressed", String(button.dataset.keyword === keyword));
+  }
+  get("keyword-volume").href = "https://app.mgunexcel.com/keyword?" + new URLSearchParams({q: keyword});
+  get("keyword-google").href = "https://trends.google.com/trends/explore?" + googleQuery();
+  showNaverReport();
+  showGoogleChart();
+}
+
+get("copy-keyword").addEventListener("click", async () => {
+  const keyword = selectedKeyword;
+  try {
+    await navigator.clipboard.writeText(keyword);
+    if (keyword === selectedKeyword) get("keyword-copy-status").textContent = "복사했습니다.";
+  } catch {
+    get("keyword-copy-status").textContent = keyword;
+    const range = document.createRange();
+    range.selectNodeContents(get("keyword-copy-status"));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+});
+
+insights.addEventListener("toggle", () => {
+  if (insights.open) loadReports();
+  else googleTrend.open = false;
+  showGoogleChart();
+});
+googleTrend.addEventListener("toggle", showGoogleChart);
+get("detail").addEventListener("close", () => {
+  googleTrend.open = false;
+  get("google-chart").replaceChildren();
+});
+
+function openDetail(p, keyword) {
   const source = catalog.sources[p.source];
   get("detail-source").textContent = source.label + " · " + p.category;
   get("detail-title").textContent = p.name;
-  get("detail-keywords").textContent = p.keywords.map((k) => "#" + k).join("  ");
+  const keywords = p.keywords || [];
+  googleTrend.open = false;
+  insights.hidden = keywords.length === 0;
+  insights.open = Boolean(keyword);
+  get("detail-keywords").replaceChildren(...keywords.map(term => {
+    const button = keywordButton(term);
+    button.dataset.keyword = term;
+    button.addEventListener("click", () => selectKeyword(term));
+    return button;
+  }));
+  selectKeyword(keyword || keywords[0] || "");
   const fields = [
     ["판매처", p.seller || source.label + " · 입점 판매자 미확인"], ["표시 단가", displayPrice(p)],
     ["표시 리뷰 수", reviews(p)], ["월 예상매출", won(estimate(p))],
@@ -354,6 +462,7 @@ function openDetail(p) {
   get("original-link").hidden = p.source !== "naver";
   get("original-link").href = p.listing_url;
   get("detail").showModal();
+  if (keyword) get("detail-keywords").querySelector('[aria-pressed="true"]').focus();
 }
 
 function numberCell(label, value, className = "") {
@@ -369,7 +478,15 @@ function productRow(p) {
   product.setAttribute("aria-haspopup", "dialog");
   product.addEventListener("click", () => openDetail(p));
   const item = node("td");
-  item.append(product, node("div", p.keywords.map((k) => "#" + k).join("  "), "keywords"));
+  const keywords = node("div", undefined, "keywords");
+  for (const term of p.keywords || []) {
+    const button = keywordButton(term);
+    button.setAttribute("aria-label", term + " 검색량·트렌드 보기");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => openDetail(p, term));
+    keywords.append(button);
+  }
+  item.append(product, keywords);
   const outlet = node("td");
   const isNaver = p.source === "naver";
   const separateSource = isNaver || Boolean(catalog.sources[p.source].link_label);

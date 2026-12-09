@@ -6,26 +6,36 @@ const won = (number) => count.format(number) + "원";
 const sourceButtons = Array.from(document.querySelectorAll("[data-source]"));
 const inquiryAddress = "sam@minimalcollector.com";
 const spaceKey = "product-index.naver-space";
+const validSpace = /^\d{1,24}$/;
 let naverSpace = "";
 try {
   const saved = localStorage.getItem(spaceKey);
-  if (/^\d{1,24}$/.test(saved || "")) naverSpace = saved;
+  if (validSpace.test(saved || "")) naverSpace = saved;
 } catch { /* The connection can still be used for the current page. */ }
+// A personal shelf link can carry the workspace without sending it to the site.
+const linkedSpace = new URLSearchParams(location.hash.slice(1)).get("connect");
+if (validSpace.test(linkedSpace || "") && (!naverSpace || naverSpace === linkedSpace)) {
+  naverSpace = linkedSpace;
+  try {
+    localStorage.setItem(spaceKey, naverSpace);
+    history.replaceState(null, "", location.pathname + location.search);
+  } catch { /* Retain the fragment for reloads when storage is unavailable. */ }
+}
 let catalog;
 let state;
+let pendingProduct;
 
 function productDestination(p) {
   if (p.source !== "naver") return {url: p.listing_url, label: "판매 페이지 열기"};
-  const home = "https://brandconnect.naver.com/";
-  if (!naverSpace) return {url: home, label: "브랜드 커넥트 열기"};
-  const base = home + naverSpace + "/affiliate/products";
   const info = p.shopping_connect;
-  if (info?.status === "verified" && info.product_id) {
-    return {url: base + "/" + info.product_id, label: "쇼핑 커넥트에서 보기"};
-  }
+  const verified = info?.status === "verified" && info.product_id;
+  const label = verified ? "쇼핑 커넥트에서 보기" : "쇼핑 커넥트에서 찾기";
+  if (!naverSpace) return {url: null, label};
+  const base = "https://brandconnect.naver.com/" + naverSpace + "/affiliate/products";
+  if (verified) return {url: base + "/" + info.product_id, label};
   const url = new URL(base + "/search");
   url.searchParams.set("query", info?.search_term || p.name);
-  return {url: url.href, label: "쇼핑 커넥트에서 찾기"};
+  return {url: url.href, label};
 }
 
 function updateConnectButton() {
@@ -40,15 +50,28 @@ function setSpace(id) {
   } catch { /* Keep the selection in memory if storage is unavailable. */ }
   updateConnectButton();
   if (catalog) render();
+  const next = id && pendingProduct ? productDestination(pendingProduct).url : null;
   get("connect-settings").close();
+  if (next) location.assign(next);
 }
 
-get("open-connect").addEventListener("click", () => {
+function openConnectSettings(product) {
+  pendingProduct = product;
+  get("connect-target").hidden = !product;
+  get("connect-target").textContent = product ? "선택한 상품 · " + product.name : "";
+  get("connect-submit").textContent = product ? "연결하고 상품 열기" : "연결하기";
   get("connect-url").value = naverSpace ? "https://brandconnect.naver.com/" + naverSpace + "/affiliate/products" : "";
   get("connect-url").setCustomValidity("");
   get("disconnect").hidden = !naverSpace;
+  const personalLink = get("personal-shelf");
+  personalLink.hidden = !naverSpace;
+  if (naverSpace) personalLink.href = location.pathname + "?source=naver#connect=" + naverSpace;
+  else personalLink.removeAttribute("href");
   get("connect-settings").showModal();
-});
+}
+
+get("open-connect").addEventListener("click", () => openConnectSettings(null));
+get("connect-settings").addEventListener("close", () => { pendingProduct = null; });
 get("connect-url").addEventListener("input", (event) => event.target.setCustomValidity(""));
 get("connect-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -72,6 +95,24 @@ function node(tag, value, className) {
   if (value !== undefined) element.textContent = value;
   if (className) element.className = className;
   return element;
+}
+
+function destinationControl(p, className, caption) {
+  const {url, label} = productDestination(p);
+  const control = node(url ? "a" : "button", caption || label, className);
+  if (url) {
+    control.href = url;
+    control.target = "_blank";
+    control.rel = "noopener noreferrer";
+    control.append(node("span", " ↗"));
+    control.setAttribute("aria-label", p.name + " · " + label + " (새 창)");
+  } else {
+    control.type = "button";
+    control.setAttribute("aria-haspopup", "dialog");
+    control.setAttribute("aria-label", p.name + " · " + label + " (스페이스 연결)");
+    control.addEventListener("click", () => openConnectSettings(p));
+  }
+  return control;
 }
 
 function validUnits(value) {
@@ -152,9 +193,9 @@ function openDetail(p) {
   }
   get("facts").replaceChildren(...fields.flatMap(([name, value]) => [node("dt", name), node("dd", value)]));
   get("detail-note").textContent = source.price_basis + " " + source.review_basis + " 월 예상매출은 가정값입니다.";
-  const destination = productDestination(p);
-  get("detail-link").href = destination.url;
-  get("detail-link").textContent = destination.label + " ↗";
+  const primary = destinationControl(p, "ink-button");
+  primary.id = "detail-link";
+  get("detail-link").replaceWith(primary);
   get("original-link").hidden = p.source !== "naver";
   get("original-link").href = p.listing_url;
   get("detail").showModal();
@@ -175,14 +216,8 @@ function productRow(p) {
   const item = node("td");
   item.append(product, node("div", p.keywords.map((k) => "#" + k).join("  "), "keywords"));
   const outlet = node("td");
-  const destination = productDestination(p);
   const isNaver = p.source === "naver";
-  const link = node("a", isNaver ? destination.label : p.seller, isNaver ? "connect-row" : "store");
-  link.href = destination.url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.setAttribute("aria-label", p.name + " · " + destination.label + " (새 창)");
-  link.append(node("span", " ↗"));
+  const link = destinationControl(p, isNaver ? "connect-row" : "store", isNaver ? undefined : p.seller);
   if (isNaver) outlet.append(node("span", p.seller, "store"), link);
   else outlet.append(link, node("div", catalog.sources[p.source].label, "source-caption"));
   const price = numberCell("가격", won(p.price_krw));

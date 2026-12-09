@@ -60,6 +60,8 @@ h1 span {color: var(--olive)}
 .catalog-links button {padding: 0; font: inherit; font-size: 13px}
 .connect-portal,.connect-row {color: var(--olive); text-underline-offset: 3px}
 .connect-row {display: block; font-size: 12px; width: fit-content}
+button.connect-row {padding: 0; text-decoration: underline}
+#connect-target {margin-top: 8px}
 .connect-portal {display: inline-block; margin-block: 10px; font-size: 14px}
 #connect-form {display: grid; gap: 6px}
 #connect-form label {font-size: 13px; font-weight: 600}

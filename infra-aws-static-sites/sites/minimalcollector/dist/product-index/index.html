@@ -8,7 +8,7 @@
   <title>상품 서가 · Minimal Collector</title>
   <link rel="stylesheet" href="catalog.css">
   <link rel="alternate" href="products.json" type="application/json" title="상품 서가 전체 데이터">
-  <script src="catalog.js" defer></script>
+  <script src="catalog.js?v=connect-2" defer></script>
 </head>
 <body>
 <a class="skip" href="#catalog">상품 목록으로 이동</a>
@@ -61,14 +61,16 @@
 <dialog id="connect-settings" aria-labelledby="connect-title"><div class="dialog-in">
   <button class="cross" type="button" data-close aria-label="쇼핑 커넥트 설정 닫기">×</button>
   <h2 id="connect-title">내 쇼핑 커넥트 연결</h2>
+  <p id="connect-target" class="eyeline" hidden></p>
   <p class="intro">네이버에서 ‘쇼핑 커넥트 → 상품 찾기’를 열고 주소를 붙여 넣으세요. 이 브라우저에서 상품 상세와 검색 결과로 바로 이동할 수 있습니다.</p>
   <a class="connect-portal" href="https://brandconnect.naver.com/" target="_blank" rel="noopener noreferrer">네이버 브랜드 커넥트 열기 ↗</a>
   <form id="connect-form">
     <label for="connect-url">내 상품 찾기 주소</label>
     <input type="url" id="connect-url" required placeholder="https://brandconnect.naver.com/…" autocomplete="off" spellcheck="false" aria-describedby="connect-hint">
     <p id="connect-hint" class="note">스페이스 번호만 이 브라우저에 저장합니다.</p>
-    <div class="actions"><button class="ink-button" type="submit">연결하기</button><button class="light-button" type="button" id="disconnect" hidden>연결 해제</button></div>
+    <div class="actions"><button class="ink-button" id="connect-submit" type="submit">연결하기</button><button class="light-button" type="button" id="disconnect" hidden>연결 해제</button></div>
   </form>
+  <a id="personal-shelf" class="connect-portal" target="_blank" rel="noopener noreferrer" hidden>다른 기기에서 쓸 내 상품 서가 링크 ↗</a>
 </div></dialog>
 <dialog id="inquiry" aria-labelledby="inquiry-title"><div class="dialog-in">
   <button class="cross" type="button" data-close aria-label="제품 등록 문의 닫기">×</button>

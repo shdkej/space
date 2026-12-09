@@ -1,0 +1,62 @@
+@charset "UTF-8";
+body {
+  margin: 5%;
+  line-height: 1.8;
+  font-family: serif;
+}
+h1,
+h2,
+h3,
+.label,
+nav,
+.titlepage {
+  font-family: sans-serif;
+  line-height: 1.45;
+}
+h1 {
+  font-size: 2em;
+  margin: 1.8em 0 1em;
+}
+h2 {
+  font-size: 1.8em;
+  margin: 0.4em 0 1.9em;
+}
+h3 {
+  font-size: 1.16em;
+  margin: 2.2em 0 0.9em;
+}
+p {
+  margin: 0 0 0.85em;
+  orphans: 2;
+  widows: 2;
+}
+h1,
+h2,
+h3 {
+  page-break-after: avoid;
+}
+.label {
+  font-size: 0.8em;
+  margin-top: 3em;
+}
+.cover {
+  text-align: center;
+  margin: 0;
+}
+.cover img {
+  max-width: 100%;
+  max-height: 90vh;
+}
+.titlepage {
+  padding: 12% 0;
+}
+nav ol {
+  list-style-type: none;
+  padding-left: 0;
+}
+nav li {
+  margin: 0.7em 0;
+}
+a {
+  color: inherit;
+}

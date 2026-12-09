@@ -177,7 +177,7 @@ function renderScene() {
   roomBack.querySelector('b').textContent = inOverview ? '입구' : '작업실';
   roomBack.setAttribute('aria-label', inOverview ? '입구로 돌아가기' : '작업실로 돌아가기');
   studioLinks.forEach((link, index) => {
-    const active = index === 0 ? drawersActive : collectionActive;
+    const active = (index === 0 && drawersActive) || (index === 1 && collectionActive);
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
@@ -261,6 +261,7 @@ reelView.addEventListener('cancel', e => { e.preventDefault(); closeReel(); });
 for (const link of document.querySelectorAll('.threshold, .enter, .room-header a, .wood-front, .rail-front')) {
   link.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (link.getAttribute('href') === 'books/next-home/') return;
     e.preventDefault();
     if (new URL(link.href).pathname === location.pathname) return;
     if (!foyer.hidden && !reduceMotion.matches) {

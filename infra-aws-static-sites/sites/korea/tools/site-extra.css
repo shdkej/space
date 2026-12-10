@@ -129,10 +129,10 @@ body.sub footer{padding-bottom:40px}
   .gal{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}
   .gal button{border-radius:6px}
 }
-/* 목록 칸: 둥근 모서리 없이 화면 양옆까지 꽉 차게 (데스크톱·모바일 공통) */
-.board{gap:0;padding-left:0;padding-right:0;scroll-padding-inline:0}
-.board .col{border-radius:0;border-width:1px 1px 1px 0;box-shadow:none}
-.board .col:first-child{border-left-width:0}
-@media(max-width:600px){
-  .board .col,.board.rows .col{flex-basis:100vw;border-width:1px 0}
-}
+/* 상품 카드: 둥근 모서리와 좌우 여백 없이 칸 폭에 꽉 차게 (데스크톱·모바일 공통) */
+.col{padding-left:0;padding-right:0;overflow:hidden}
+.col h2{margin-left:14px;margin-right:14px}
+.col .list{padding:0;scrollbar-width:none}
+.col .list::-webkit-scrollbar{display:none}
+.col .card{border-radius:0;border-left-width:0;border-right-width:0}
+.col .more{border-radius:0;border-left-width:0;border-right-width:0;margin:0}

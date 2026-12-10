@@ -197,7 +197,7 @@ function openStore(id, via) {
     row("원문", `${s.posts.length > 1 ? `댓글 ${s.posts.length}개` : "댓글 1개"}${s.video ? " · 동영상은 원문에서" : ""}`),
   ].join("");
   const posts = s.posts.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener" data-out="threads_post" data-store="${esc(s.handle)}">${s.posts.length > 1 ? `댓글 원문 ${i + 1}` : "댓글 원문 보기"}</a>`).join("");
-  const meta = [esc(cat) + (s.pinned ? " 하이라이트" : ""), `공감 ${fmt(s.likes)}`, esc(s.date.replaceAll("-", "."))].join(" · ");
+  const meta = `<span class="bcat">${esc(cat)}${s.pinned ? " 하이라이트" : ""}</span><span class="bsep"> · </span><span>공감 ${fmt(s.likes)} · ${esc(s.date.replaceAll("-", "."))}</span>`;
   const more = s.imgs.length > 1 ? `<div class="gal">${s.imgs.map((u, i) => `<button type="button" data-i="${i}" aria-label="사진 ${i + 1} 크게 보기" aria-current="${i === 0}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : "";
   openModal(`<div class="cover${s.imgs.length ? "" : " nophoto"}">
     <div class="ctext">

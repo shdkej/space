@@ -50,6 +50,7 @@ variable "app_feedback_allowed_origins" {
     "https://policycock.aws.shdkej.com",
     "http://localhost:3000",
     "https://korea.minimalcollector.com",
+    "https://virtue.minimalcollector.com",
   ]
 }
 

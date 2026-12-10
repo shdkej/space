@@ -2,7 +2,7 @@
 // Clarity는 쿠키와 화면 사용 기록을 쓰므로 동의 전에는 스크립트를 아예 불러오지 않는다. 문의 양식은 data-clarity-mask로 가린다.
 // SDK·쿠키 없이 수집 주소로 직접 보내고, 사람 프로필·위치 추정은 끈다. 검색어·이메일·문의 내용은 보내지 않는다.
 (function () {
-  const KEY = "korea.analytics.v2"; // v2: Clarity 추가로 동의 범위가 넓어져 다시 묻는다
+  const KEY = "korea.analytics.v3"; // v2: Clarity 추가, v3: 첫 방문·30일 익명 번호 추가로 동의 범위가 넓어져 다시 묻는다
   const CLARITY_ID = "zqumzfnecl";
   const config = window.koreaAnalyticsConfig || {};
   const projectKey = /^phc_[A-Za-z0-9]+$/.test(config.projectKey || "") ? config.projectKey : "";
@@ -13,6 +13,7 @@
   const write = (v) => { try { localStorage.setItem(KEY, v); } catch { /* 저장 불가 시 이번 페이지에만 적용 */ } memo = v; };
   let memo = read();
   const consented = () => memo === "accepted";
+  const wasConsented = consented(); // 이 페이지 전에 이미 동의한 브라우저는 '첫 방문'으로 세지 않는다
 
   let session = null;
   function sessionId(now) {
@@ -36,12 +37,23 @@
       $session_id: sessionId(now), $process_person_profile: false, $geoip_disable: true,
     });
     if (synthetic) properties.qa_run_id = pageId;
+    if (event === "$pageview") void firstVisit()?.enter();
+    if (event === "store_opened") void firstVisit()?.complete();
     fetch("https://us.i.posthog.com/i/v0/e/", {
       method: "POST", headers: { "Content-Type": "application/json" }, credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
       body: JSON.stringify({ api_key: projectKey, event, distinct_id: pageId, timestamp: new Date(now).toISOString(), properties }),
     }).catch(() => {});
   }
   window.koreaCapture = capture;
+
+  // 첫 방문 → 첫 핵심 행동(가게 상세 열기) → 30일 안 재사용을 Grafana 레이어 1·2가 집계한다 (policycock·Virtue와 같은 프로토콜)
+  let tracker = null;
+  function firstVisit() {
+    if (!tracker && window.createFirstVisitTracker && projectKey) {
+      tracker = window.createFirstVisitTracker({ app: "korea", key: projectKey, allowed: consented, knownReturning: () => wasConsented, sessionId });
+    }
+    return tracker;
+  }
 
   let clarityLoaded = false;
   function loadClarity() {
@@ -70,7 +82,7 @@
         write(b.dataset.c);
         el.remove();
         if (!was && consented()) { capture("$pageview", window.koreaPageProps || {}); loadClarity(); }
-        if (!consented()) { if (clarityLoaded) window.clarity?.("consent", false); session = null; try { sessionStorage.removeItem("korea.analytics.session"); } catch { /* 무시 */ } }
+        if (!consented()) { firstVisit()?.clear(); if (clarityLoaded) window.clarity?.("consent", false); session = null; try { sessionStorage.removeItem("korea.analytics.session"); } catch { /* 무시 */ } }
       });
       document.body.appendChild(el);
     }

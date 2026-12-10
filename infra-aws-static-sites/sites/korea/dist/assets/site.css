@@ -254,3 +254,10 @@ body.sub footer{padding-bottom:40px}
   .gal{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}
   .gal button{border-radius:6px}
 }
+/* 목록 칸: 둥근 모서리 없이 화면 양옆까지 꽉 차게 (데스크톱·모바일 공통) */
+.board{gap:0;padding-left:0;padding-right:0;scroll-padding-inline:0}
+.board .col{border-radius:0;border-width:1px 1px 1px 0;box-shadow:none}
+.board .col:first-child{border-left-width:0}
+@media(max-width:600px){
+  .board .col,.board.rows .col{flex-basis:100vw;border-width:1px 0}
+}

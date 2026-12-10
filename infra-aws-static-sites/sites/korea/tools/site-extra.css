@@ -64,11 +64,13 @@ body.sub footer{padding-bottom:40px}
 .view button[aria-pressed=true] svg{fill:currentColor;stroke:none}
 .board.rows .col{flex-basis:min(380px,88vw)}
 .board.rows .list{gap:8px}
-.board.rows .card{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:stretch;min-height:112px}
-.board.rows .card img{width:112px;height:100%;min-height:112px;aspect-ratio:auto;object-fit:cover}
+.board.rows .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-height:150px}
+.board.rows .card img{width:100%;height:100%;min-height:150px;aspect-ratio:auto;object-fit:cover}
 .board.rows .card:not(:has(img)){grid-template-columns:minmax(0,1fr)}
 .board.rows .card .b{padding:9px 12px 10px;display:flex;flex-direction:column;justify-content:center;min-width:0}
-.board.rows .card p{-webkit-line-clamp:2;font-size:13.5px}
+.board.rows .card p{-webkit-line-clamp:3;font-size:13px}
+.board.rows .card .h{flex-direction:column;gap:0}
+.board.rows .card .h .likes{font-size:12px}
 .board.rows .badge{align-self:flex-start;font-size:12px;padding:2px 8px;margin-bottom:4px}
 /* 가게 상세: 1179:607 표지(왼쪽 43% 글, 오른쪽 57% 사진 꽉 차게) + 아래 상세 */
 .modal.store{width:min(1180px,100%,calc((88svh - 70px) * 1.9423))}
@@ -93,17 +95,17 @@ body.sub footer{padding-bottom:40px}
 .gal button[aria-current=true]{border-color:var(--ink)}
 .gal img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:760px){
-  .cover{grid-template-columns:100%;aspect-ratio:auto}
-  .cphoto{order:-1;aspect-ratio:668/607}
-  .ctext{gap:28px;padding:22px 20px 20px}
-  .brand{font-size:15px}
-  .hero h2{font-size:clamp(32px,10vw,44px)}
-  .hero .lead{font-size:16px;margin-top:12px}
-  .hero .byline{font-size:13px;margin-top:18px;padding-top:12px}
-  .detail{padding:18px 20px 4px}
+  .cover{grid-template-columns:50% 50%;aspect-ratio:5/4}
+  .ctext{padding:14px 12px 14px 14px}
+  .brand{font-size:11px}
+  .hero h2{font-size:22px}
+  .hero .lead{font-size:12px;line-height:1.45;margin-top:6px;-webkit-line-clamp:4}
+  .hero .byline{font-size:10.5px;margin-top:10px;padding-top:8px;line-height:1.4}
+  .detail{padding:16px 16px 4px}
+}
 }
 @media(max-width:600px){
   .toprow{justify-content:space-between}
-  .board.rows .card{grid-template-columns:96px minmax(0,1fr);min-height:96px}
-  .board.rows .card img{width:96px;min-height:96px}
+  .board.rows .card{min-height:136px}
+  .board.rows .card img{min-height:136px}
 }

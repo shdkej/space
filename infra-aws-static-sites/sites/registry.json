@@ -136,6 +136,16 @@
       "deployment_name": "Minimal Collector"
     },
     {
+      "app": "korea",
+      "name": "국산 어디있어",
+      "domain_name": "korea.minimalcollector.com",
+      "hosting": "dedicated-cloudfront",
+      "kind": "archive",
+      "detail": "쓰레드 '국산 어디있어' 댓글에 모인 국내 제조 가게 디렉터리",
+      "deployment_name": "korea",
+      "spa_fallback": false
+    },
+    {
       "app": "policycock",
       "name": "모두의정책",
       "domain_name": "policycock.aws.shdkej.com",

@@ -122,10 +122,13 @@ nodeSelector:
 - [ ] skip deployment
 - [ ] sync another repository
 
-### S3 사용량·요금 및 OpenClaw 에러 내용
+### 서울 S3 사용량 및 OpenClaw 에러 내용
 
-Monitoring의 YACE ConfigMap이 5개 사용 리전의 S3 일간 저장량·객체 수와 us-east-1의
-AWS/Billing S3 예상 월 누적 요금을 수집합니다. 신규 유료 S3 요청 메트릭은 활성화하지 않습니다.
+Monitoring의 전용 수집기 `yace-s3`가 서울(`ap-northeast-2`)의 S3 일간 저장량과 객체 수를
+6시간마다 조회합니다. Grafana는 저장량·객체 수·관측 버킷 수를 표시하며, 기존 예상 요금 카드는
+종료했습니다. 공용 YACE는 Lambda의 호출·오류·스로틀과 DynamoDB·RUM 지표를 5분마다 조회합니다.
+배포·검증·복구 절차는 [서울 S3 저장량 운영 문서](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#서울-s3-저장량)에 있습니다.
+
 OpenClaw 상세는 기존 exporter의 내부 JSON API를 Grafana Infinity 4.1.8 플러그인으로 읽습니다.
 플러그인 선언은 `modules/k3s-apps/monitoring.tf`이며 수집·패널·복구 정본은
 [Monitoring DEPLOYMENT.md](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md)입니다.

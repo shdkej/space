@@ -54,3 +54,59 @@ body.sub footer{padding-bottom:40px}
   .search.kb{bottom:6px}
   #consent{bottom:70px}
 }
+/* 카드 모양 전환 (세로/가로) */
+.toprow{display:flex;align-items:center;gap:12px;flex:none}
+.top .cats{flex:1}
+.view{display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.05);border:1px solid var(--line);flex:none}
+.view button{display:inline-flex;align-items:center;gap:5px;border:0;background:none;border-radius:999px;min-height:34px;padding:0 11px;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer}
+.view svg{fill:none;stroke:currentColor;stroke-width:1.5}
+.view button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.view button[aria-pressed=true] svg{fill:currentColor;stroke:none}
+.board.rows .col{flex-basis:min(380px,88vw)}
+.board.rows .list{gap:8px}
+.board.rows .card{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:stretch;min-height:112px}
+.board.rows .card img{width:112px;height:100%;min-height:112px;aspect-ratio:auto;object-fit:cover}
+.board.rows .card:not(:has(img)){grid-template-columns:minmax(0,1fr)}
+.board.rows .card .b{padding:9px 12px 10px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.board.rows .card p{-webkit-line-clamp:2;font-size:13.5px}
+.board.rows .badge{align-self:flex-start;font-size:12px;padding:2px 8px;margin-bottom:4px}
+/* 가게 상세: 왼쪽 글, 오른쪽 사진 꽉 차게 */
+.modal.store{position:relative;width:min(1180px,100%);height:min(640px,88svh);max-height:none}
+.scrim .modal.store.glass{background:#faf8f4;border:0}
+.modal.store .mbody{padding:0;overflow:hidden;flex:1;min-height:0}
+.modal.store .mfoot{position:absolute;top:14px;right:14px;z-index:3;border:0;padding:0}
+.modal.store .mfoot button{min-width:0;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:rgba(255,255,255,.92);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.modal.store .sd{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);gap:0;height:100%;align-items:stretch}
+.modal.store .sd.nophoto{grid-template-columns:minmax(0,1fr)}
+.modal.store .info{order:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:0 clamp(24px,4.6%,56px)}
+.modal.store .first{min-height:calc(100% - 56px);display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:44px 0 28px}
+.modal.store .kicker{margin:0}
+.modal.store h2{font-family:"Iowan Old Style","Charter","Source Serif 4","Source Serif Pro",Georgia,"Nanum Myeongjo","Noto Serif KR",serif;font-weight:400;font-size:clamp(34px,4vw,58px);line-height:1.04;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
+.modal.store .lead{font-size:clamp(16px,1.6vw,20px);font-weight:400;color:var(--ink2);line-height:1.45;margin:14px 0 0}
+.modal.store .byline{margin:22px 0 18px;padding-top:16px;border-top:1px solid rgba(0,0,0,.1);font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.modal.store .links{margin:0}
+.modal.store .links a{background:#fff}
+.modal.store .links a.pri{background:var(--btn)}
+.modal.store .facts{border-top-color:rgba(0,0,0,.1)}
+.modal.store .story{padding-bottom:32px}
+.modal.store .pics{order:1;position:relative;height:100%;min-height:0}
+.modal.store .stage{position:absolute;inset:0;border-radius:0;aspect-ratio:auto;max-height:none;background:#e9e6e0}
+.modal.store .stage img{object-fit:cover}
+.modal.store .stage .count{right:14px;bottom:14px}
+@media(max-width:760px){
+  .scrim:has(.modal.store){padding:0;align-items:flex-end}
+  .modal.store{height:auto;max-height:94svh;border-radius:16px 16px 0 0}
+  .modal.store .mbody{overflow-y:auto}
+  .modal.store .sd{display:flex;flex-direction:column;height:auto}
+  .modal.store .pics{order:-1;height:auto}
+  .modal.store .stage{position:relative;inset:auto;aspect-ratio:4/3;max-height:56svh}
+  .modal.store .info{overflow:visible;padding:0 20px}
+  .modal.store .first{min-height:0;padding:20px 0 18px;gap:16px}
+  .modal.store h2{font-size:clamp(30px,9vw,40px)}
+  .modal.store .mfoot{top:10px;right:10px}
+}
+@media(max-width:600px){
+  .toprow{justify-content:space-between}
+  .board.rows .card{grid-template-columns:96px minmax(0,1fr);min-height:96px}
+  .board.rows .card img{width:96px;min-height:96px}
+}

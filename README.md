@@ -125,7 +125,7 @@ nodeSelector:
 ### 서울 S3 사용량 및 OpenClaw 에러 내용
 
 Monitoring의 전용 수집기 `yace-s3`가 서울(`ap-northeast-2`)의 S3 일간 저장량과 객체 수를
-6시간마다 조회합니다. Grafana는 저장량·객체 수·관측 버킷 수를 표시하며, 기존 예상 요금 카드는
+12시간마다 조회합니다. Grafana는 저장량·객체 수·관측 버킷 수를 표시하며, 기존 예상 요금 카드는
 종료했습니다. 공용 YACE는 Lambda의 호출·오류·스로틀과 DynamoDB·RUM 지표를 5분마다 조회합니다.
 배포·검증·복구 절차는 [서울 S3 저장량 운영 문서](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#서울-s3-저장량)에 있습니다.
 

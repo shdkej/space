@@ -197,32 +197,36 @@ function openStore(id, via) {
     row("원문", `${s.posts.length > 1 ? `댓글 ${s.posts.length}개` : "댓글 1개"}${s.video ? " · 동영상은 원문에서" : ""}`),
   ].join("");
   const posts = s.posts.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener" data-out="threads_post" data-store="${esc(s.handle)}">${s.posts.length > 1 ? `댓글 원문 ${i + 1}` : "댓글 원문 보기"}</a>`).join("");
-  const pics = s.imgs.length ? `<div class="pics"><div class="stage" id="stage"><img id="stageImg" src="${esc(s.imgs[0])}" alt="@${esc(s.handle)} 사진 1">${s.imgs.length > 1 ? `<button class="nav prev" type="button" aria-label="이전 사진">‹</button><button class="nav next" type="button" aria-label="다음 사진">›</button><span class="count" id="stageCount">1 / ${s.imgs.length}</span>` : ""}</div></div>` : "";
-  const byline = [`공감 ${fmt(s.likes)}`, esc(s.date.replaceAll("-", ".")), esc(d.regions[0] || "")].filter(Boolean).join(" · ");
-  openModal(`<div class="sd${s.imgs.length ? "" : " nophoto"}"><div class="info">
-    <div class="first">
-      <div class="kicker"><span class="cat">${esc(cat)}</span>${s.pinned ? "<span>하이라이트</span>" : ""}</div>
+  const meta = [esc(cat) + (s.pinned ? " 하이라이트" : ""), `공감 ${fmt(s.likes)}`, esc(s.date.replaceAll("-", "."))].join(" · ");
+  const more = s.imgs.length > 1 ? `<div class="gal">${s.imgs.map((u, i) => `<button type="button" data-i="${i}" aria-label="사진 ${i + 1} 크게 보기" aria-current="${i === 0}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : "";
+  openModal(`<div class="cover${s.imgs.length ? "" : " nophoto"}">
+    <div class="ctext">
+      <div class="brand"><span aria-hidden="true">국</span>국산 어디있어</div>
       <div class="hero">
         <h2 id="mtitle">@${esc(s.handle)}</h2>
         <p class="lead">${esc(d.first)}</p>
-        <p class="byline">${byline}</p>
-        <div class="links"><a class="pri" href="https://www.threads.com/@${encodeURIComponent(s.handle)}" target="_blank" rel="noopener" data-out="threads_profile" data-store="${esc(s.handle)}">가게 쓰레드 가기</a>${posts}<a href="/s/${esc(s.id)}.html">가게 페이지</a></div>
+        <p class="byline">${meta}</p>
       </div>
     </div>
+    ${s.imgs.length ? `<div class="cphoto" id="stage"><img id="stageImg" src="${esc(s.imgs[0])}" alt="@${esc(s.handle)} 사진 1"></div>` : ""}
+  </div>
+  <div class="detail">
+    <div class="links"><a class="pri" href="https://www.threads.com/@${encodeURIComponent(s.handle)}" target="_blank" rel="noopener" data-out="threads_profile" data-store="${esc(s.handle)}">가게 쓰레드 가기</a>${posts}<a href="/s/${esc(s.id)}.html">가게 페이지</a></div>
     <dl class="facts">${facts}</dl>
     ${d.rest.length ? `<div class="story"><h3>가게 소개</h3>${d.rest.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
-  </div>${pics}</div>`, "store");
+    ${more}
+  </div>`, "store");
+  // 이름은 첨부 시안처럼 한 줄로: 넘치면 글자 크기만 줄인다
+  const h2 = $("#mbody .hero h2");
+  if (h2 && h2.scrollWidth > h2.clientWidth) h2.style.fontSize = (parseFloat(getComputedStyle(h2).fontSize) * h2.clientWidth / h2.scrollWidth * 0.98) + "px";
   if (s.imgs.length > 1) {
     let cur = 0;
     const show = (i) => {
-      cur = Math.max(0, Math.min(s.imgs.length - 1, i));
+      cur = (i + s.imgs.length) % s.imgs.length;
       const im = $("#stageImg"); im.src = s.imgs[cur]; im.alt = `@${s.handle} 사진 ${cur + 1}`;
-      $("#stageCount").textContent = `${cur + 1} / ${s.imgs.length}`;
-      $("#mbody .prev").disabled = cur === 0; $("#mbody .next").disabled = cur === s.imgs.length - 1;
+      $("#mbody").querySelectorAll(".gal button").forEach((b, j) => b.setAttribute("aria-current", j === cur));
     };
-    show(0);
-    $("#mbody .prev").addEventListener("click", () => show(cur - 1));
-    $("#mbody .next").addEventListener("click", () => show(cur + 1));
+    $("#mbody .gal").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; show(+b.dataset.i); $("#mbody").scrollTo({ top: 0, behavior: "smooth" }); });
     let sx = null;
     $("#stage").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
     $("#stage").addEventListener("touchend", (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 40) show(cur + (dx < 0 ? 1 : -1)); });

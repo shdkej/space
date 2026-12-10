@@ -70,40 +70,37 @@ body.sub footer{padding-bottom:40px}
 .board.rows .card .b{padding:9px 12px 10px;display:flex;flex-direction:column;justify-content:center;min-width:0}
 .board.rows .card p{-webkit-line-clamp:2;font-size:13.5px}
 .board.rows .badge{align-self:flex-start;font-size:12px;padding:2px 8px;margin-bottom:4px}
-/* 가게 상세: 왼쪽 글, 오른쪽 사진 꽉 차게 */
-.modal.store{position:relative;width:min(1180px,100%);height:min(640px,88svh);max-height:none}
-.scrim .modal.store.glass{background:#faf8f4;border:0}
-.modal.store .mbody{padding:0;overflow:hidden;flex:1;min-height:0}
-.modal.store .mfoot{position:absolute;top:14px;right:14px;z-index:3;border:0;padding:0}
-.modal.store .mfoot button{min-width:0;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:rgba(255,255,255,.92);box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.modal.store .sd{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);gap:0;height:100%;align-items:stretch}
-.modal.store .sd.nophoto{grid-template-columns:minmax(0,1fr)}
-.modal.store .info{order:0;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:0 clamp(24px,4.6%,56px)}
-.modal.store .first{min-height:calc(100% - 56px);display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:44px 0 28px}
-.modal.store .kicker{margin:0}
-.modal.store h2{font-family:"Iowan Old Style","Charter","Source Serif 4","Source Serif Pro",Georgia,"Nanum Myeongjo","Noto Serif KR",serif;font-weight:400;font-size:clamp(34px,4vw,58px);line-height:1.04;letter-spacing:-.02em;margin:0;overflow-wrap:anywhere}
-.modal.store .lead{font-size:clamp(16px,1.6vw,20px);font-weight:400;color:var(--ink2);line-height:1.45;margin:14px 0 0}
-.modal.store .byline{margin:22px 0 18px;padding-top:16px;border-top:1px solid rgba(0,0,0,.1);font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
-.modal.store .links{margin:0}
-.modal.store .links a{background:#fff}
-.modal.store .links a.pri{background:var(--btn)}
-.modal.store .facts{border-top-color:rgba(0,0,0,.1)}
-.modal.store .story{padding-bottom:32px}
-.modal.store .pics{order:1;position:relative;height:100%;min-height:0}
-.modal.store .stage{position:absolute;inset:0;border-radius:0;aspect-ratio:auto;max-height:none;background:#e9e6e0}
-.modal.store .stage img{object-fit:cover}
-.modal.store .stage .count{right:14px;bottom:14px}
+/* 가게 상세: 1179:607 표지(왼쪽 43% 글, 오른쪽 57% 사진 꽉 차게) + 아래 상세 */
+.modal.store{width:min(1180px,100%,calc((88svh - 70px) * 1.9423))}
+.scrim .modal.store.glass{background:#faf9f6;border:0}
+.modal.store .mbody{padding:0;scrollbar-width:none}
+.modal.store .mbody::-webkit-scrollbar{display:none}
+.cover{container-type:inline-size;display:grid;grid-template-columns:43.34% 56.66%;aspect-ratio:1179/607;background:#faf9f6;color:#1d1d1b}
+.cover.nophoto{grid-template-columns:100%}
+.ctext{display:flex;flex-direction:column;justify-content:space-between;padding:4cqw 4.75cqw 4.4cqw 5cqw;min-width:0;overflow:hidden}
+.brand{display:flex;align-items:center;gap:.45em;font-size:2.05cqw;font-weight:600;letter-spacing:-.02em}
+.brand span{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border:1.5px solid currentColor;font-size:.55em;font-weight:700;line-height:1}
+.hero h2{font-family:"Iowan Old Style","Charter","Source Serif 4","Source Serif Pro",Georgia,"Nanum Myeongjo","Noto Serif KR",serif;font-weight:400;font-size:6.1cqw;line-height:1.08;letter-spacing:-.01em;margin:0;white-space:nowrap;overflow:hidden}
+.hero .lead{font-size:1.9cqw;font-weight:400;line-height:1.42;color:#6b6b66;margin:2.6cqw 0 0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hero .byline{margin:4cqw 0 0;padding-top:2.3cqw;border-top:1px solid #e4e2dc;font-size:1.55cqw;color:#6b6b66;font-variant-numeric:tabular-nums}
+.cphoto{position:relative;overflow:hidden;background:#e9e6e0}
+.cphoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.detail{padding:24px 5% 8px;border-top:1px solid #e4e2dc}
+.detail .links a{background:#fff}
+.detail .links a.pri{background:var(--btn)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:4px 0 16px}
+.gal button{padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;aspect-ratio:1;cursor:pointer;background:#eee}
+.gal button[aria-current=true]{border-color:var(--ink)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:760px){
-  .scrim:has(.modal.store){padding:0;align-items:flex-end}
-  .modal.store{height:auto;max-height:94svh;border-radius:16px 16px 0 0}
-  .modal.store .mbody{overflow-y:auto}
-  .modal.store .sd{display:flex;flex-direction:column;height:auto}
-  .modal.store .pics{order:-1;height:auto}
-  .modal.store .stage{position:relative;inset:auto;aspect-ratio:4/3;max-height:56svh}
-  .modal.store .info{overflow:visible;padding:0 20px}
-  .modal.store .first{min-height:0;padding:20px 0 18px;gap:16px}
-  .modal.store h2{font-size:clamp(30px,9vw,40px)}
-  .modal.store .mfoot{top:10px;right:10px}
+  .cover{grid-template-columns:100%;aspect-ratio:auto}
+  .cphoto{order:-1;aspect-ratio:668/607}
+  .ctext{gap:28px;padding:22px 20px 20px}
+  .brand{font-size:15px}
+  .hero h2{font-size:clamp(32px,10vw,44px)}
+  .hero .lead{font-size:16px;margin-top:12px}
+  .hero .byline{font-size:13px;margin-top:18px;padding-top:12px}
+  .detail{padding:18px 20px 4px}
 }
 @media(max-width:600px){
   .toprow{justify-content:space-between}

@@ -253,9 +253,9 @@ body.sub footer{padding-bottom:40px}
 .lb button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:700;cursor:pointer}
 .cphoto{cursor:zoom-in}
 @media(max-width:760px){
-  /* 상세 모달: 좌우 여백·둥근 모서리 없이 화면 폭에 꽉 차게 */
-  .scrim:has(.modal.store){padding:0}
-  .modal.store{width:100%;border-radius:0;max-height:100svh}
+  /* 상세 모달: 좌우 12px 여백, 둥근 모서리 14px */
+  .scrim:has(.modal.store){padding:12px}
+  .modal.store{width:100%;border-radius:14px;max-height:calc(100svh - 24px)}
   .detail .links{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}
   .detail .links a{flex:1 1 auto;justify-content:center;min-height:38px;padding:0 10px;font-size:13px;white-space:nowrap;border-radius:6px}
   .gal{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}

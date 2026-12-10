@@ -1,7 +1,9 @@
-// 국산 어디있어 방문 분석: 동의한 브라우저에서만 PostHog(미국) 공용 미니앱 프로젝트로 익명 이벤트를 보낸다.
+// 국산 어디있어 방문 분석: 동의한 브라우저에서만 PostHog(미국) 공용 미니앱 프로젝트로 익명 이벤트를 보내고 Microsoft Clarity를 불러온다.
+// Clarity는 쿠키와 화면 사용 기록을 쓰므로 동의 전에는 스크립트를 아예 불러오지 않는다. 문의 양식은 data-clarity-mask로 가린다.
 // SDK·쿠키 없이 수집 주소로 직접 보내고, 사람 프로필·위치 추정은 끈다. 검색어·이메일·문의 내용은 보내지 않는다.
 (function () {
-  const KEY = "korea.analytics.v1";
+  const KEY = "korea.analytics.v2"; // v2: Clarity 추가로 동의 범위가 넓어져 다시 묻는다
+  const CLARITY_ID = "zqumzfnecl";
   const config = window.koreaAnalyticsConfig || {};
   const projectKey = /^phc_[A-Za-z0-9]+$/.test(config.projectKey || "") ? config.projectKey : "";
   const ALLOWED = new Set(["page_viewed", "store_opened", "outbound_clicked", "search_used", "filter_changed", "ad_inquiry_sent", "inquiry_opened"]);
@@ -40,6 +42,17 @@
   }
   window.koreaCapture = capture;
 
+  let clarityLoaded = false;
+  function loadClarity() {
+    if (clarityLoaded || !consented() || synthetic) return;
+    clarityLoaded = true;
+    window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+    const s = document.createElement("script");
+    s.async = true; s.src = "https://www.clarity.ms/tag/" + CLARITY_ID;
+    document.head.appendChild(s);
+    window.clarity("consent");
+  }
+
   // 동의 바: 결정 전까지만 보이고, 하단 '방문 분석 설정'으로 다시 연다
   function bar() {
     if (!projectKey) return;
@@ -49,14 +62,14 @@
       el.id = "consent";
       el.setAttribute("role", "region");
       el.setAttribute("aria-label", "방문 분석 동의");
-      el.innerHTML = '<p>더 많은 가게가 알려지도록, 어떤 가게가 많이 열리는지 익명으로 세어도 될까요? <a href="/privacy.html">자세히</a></p><div><button type="button" data-c="declined">괜찮아요</button><button type="button" data-c="accepted" class="yes">좋아요</button></div>';
+      el.innerHTML = '<p>더 많은 가게가 알려지도록, 어떤 가게가 많이 열리고 화면을 어떻게 쓰는지 익명으로 살펴봐도 될까요? <a href="/privacy.html">자세히</a></p><div><button type="button" data-c="declined">괜찮아요</button><button type="button" data-c="accepted" class="yes">좋아요</button></div>';
       el.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-c]"); if (!b) return;
         const was = consented();
         write(b.dataset.c);
         el.remove();
-        if (!was && consented()) capture("page_viewed", window.koreaPageProps || {});
-        if (!consented()) { session = null; try { sessionStorage.removeItem("korea.analytics.session"); } catch { /* 무시 */ } }
+        if (!was && consented()) { capture("page_viewed", window.koreaPageProps || {}); loadClarity(); }
+        if (!consented()) { if (clarityLoaded) window.clarity?.("consent", false); session = null; try { sessionStorage.removeItem("korea.analytics.session"); } catch { /* 무시 */ } }
       });
       document.body.appendChild(el);
     }
@@ -65,6 +78,7 @@
   function start() {
     if (memo !== "accepted" && memo !== "declined") bar();
     capture("page_viewed", window.koreaPageProps || {});
+    loadClarity();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

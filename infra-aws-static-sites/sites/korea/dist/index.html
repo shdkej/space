@@ -35,7 +35,7 @@
     <a href="#board">가게 모음</a>
     <button type="button" id="navPin">하이라이트</button>
     <button type="button" data-open="about">소개</button>
-    <button type="button" data-open="ad">광고문의</button>
+    <button type="button" data-open="ad">문의</button>
   </nav>
 </header>
 <main id="top">
@@ -50,7 +50,7 @@
   <div class="nores glass" id="nores"><b>찾는 가게가 없어요.</b><br>검색어를 줄이거나 필터를 풀어 보세요.<br><button class="ghost" type="button" id="reset2">필터 초기화</button></div>
 </main>
 <footer>
-  <p>가게 정보와 사진은 각 가게가 2026년 10월 쓰레드 원글 <a href="https://www.threads.com/@issueha2/post/DelbQP4kwSZ" target="_blank" rel="noopener">@issueha2 “국산 어디있어”</a>에 직접 올린 댓글을 2026년 12월 10일에 모은 것이에요.<br>카테고리 맨 위 하이라이트는 공감이 가장 많은 가게이고, 나머지 순서는 매일 바뀌어요.<br>정보 수정이나 삭제를 원하시면 광고문의 또는 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a>으로 알려 주세요.<br><a href="/privacy.html">개인정보·방문 분석 안내</a> · <button type="button" class="linkbtn" onclick="window.koreaAnalyticsSettings?.()">방문 분석 설정</button></p>
+  <p>가게 정보와 사진은 각 가게가 2026년 10월 쓰레드 원글 <a href="https://www.threads.com/@issueha2/post/DelbQP4kwSZ" target="_blank" rel="noopener">@issueha2 “국산 어디있어”</a>에 직접 올린 댓글을 2026년 12월 10일에 모은 것이에요.<br>카테고리 맨 위 하이라이트는 공감이 가장 많은 가게이고, 나머지 순서는 매일 바뀌어요.<br>정보 수정이나 삭제를 원하시면 문의 또는 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a>으로 알려 주세요.<br><a href="/privacy.html">개인정보·방문 분석 안내</a> · <button type="button" class="linkbtn" onclick="window.koreaAnalyticsSettings?.()">방문 분석 설정</button></p>
 </footer>
 </div>
 
@@ -82,9 +82,9 @@
 </div>
 
 <template id="t-about"><h2 id="mtitle">소개</h2><div class="prose"><p>2026년 10월, 한 쓰레드 이용자가 “국산 어디있어, 난 이제부터 비싸도 국산만 살 거야”라는 글을 올렸어요. 조회 91만, 공감 1.7만이 모였고 댓글창은 국내에서 직접 만드는 가게들의 장터가 됐어요.</p><p>댓글은 시간이 지나면 묻혀요. 그래서 가게를 소개한 댓글만 골라 품목별로 정리했어요. 응원 댓글과 다른 가게를 대신 추천한 댓글은 넣지 않았어요.</p><p>국산 여부는 각 가게가 밝힌 내용을 그대로 옮긴 것이에요. 구매 전에 가게에서 원산지와 제조 정보를 확인해 주세요.</p></div></template>
-<template id="t-ad"><h2 id="mtitle">광고문의</h2><div class="prose"><p>하이라이트 자리 광고, 가게 등록·정보 수정·삭제 요청을 받아요. 아래 양식으로 보내거나 메일로 연락해 주세요.</p><p>메일 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a></p></div>
-<form class="form" id="adForm" novalidate>
-  <label for="adType">문의 종류<select id="adType" name="type"><option value="ad_highlight">하이라이트 광고</option><option value="store_add">가게 등록</option><option value="store_edit">정보 수정</option><option value="store_remove">삭제 요청</option><option value="other">기타</option></select></label>
+<template id="t-ad"><h2 id="mtitle">문의</h2><div class="prose"><p>가게 등록, 정보 수정·삭제, 하이라이트 광고 등 무엇이든 물어봐 주세요. 아래 양식으로 보내거나 메일로 연락해 주세요.</p><p>메일 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a></p></div>
+<form class="form" id="adForm" novalidate data-clarity-mask="true">
+  <fieldset class="radios"><legend>문의 종류</legend><label><input type="radio" name="type" value="store_add" checked><span>가게 등록</span></label><label><input type="radio" name="type" value="store_edit"><span>정보 수정</span></label><label><input type="radio" name="type" value="store_remove"><span>삭제 요청</span></label><label><input type="radio" name="type" value="ad_highlight"><span>하이라이트 광고</span></label><label><input type="radio" name="type" value="other"><span>기타</span></label></fieldset>
   <label for="adStore">가게 또는 쓰레드 계정<input id="adStore" name="store" maxlength="120" placeholder="@가게계정"></label>
   <label for="adEmail">답장 받을 이메일<input id="adEmail" name="email" type="email" maxlength="200" placeholder="name@example.com" autocomplete="email" required></label>
   <label for="adMsg">내용<textarea id="adMsg" name="message" maxlength="2500" required placeholder="원하시는 내용을 적어 주세요."></textarea></label>
@@ -222,16 +222,17 @@ function bindAdForm() {
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = $("#adEmail").value.trim(), msg = $("#adMsg").value.trim(), store = $("#adStore").value.trim();
+    const type = f.querySelector('input[name="type"]:checked')?.value || "other";
     out.className = "fmsg err";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { out.textContent = "답장 받을 이메일을 확인해 주세요."; $("#adEmail").focus(); return; }
     if (msg.length < 5) { out.textContent = "내용을 조금 더 적어 주세요."; $("#adMsg").focus(); return; }
     btn.disabled = true; out.className = "fmsg"; out.textContent = "보내는 중이에요…";
     try {
-      const r = await fetch(FEEDBACK_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ appId: "korea", appName: "국산 어디있어", type: $("#adType").value, message: (store ? "[" + store + "] " : "") + msg, replyEmail: email, path: location.pathname, userAgent: navigator.userAgent, appVersion: "2026-12-10" }) });
+      const r = await fetch(FEEDBACK_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ appId: "korea", appName: "국산 어디있어", type, message: (store ? "[" + store + "] " : "") + msg, replyEmail: email, path: location.pathname, userAgent: navigator.userAgent, appVersion: "2026-12-10" }) });
       if (!r.ok) throw new Error(String(r.status));
-      window.koreaCapture?.("ad_inquiry_sent", { type: $("#adType").value, ok: true }); f.reset(); out.className = "fmsg ok"; out.textContent = "잘 받았어요. 적어 주신 이메일로 답장드릴게요.";
+      window.koreaCapture?.("ad_inquiry_sent", { type, ok: true }); f.reset(); out.className = "fmsg ok"; out.textContent = "잘 받았어요. 적어 주신 이메일로 답장드릴게요.";
     } catch (err) {
-      window.koreaCapture?.("ad_inquiry_sent", { type: $("#adType").value, ok: false }); out.className = "fmsg err"; out.textContent = "보내지 못했어요. 잠시 뒤 다시 시도하거나 sam@minimalcollector.com으로 메일 주세요.";
+      window.koreaCapture?.("ad_inquiry_sent", { type, ok: false }); out.className = "fmsg err"; out.textContent = "보내지 못했어요. 잠시 뒤 다시 시도하거나 sam@minimalcollector.com으로 메일 주세요.";
     } finally { btn.disabled = false; }
   });
 }

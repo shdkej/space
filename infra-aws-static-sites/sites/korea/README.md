@@ -4,7 +4,7 @@
 
 ## 화면
 
-- 상단 메뉴: 가게 모음 · 하이라이트 · 소개 · 광고문의
+- 상단 메뉴: 가게 모음 · 하이라이트 · 소개 · 문의
 - 품목 기둥을 가로로 넘기고, 각 기둥 안에서는 세로로 스크롤합니다. 맨 위 카드는 품목별로 공감이 가장 많은 가게를 하이라이트로 고정합니다.
 - 하단 중앙 검색창을 누르면 필터(품목, 사진 있는 가게만, 공감순/최근순)가 열립니다.
 - 카드를 누르면 상세 모달이 열립니다. 데스크톱은 왼쪽에 한 줄 소개와 항목(지역·판매처·특징·반응·올린 날)·가게 소개·링크, 오른쪽에 큰 사진(이전/다음, 썸네일, 좌우 방향키)을 둡니다. 760px 이하에서는 사진이 위로 갑니다. 항목은 댓글 본문에서 지역명·판매 채널·특징 키워드를 규칙으로 뽑은 것이라 가게가 밝힌 범위를 넘지 않습니다. 모달 뒤 장면은 어둡게(38%)·흐리게 하고 모달 면은 흰색 86%로 띄워 배경과 구분합니다.
@@ -17,7 +17,7 @@
 1. `python3 tools/classify.py -v` — 가게 소개 댓글만 고르고 품목을 나눕니다. 규칙으로 맞지 않는 항목은 `tools/overrides.json`에 `keep`/`skip`/`cat`으로 보정합니다.
 2. `node tools/build-data.mjs` — 같은 계정 댓글을 합치고 사진을 카드용 480px·상세용 900px WebP(가게당 최대 4장)로 줄여 `dist/data/stores.json`, `dist/img/`를 만듭니다. sharp가 필요하며, 스크립트의 입력·출력 경로를 현재 환경에 맞춥니다.
 
-광고문의는 sam@minimalcollector.com을 표시하고, 양식은 공용 피드백 람다 `app-feedback`(Function URL)에 `appId: korea`로 보냅니다. 람다가 S3 `feedback/korea/`에 저장하고 설정된 수신자에게 SES 메일을 보냅니다. 2026-12-10에 라이브 람다의 `ALLOWED_ORIGINS`와 Function URL CORS에 `https://korea.minimalcollector.com`을 추가했고, `variables.tf` 기본값에도 반영했습니다. 서버의 tfvars가 이 목록을 덮어쓰면 다음 적용 전에 같은 출처를 넣어야 합니다.
+문의(2026-12-10에 ‘광고문의’에서 이름 변경, 문의 종류는 라디오 선택)는 sam@minimalcollector.com을 표시하고, 양식은 공용 피드백 람다 `app-feedback`(Function URL)에 `appId: korea`로 보냅니다. 람다가 S3 `feedback/korea/`에 저장하고 설정된 수신자에게 SES 메일을 보냅니다. 2026-12-10에 라이브 람다의 `ALLOWED_ORIGINS`와 Function URL CORS에 `https://korea.minimalcollector.com`을 추가했고, `variables.tf` 기본값에도 반영했습니다. 서버의 tfvars가 이 목록을 덮어쓰면 다음 적용 전에 같은 출처를 넣어야 합니다.
 
 ## 배포
 
@@ -43,3 +43,4 @@ Space `main`에 `dist/` 변경을 푸시하면 정적 사이트 워크플로가 
   - 공용 스타일 `dist/assets/site.css` 끝에 `tools/site-extra.css`를 붙인다. 홈의 카드는 `/s/<id>.html` 링크이며 일반 클릭은 모달, 새 탭 열기는 가게 페이지로 간다.
   - 공유 이미지 `dist/og/home.jpg`(1200×630)는 홈 화면 캡처다.
 - 데이터를 다시 만들면 `build-data.mjs` 다음에 `build-seo.mjs`를 실행한다.
+- Microsoft Clarity: 프로젝트 `zqumzfnecl`(“국산 어디있어”, clarity.microsoft.com). `assets/analytics.js`가 동의(`korea.analytics.v2`) 후에만 태그를 불러오고 `clarity("consent")`를 보낸다. 동의 철회 시 `clarity("consent", false)`. `?qa=1` 탭에서는 불러오지 않는다. 문의 양식은 `data-clarity-mask`.

@@ -147,3 +147,11 @@ nav.crumb a{display:inline;padding:0;min-height:0;font-size:13px;font-weight:600
 .prose-page h2{font-size:17px;margin:22px 0 6px}
 .prose-page p{margin:0 0 10px;font-size:15px}
 body.sub footer{padding-bottom:40px}
+/* 문의 종류 라디오 */
+.radios{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.radios legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}
+.form .radios label{display:inline-flex;gap:0;font-weight:600;cursor:pointer}
+.radios input{position:absolute;opacity:0;width:1px;height:1px}
+.radios span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(0,0,0,.18);background:#fff;font-size:14px}
+.radios input:checked+span{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.radios input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}

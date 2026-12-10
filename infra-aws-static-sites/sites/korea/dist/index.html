@@ -84,7 +84,11 @@ h1{font-size:clamp(36px,5.4vw,52px);line-height:1.05;letter-spacing:-.03em;margi
 .fmsg{font-size:14px;margin:0;min-height:1.4em}
 .fmsg.err{color:#c44536}
 .fmsg.ok{color:#2d5a27}
-.mbody{overflow-y:auto;padding:22px 22px 8px}
+.mbody{overflow-y:auto;overscroll-behavior:contain;padding:22px 22px 8px}
+html.locked,html.locked body{overflow:hidden}
+body.locked{position:fixed;left:0;right:0;width:100%}
+.scrim{overscroll-behavior:contain;touch-action:none}
+.scrim .modal{touch-action:auto}
 .modal h2{font-size:28px;letter-spacing:-.02em;line-height:1.15;margin:0 0 4px}
 .meta{font-size:13px;color:var(--ink2);margin-bottom:14px}
 .modal.wide{width:min(1080px,100%)}
@@ -153,7 +157,7 @@ footer{padding:0 max(4vw,16px) 120px;color:var(--ink2);font-size:13px}
   <div class="nores glass" id="nores"><b>찾는 가게가 없어요.</b><br>검색어를 줄이거나 필터를 풀어 보세요.<br><button class="ghost" type="button" id="reset2">필터 초기화</button></div>
 </main>
 <footer>
-  <p>가게 정보와 사진은 각 가게가 2026년 10월 쓰레드 원글 <a href="https://www.threads.com/@issueha2/post/DelbQP4kwSZ" target="_blank" rel="noopener">@issueha2 “국산 어디있어”</a>에 직접 올린 댓글을 2026년 12월 10일에 모은 것이에요. 카테고리 맨 위 하이라이트는 공감이 가장 많은 가게이고, 나머지 순서는 매일 바뀌어요. 정보 수정이나 삭제를 원하시면 광고문의 또는 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a>으로 알려 주세요.</p>
+  <p>가게 정보와 사진은 각 가게가 2026년 10월 쓰레드 원글 <a href="https://www.threads.com/@issueha2/post/DelbQP4kwSZ" target="_blank" rel="noopener">@issueha2 “국산 어디있어”</a>에 직접 올린 댓글을 2026년 12월 10일에 모은 것이에요.<br>카테고리 맨 위 하이라이트는 공감이 가장 많은 가게이고, 나머지 순서는 매일 바뀌어요.<br>정보 수정이나 삭제를 원하시면 광고문의 또는 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a>으로 알려 주세요.</p>
 </footer>
 </div>
 
@@ -243,11 +247,27 @@ function openModal(html, wide) {
   galleryKeys = null;
   $("#scrim .modal").classList.toggle("wide", !!wide);
   $("#mbody").innerHTML = html;
+  lockScroll();
   $("#scrim").classList.add("on");
   $("#mbody").scrollTop = 0;
   $("#mclose").focus();
 }
-function closeModal() { $("#scrim").classList.remove("on"); lastFocus?.focus?.(); }
+let lockY = 0;
+function lockScroll() {
+  if (document.documentElement.classList.contains("locked")) return;
+  lockY = scrollY;
+  document.documentElement.classList.add("locked");
+  document.body.classList.add("locked");
+  document.body.style.top = -lockY + "px";
+}
+function unlockScroll() {
+  if (!document.documentElement.classList.contains("locked")) return;
+  document.documentElement.classList.remove("locked");
+  document.body.classList.remove("locked");
+  document.body.style.top = "";
+  scrollTo(0, lockY);
+}
+function closeModal() { $("#scrim").classList.remove("on"); unlockScroll(); lastFocus?.focus?.({ preventScroll: true }); }
 // 댓글 본문에서 지역·판매처·특징을 뽑아 상세창에 항목별로 보여 준다
 const REGIONS = "서울 경기 인천 부산 대구 광주 대전 울산 세종 강원 충북 충남 충청 전북 전남 전라 경북 경남 경상 제주 여주 포천 홍천 영주 의성 진주 목포 완도 구룡포 삼천포 신안 청도 용인 울주 성북동 창신동 문래동 신설동 동대문 지리산 가평 김천 영광 임실 공주 경산 여수 다대포 고흥 순창".split(" ");
 const TAGS = [[/국내\s*(생산|제조|제작|공장)|국내공장|made\s*in\s*korea|메이드\s*인\s*코리아|국내산/i, "국내 생산"], [/100\s*%?\s*국산|국산\s*100|국산1000/, "100% 국산 재료"], [/수제|핸드메이드|수작업|손으로|직접\s*(만|제작|그려)/, "직접 만듦"], [/농장|농사|직접\s*(키운|재배|잡은|뜯은|줍)|농부|산지/, "산지 직접"], [/haccp/i, "HACCP"], [/kc\s*(인증|안전)|kc다/i, "KC 인증"], [/무첨가|첨가물\s*0|첨가제\s*없|무항생제|방부제|조미료/, "무첨가"], [/특허/, "특허"], [/\d+\s*년(째|간|\s*넘게|동안)|업력|대째/, "오래된 업력"], [/무료배송|무배/, "무료배송"], [/할인|이벤트|특가|쿠폰|증정/, "할인·이벤트"], [/선물/, "선물용"]];

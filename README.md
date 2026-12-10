@@ -27,6 +27,8 @@ Status 웹은 독립 [Status 대시보드 저장소](https://github.com/shdkej/s
 
 Tripclip은 테일넷 전용 정적 웹앱이다. 정본과 배포 스크립트는 [infra-tailnet/sites/tripclip](infra-tailnet/sites/tripclip/README.md)에 있으며, 검증된 Space main 리비전을 기존 Tailscale Serve 경로에 배포한다.
 
+개인 노트 지도는 독립 비공개 저장소의 위키와 카탈로그에서 빌드해 이 호스트의 별도 Tailscale Serve HTTPS 포트로 제공한다. 릴리스와 복구 도구는 비공개 소스 저장소의 `web/release.py`에 있다. 소유자 인증, 원격 main 리비전, HTTPS에서 받은 파일과 배포본의 일치를 검사한다. 공개 AWS 정적 사이트 워크플로에는 등록하지 않는다. 노트·검색 데이터·소유자 식별자는 비공개 경로에서만 관리한다.
+
 ## 2. Lambda — 독립 서비스 코드, Space는 인프라 배포
 
 새 Lambda의 시작 위치는 `/home/ubuntu/workspace/projects/<project-id>/`입니다. 서비스 저장소에는 handler, 의존성 정의, 테스트, artifact 생성 명령, README를 둡니다. 빌드 결과는 immutable version/S3 object 같은 배포 가능한 artifact로 만들고, Space Terraform은 그 artifact의 버전을 입력으로 받아 IAM과 Lambda endpoint를 갱신합니다.

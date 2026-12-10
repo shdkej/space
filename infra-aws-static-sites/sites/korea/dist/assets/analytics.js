@@ -6,7 +6,7 @@
   const CLARITY_ID = "zqumzfnecl";
   const config = window.koreaAnalyticsConfig || {};
   const projectKey = /^phc_[A-Za-z0-9]+$/.test(config.projectKey || "") ? config.projectKey : "";
-  const ALLOWED = new Set(["page_viewed", "store_opened", "outbound_clicked", "search_used", "filter_changed", "ad_inquiry_sent", "inquiry_opened"]);
+  const ALLOWED = new Set(["$pageview", "store_opened", "outbound_clicked", "search_used", "filter_changed", "ad_inquiry_sent", "inquiry_opened"]);
   const synthetic = new URLSearchParams(location.search).get("qa") === "1";
   const pageId = window.crypto?.randomUUID?.() || String(Math.random()).slice(2);
   const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -32,6 +32,7 @@
     const now = Date.now();
     const properties = Object.assign({}, props || {}, {
       app_id: "korea", traffic_kind: synthetic ? "synthetic" : "user", page: location.pathname,
+      $current_url: location.origin + location.pathname, $host: location.host, $pathname: location.pathname,
       $session_id: sessionId(now), $process_person_profile: false, $geoip_disable: true,
     });
     if (synthetic) properties.qa_run_id = pageId;
@@ -68,7 +69,7 @@
         const was = consented();
         write(b.dataset.c);
         el.remove();
-        if (!was && consented()) { capture("page_viewed", window.koreaPageProps || {}); loadClarity(); }
+        if (!was && consented()) { capture("$pageview", window.koreaPageProps || {}); loadClarity(); }
         if (!consented()) { if (clarityLoaded) window.clarity?.("consent", false); session = null; try { sessionStorage.removeItem("korea.analytics.session"); } catch { /* 무시 */ } }
       });
       document.body.appendChild(el);
@@ -77,7 +78,7 @@
   window.koreaAnalyticsSettings = bar;
   function start() {
     if (memo !== "accepted" && memo !== "declined") bar();
-    capture("page_viewed", window.koreaPageProps || {});
+    capture("$pageview", window.koreaPageProps || {});
     loadClarity();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

@@ -33,7 +33,7 @@ Space `main`에 `dist/` 변경을 푸시하면 정적 사이트 워크플로가 
 ## 방문 분석(PostHog)과 SEO (2026-12-10)
 
 - 방문 분석: `dist/assets/analytics.js`. 하단 동의 바에서 ‘좋아요’를 고른 브라우저에서만 공용 미니앱 PostHog 프로젝트(us.i.posthog.com)로 SDK·쿠키 없이 이벤트를 보낸다. 모든 이벤트에 `app_id: korea`, `$process_person_profile: false`, `$geoip_disable: true`.
-  - 이벤트: `page_viewed`, `store_opened`(store, cat, pinned, via), `outbound_clicked`(store, kind=threads_profile|threads_post|site), `search_used`(q_len, results — 검색어 원문은 보내지 않음), `filter_changed`, `inquiry_opened`, `ad_inquiry_sent`(type, ok).
+  - 이벤트: `$pageview`(Grafana 방문자·페이지뷰 집계 기준, 검색어 등 쿼리 문자열 없이 경로만), `store_opened`(store, cat, pinned, via), `outbound_clicked`(store, kind=threads_profile|threads_post|site), `search_used`(q_len, results — 검색어 원문은 보내지 않음), `filter_changed`, `inquiry_opened`, `ad_inquiry_sent`(type, ok).
   - `?qa=1`로 연 탭은 `traffic_kind: synthetic`으로 표시된다.
   - 키: 저장소의 `dist/analytics-config.js`는 빈 키(수집 꺼짐)다. 배포 워크플로의 “Configure Korea analytics” 단계가 `POSTHOG_MINIAPP_PROJECT_TOKEN` 시크릿으로 덮어쓴다.
 - SEO: `node tools/build-seo.mjs`가 `dist/data/stores.json`을 기준으로 다음을 다시 만든다(여러 번 실행해도 같음).
@@ -44,3 +44,4 @@ Space `main`에 `dist/` 변경을 푸시하면 정적 사이트 워크플로가 
   - 공유 이미지 `dist/og/home.jpg`(1200×630)는 홈 화면 캡처다.
 - 데이터를 다시 만들면 `build-data.mjs` 다음에 `build-seo.mjs`를 실행한다.
 - Microsoft Clarity: 프로젝트 `zqumzfnecl`(“국산 어디있어”, clarity.microsoft.com). `assets/analytics.js`가 동의(`korea.analytics.v2`) 후에만 태그를 불러오고 `clarity("consent")`를 보낸다. 동의 철회 시 `clarity("consent", false)`. `?qa=1` 탭에서는 불러오지 않는다. 문의 양식은 `data-clarity-mask`.
+- Grafana: `monitoring-personal`의 posthog-exporter가 공유 프로젝트 424014에서 `app_id=korea`를 발견해 개인 Grafana에 `korea`로 표시한다(공개 상태 피드에는 넣지 않음). 핵심 작업은 `store_opened`.

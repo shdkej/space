@@ -34,8 +34,9 @@ const cardHTML = (s) => `<a class="card${s.pinned ? " pin" : ""}" href="/s/${esc
   `<div class="b">${s.pinned ? '<span class="badge">하이라이트</span>' : ""}<div class="h"><span>@${esc(s.handle)}</span><span class="likes">♥ ${fmt(s.likes)}</span></div><p>${esc(firstLine(s.text) || "사진으로 소개한 가게예요.")}</p></div></a>`;
 const board = data.cats.map((c) => {
   const items = stores.filter((s) => s.cat === c.key);
-  return `<section class="col glass" aria-label="${esc(c.label)}"><h2>${esc(c.label)}<span>${items.length}곳</span></h2><div class="list">${items.map(cardHTML).join("")}</div></section>`;
+  return `<section class="col glass" aria-label="${esc(c.label)}"><h2>${esc(c.label)}<span>${items.length}곳</span></h2><div class="list">${items.slice(0, 20).map(cardHTML).join("")}${items.length > 20 ? `<button class="more" type="button" data-more="${esc(c.key)}">더보기 <span>${items.length - 20}곳 남음</span></button>` : ""}</div></section>`;
 }).join("");
+home = home.replace(/<b id="nStore">[^<]*<\/b>/, `<b id="nStore">${stores.length}</b>`);
 home = home.replace(/<!--prerender:board-->[\s\S]*?<!--\/prerender:board-->/, `<!--prerender:board-->${board}<!--/prerender:board-->`);
 home = home.replace(/<!--seo:jsonld-->[\s\S]*?<!--\/seo:jsonld-->/, `<!--seo:jsonld-->${ldJson({
   "@context": "https://schema.org", "@graph": [

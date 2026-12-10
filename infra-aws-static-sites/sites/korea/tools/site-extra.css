@@ -30,3 +30,27 @@ body.sub footer{padding-bottom:40px}
 .radios span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(0,0,0,.18);background:#fff;font-size:14px}
 .radios input:checked+span{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
 .radios input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+/* 상단: 전체 가게 수 + 카테고리 */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.top{margin:14px max(4vw,16px) 14px;padding:12px 14px;border-radius:16px;display:flex;align-items:center;gap:12px}
+.top .total{margin:0;flex:none;font-size:14px;color:var(--ink2);white-space:nowrap}
+.top .total b{font-size:22px;color:var(--ink);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cats{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cats .chip{flex:none}
+.cats .chip span{font-weight:500;opacity:.6;font-variant-numeric:tabular-nums}
+/* 카테고리 목록 더보기 */
+.more{flex:none;border:1px solid var(--line);background:var(--glass-hi);border-radius:12px;min-height:44px;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink)}
+.more span{font-weight:500;color:var(--muted);margin-left:4px}
+.search{transform:translate(-50%,calc(-1 * var(--kb,0px)))}
+.search .panel{max-height:calc(var(--vvh,100svh) - 110px);overflow-y:auto}
+@media(max-width:600px){
+  .top{margin:8px 0 10px;border-radius:0;border-width:1px 0;padding:10px 12px;flex-direction:column;align-items:stretch;gap:8px}
+  .cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}
+  .cats::-webkit-scrollbar{display:none}
+  .board{align-items:flex-start;padding-bottom:96px}
+  .col{max-height:none;min-height:0}
+  .list{overflow:visible}
+  .search{bottom:calc(env(safe-area-inset-bottom) + 6px);width:calc(100vw - 16px)}
+  .search.kb{bottom:6px}
+  #consent{bottom:70px}
+}

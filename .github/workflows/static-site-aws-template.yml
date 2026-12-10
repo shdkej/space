@@ -254,6 +254,25 @@ jobs:
           (directory / "launch-config.js").write_text("window.policycockConfig = " + json.dumps(config) + ";\n")
           PYTHON
 
+      - name: Configure Korea analytics
+        if: matrix.app == 'korea'
+        env:
+          PROJECT_KEY: ${{ secrets.POSTHOG_MINIAPP_PROJECT_TOKEN }}
+          APP_DOMAIN: ${{ matrix.domain }}
+          APP_DIRECTORY: ${{ matrix.build_dir }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re
+          from pathlib import Path
+          directory = Path("infra-aws-static-sites/sites/korea/dist")
+          if os.environ["APP_DOMAIN"] != "korea.minimalcollector.com" or Path(os.environ["APP_DIRECTORY"]) != directory:
+              raise SystemExit("Unexpected Korea release target")
+          key = os.environ["PROJECT_KEY"]
+          if not re.fullmatch(r"phc_[A-Za-z0-9]+", key):
+              raise SystemExit("Shared PostHog browser project key missing or malformed")
+          (directory / "analytics-config.js").write_text("window.koreaAnalyticsConfig = " + json.dumps({"projectKey": key}) + ";\n")
+          PYTHON
+
       - name: Sync S3
         shell: bash
         env:

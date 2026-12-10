@@ -197,40 +197,47 @@ body.sub footer{padding-bottom:40px}
 .board.rows .card .h{flex-direction:column;gap:0}
 .board.rows .card .h .likes{font-size:12px}
 .board.rows .badge{align-self:flex-start;font-size:12px;padding:2px 8px;margin-bottom:4px}
-/* 가게 상세: 1179:607 표지(왼쪽 43% 글, 오른쪽 57% 사진 꽉 차게) + 아래 상세 */
+/* 가게 상세: 1179:607, 왼쪽 43% 글(설명까지 전부, 칸 안에서 스크롤) + 오른쪽 57% 사진 꽉 차게 */
 .modal.store{width:min(1180px,100%,calc((88svh - 70px) * 1.9423))}
 .scrim .modal.store.glass{background:#faf9f6;border:0}
 .modal.store .mbody{padding:0;scrollbar-width:none}
 .modal.store .mbody::-webkit-scrollbar{display:none}
 .cover{container-type:inline-size;display:grid;grid-template-columns:43.34% 56.66%;aspect-ratio:1179/607;background:#faf9f6;color:#1d1d1b}
 .cover.nophoto{grid-template-columns:100%}
-.ctext{display:flex;flex-direction:column;justify-content:space-between;padding:4cqw 4.75cqw 4.4cqw 5cqw;min-width:0;overflow:hidden}
-.brand{display:flex;align-items:center;gap:.45em;font-size:2.05cqw;font-weight:600;letter-spacing:-.02em}
+.ctext{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3.4cqw 3.6cqw 2cqw 4.4cqw}
+.ctop{display:flex;flex-direction:column;gap:2.6cqw}
+.brand{display:flex;align-items:center;gap:.45em;font-size:1.45cqw;font-weight:600;letter-spacing:-.02em}
 .brand span{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border:1.5px solid currentColor;font-size:.55em;font-weight:700;line-height:1}
-.hero h2{font-family:"Iowan Old Style","Charter","Source Serif 4","Source Serif Pro",Georgia,"Nanum Myeongjo","Noto Serif KR",serif;font-weight:400;font-size:6.1cqw;line-height:1.08;letter-spacing:-.01em;margin:0;white-space:nowrap;overflow:hidden}
-.hero .lead{font-size:1.9cqw;font-weight:400;line-height:1.42;color:#6b6b66;margin:2.6cqw 0 0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.hero .byline{margin:4cqw 0 0;padding-top:2.3cqw;border-top:1px solid #e4e2dc;font-size:1.55cqw;color:#6b6b66;font-variant-numeric:tabular-nums}
+.hero h2{font-family:"Iowan Old Style","Charter","Source Serif 4","Source Serif Pro",Georgia,"Nanum Myeongjo","Noto Serif KR",serif;font-weight:400;font-size:3.6cqw;line-height:1.1;letter-spacing:-.01em;margin:0;white-space:nowrap;overflow:hidden}
+.hero .lead{font-size:1.3cqw;font-weight:400;line-height:1.5;color:#6b6b66;margin:1.3cqw 0 0;white-space:pre-line}
+.hero .byline{margin:1.8cqw 0 0;padding-top:1.3cqw;border-top:1px solid #e4e2dc;font-size:1.1cqw;color:#6b6b66;font-variant-numeric:tabular-nums}
 .cphoto{position:relative;overflow:hidden;background:#e9e6e0}
 .cphoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.detail{padding:24px 5% 8px;border-top:1px solid #e4e2dc}
-.detail .links a{background:#fff}
+.detail{margin-top:1.8cqw}
+.detail .links{gap:6px;margin-bottom:10px}
+.detail .links a{background:#fff;min-height:36px;padding:0 12px;font-size:13px}
 .detail .links a.pri{background:var(--btn)}
-.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:4px 0 16px}
-.gal button{padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;aspect-ratio:1;cursor:pointer;background:#eee}
+.detail .facts div{padding:8px 0}
+.detail .facts dd{font-size:14px}
+.detail .story p{font-size:14px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px;margin:4px 0 12px}
+.gal button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;aspect-ratio:1;cursor:pointer;background:#eee}
 .gal button[aria-current=true]{border-color:var(--ink)}
 .gal img{width:100%;height:100%;object-fit:cover;display:block}
 @media(max-width:760px){
-  .cover{grid-template-columns:50% 50%;aspect-ratio:auto}
-  .cphoto{aspect-ratio:1/1}
+  /* 모바일: 위는 글·사진 5:5, 설명은 그 아래 전체 폭 */
+  .cover{grid-template-columns:50% 50%;grid-template-areas:"top photo" "detail detail";aspect-ratio:auto}
+  .cover.nophoto{grid-template-columns:100%;grid-template-areas:"top" "detail"}
+  .ctext{display:contents}
+  .ctop{grid-area:top;justify-content:space-between;gap:12px;padding:14px 12px 14px 14px;min-width:0}
+  .cphoto{grid-area:photo;aspect-ratio:1/1}
+  .detail{grid-area:detail;margin:0;padding:16px 16px 4px;border-top:1px solid #e4e2dc}
   .hero .bcat{display:block}
   .hero .bsep{display:none}
-  .ctext{padding:14px 12px 14px 14px}
   .brand{font-size:11px}
   .hero h2{font-size:22px}
-  .hero .lead{font-size:12px;line-height:1.45;margin-top:6px;-webkit-line-clamp:3}
+  .hero .lead{font-size:12px;line-height:1.45;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .hero .byline{font-size:10.5px;margin-top:10px;padding-top:8px;line-height:1.4}
-  .detail{padding:16px 16px 4px}
-}
 }
 @media(max-width:600px){
   .toprow{justify-content:space-between}

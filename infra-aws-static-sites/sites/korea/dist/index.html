@@ -202,20 +202,22 @@ function openStore(id, via) {
   const more = s.imgs.length > 1 ? `<div class="gal">${s.imgs.map((u, i) => `<button type="button" data-i="${i}" aria-label="사진 ${i + 1} 크게 보기" aria-current="${i === 0}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join("")}</div>` : "";
   openModal(`<div class="cover${s.imgs.length ? "" : " nophoto"}">
     <div class="ctext">
-      <div class="brand"><span aria-hidden="true">국</span>국산 어디있어</div>
-      <div class="hero">
-        <h2 id="mtitle">@${esc(s.handle)}</h2>
-        <p class="lead">${esc(d.first)}</p>
-        <p class="byline">${meta}</p>
+      <div class="ctop">
+        <div class="brand"><span aria-hidden="true">국</span>국산 어디있어</div>
+        <div class="hero">
+          <h2 id="mtitle">@${esc(s.handle)}</h2>
+          <p class="lead">${esc(d.first)}</p>
+          <p class="byline">${meta}</p>
+        </div>
+      </div>
+    <div class="detail">
+      <div class="links"><a class="pri" href="https://www.threads.com/@${encodeURIComponent(s.handle)}" target="_blank" rel="noopener" data-out="threads_profile" data-store="${esc(s.handle)}">가게 쓰레드 가기</a>${posts}<a href="/s/${esc(s.id)}.html">가게 페이지</a></div>
+      <dl class="facts">${facts}</dl>
+      ${d.rest.length ? `<div class="story"><h3>가게 소개</h3>${d.rest.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
+      ${more}
       </div>
     </div>
     ${s.imgs.length ? `<div class="cphoto" id="stage"><img id="stageImg" src="${esc(s.imgs[0])}" alt="@${esc(s.handle)} 사진 1"></div>` : ""}
-  </div>
-  <div class="detail">
-    <div class="links"><a class="pri" href="https://www.threads.com/@${encodeURIComponent(s.handle)}" target="_blank" rel="noopener" data-out="threads_profile" data-store="${esc(s.handle)}">가게 쓰레드 가기</a>${posts}<a href="/s/${esc(s.id)}.html">가게 페이지</a></div>
-    <dl class="facts">${facts}</dl>
-    ${d.rest.length ? `<div class="story"><h3>가게 소개</h3>${d.rest.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
-    ${more}
   </div>`, "store");
   // 이름은 첨부 시안처럼 한 줄로: 넘치면 글자 크기만 줄인다
   const h2 = $("#mbody .hero h2");

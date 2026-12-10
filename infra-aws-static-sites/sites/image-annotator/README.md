@@ -12,7 +12,7 @@
 | --- | --- |
 | 기존 대시보드 | `dist/index.html`: 목록·지도·주석·Clef 진입 |
 | 사진정리 소스 | `sorter/`: React + TypeScript + Vite, 빌드 출력 `dist/sort/` |
-| Lambda 코드·테스트·패키징 | 독립 [image-annotator-api](https://github.com/shdkej/image-annotator-api), 로컬 `/home/ubuntu/workspace/services/image-annotator-api` |
+| Lambda 코드·테스트·패키징 | 독립 [image-annotator-api](https://github.com/shdkej/image-annotator-api), 로컬 `/home/ubuntu/workspace/projects/image-annotator-api` |
 | AWS 배포 선언 | `codex/clef-image-sorter` 브랜치의 `infra-aws-static-sites/{image_annotator.tf,image_sorter.tf,releases/image-annotator.json}` (기존 운영 인프라, 이번 프런트 변경에는 포함하지 않음) |
 | 업로드 Worker | Space `codex/clef-image-sorter`의 `infra-cloudflare-images/worker/index.js` (기존 운영 버전) |
 | 사진·태그·작업 | 기존 R2 `original/`, Supabase `image_topics`·`image_annotations`, DynamoDB `image-annotator-sorter` |

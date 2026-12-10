@@ -7,8 +7,8 @@
 | 유형 | 구현·소스 저장소 | Space가 소유하는 것 | 배포 경로 |
 | --- | --- | --- | --- |
 | 정적 사이트 | `space/infra-aws-static-sites/sites/<app>/` | S3·CloudFront·Route53 Terraform, 사이트 레지스트리, `dist/` 업로드 | `sites/<app>/dist/` → GitHub Actions → S3/CloudFront |
-| Lambda | `/home/ubuntu/workspace/services/<service>/`의 독립 Git 저장소 | IAM, Lambda/API Gateway/Function URL, CloudFront 연결 Terraform | 서비스 저장소에서 테스트·패키징 → Space Terraform이 버전된 artifact를 배포 |
-| Next.js | `/home/ubuntu/workspace/apps/<app>/`의 독립 Git 저장소 | 이미지 참조, Kubernetes Deployment/Service/Ingress, Argo CD 선언 | 앱 저장소에서 이미지 build/push → Space GitOps 변경 → Argo CD sync |
+| Lambda | `/home/ubuntu/workspace/projects/<project-id>/`의 독립 Git 저장소 | IAM, Lambda/API Gateway/Function URL, CloudFront 연결 Terraform | 서비스 저장소에서 테스트·패키징 → Space Terraform이 버전된 artifact를 배포 |
+| Next.js | `/home/ubuntu/workspace/projects/<project-id>/`의 독립 Git 저장소 | 이미지 참조, Kubernetes Deployment/Service/Ingress, Argo CD 선언 | 앱 저장소에서 이미지 build/push → Space GitOps 변경 → Argo CD sync |
 
 `space/infra-aws-static-sites/lambda/`, `space/apps/`에 남아 있는 코드와 앱은 레거시 배치입니다. 새 Lambda·Next.js를 추가하거나 기존 항목을 실질적으로 수정할 때는 코드·테스트·패키지 잠금·Dockerfile·서비스 README를 독립 저장소로 먼저 구성하고, Space에는 배포 선언만 남깁니다. 이 분리와 이전 준비는 배포 작업을 맡은 SAM의 완료 책임입니다. 서비스 README에는 목적, 로컬 실행·빌드·테스트·배포 계약과 표준 실행 명령을 남깁니다.
 
@@ -29,13 +29,13 @@ Tripclip은 테일넷 전용 정적 웹앱이다. 정본과 배포 스크립트�
 
 ## 2. Lambda — 독립 서비스 코드, Space는 인프라 배포
 
-새 Lambda의 시작 위치는 `/home/ubuntu/workspace/services/<service>/`입니다. 서비스 저장소에는 handler, 의존성 정의, 테스트, artifact 생성 명령, README를 둡니다. 빌드 결과는 immutable version/S3 object 같은 배포 가능한 artifact로 만들고, Space Terraform은 그 artifact의 버전을 입력으로 받아 IAM과 Lambda endpoint를 갱신합니다.
+새 Lambda의 시작 위치는 `/home/ubuntu/workspace/projects/<project-id>/`입니다. 서비스 저장소에는 handler, 의존성 정의, 테스트, artifact 생성 명령, README를 둡니다. 빌드 결과는 immutable version/S3 object 같은 배포 가능한 artifact로 만들고, Space Terraform은 그 artifact의 버전을 입력으로 받아 IAM과 Lambda endpoint를 갱신합니다.
 
 간단한 순서는 `서비스 저장소에서 test/package` → `artifact publish` → `Space에서 terraform plan` → 승인된 `terraform apply` → Function URL/API Gateway와 CloudFront 경로의 실제 호출 검증입니다. 서비스 코드나 비밀값을 `infra-aws-static-sites/`에 복사하거나 Terraform 상태에 넣지 않습니다.
 
 ## 3. Next.js — 독립 앱 코드, Space는 GitOps 배포
 
-새 Next.js 앱의 시작 위치는 `/home/ubuntu/workspace/apps/<app>/`입니다. 앱 저장소는 `package.json`, lockfile, `next.config.*`, Dockerfile, 테스트, health endpoint, README를 소유합니다. 이미지 태그는 immutable하게 만들고 레지스트리에 push합니다.
+새 Next.js 앱의 시작 위치는 `/home/ubuntu/workspace/projects/<project-id>/`입니다. 앱 저장소는 `package.json`, lockfile, `next.config.*`, Dockerfile, 테스트, health endpoint, README를 소유합니다. 이미지 태그는 immutable하게 만들고 레지스트리에 push합니다.
 
 그 다음 Space에는 앱 이미지 태그를 참조하는 `Deployment`, `Service`, `Ingress`와 Argo CD 애플리케이션 선언만 추가합니다. 흐름은 `앱 저장소에서 test/build/image push` → `Space manifest의 image tag 변경` → `main` push → Argo CD sync → health endpoint와 실제 URL 확인입니다. 클러스터가 Space 저장소를 clone해 앱을 빌드하는 방식은 새 앱에 사용하지 않습니다.
 

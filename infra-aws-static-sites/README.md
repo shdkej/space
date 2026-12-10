@@ -140,6 +140,20 @@ CloudFront distribution exists.
 For a custom directory or custom domain, set `build_dir` or `domain_name` in
 the workflow dispatch inputs.
 
+The **국산 어디있어** directory at `korea.minimalcollector.com` uses a dedicated
+CloudFront distribution outside the shared Terraform state. Its site files
+live in `sites/korea/dist/`. Distribution `ENA7K5Q3Y0Q99` serves them from
+the private S3 bucket `static-korea-minimalcollector-com`.
+
+For a domain change, first validate the hostname's ACM certificate in
+`us-east-1` and keep its validation CNAME in Cloudflare for renewal. Attach
+the issued certificate and hostname to the distribution. Once CloudFront
+reports `Deployed`, the DNS-only CNAME for `korea` should point to
+`dqntdaua4b3qw.cloudfront.net`. Verify HTTPS at the public hostname and open
+a store card to check its details and photos. To withdraw just this address,
+remove its service CNAME first, wait for the record's TTL, then remove the
+alias from the dedicated distribution.
+
 For Lambda/API integration, put API Gateway or Lambda Function URL behind CloudFront by adding an entry to `api_origins`.
 
 ## Shared PostHog project

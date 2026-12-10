@@ -1,8 +1,8 @@
 # Monitoring GitOps 연결: Space는 kube-prometheus-stack 기반을 소유하고,
-# monitoring_personal은 아래 CRD·ConfigMap·exporter 리소스의 소스 정본을 소유한다.
+# monitoring-personal은 아래 CRD·ConfigMap·exporter 리소스의 소스 정본을 소유한다.
 # - PrometheusRule / AlertmanagerConfig / ServiceMonitor
 # - Grafana datasource·dashboard ConfigMap과 exporter Deployment/Service
-# Docker/Compose는 운영 경로가 아니다. monitoring_personal push 후 이 앱의
+# Docker/Compose는 운영 경로가 아니다. monitoring-personal push 후 이 앱의
 # Synced/Healthy revision과 Prometheus·Grafana 결과를 검증한다.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -12,7 +12,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/shdkej/monitoring_personal.git
+    repoURL: https://github.com/shdkej/monitoring-personal.git
     targetRevision: HEAD
     path: .
   destination:

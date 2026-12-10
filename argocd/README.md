@@ -3,7 +3,7 @@
 Space의 Kubernetes 배포 선언은 `apps/`, `helm_chart_base/`에 있고,
 `argocd/apps/*.yaml`은 이를 연결하는 Application 정본입니다.
 `modules/k3s-apps/argocd.tf`는 Helm 기반 Argo CD와 root Application을 소유합니다.
-Monitoring의 설정은 별도 `monitoring_personal` 저장소가 소유합니다.
+Monitoring의 설정은 별도 `monitoring-personal` 저장소가 소유합니다.
 
 ## Git checkout과 예제 경계
 

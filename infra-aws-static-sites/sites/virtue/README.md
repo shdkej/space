@@ -32,5 +32,5 @@ iPhone 설치 경로는 Safari의 공유 → 홈 화면에 추가입니다.
 같은 `/sw.js` 경로에 등록 해제용 워커를 먼저 게시해 기존 설치에도 업데이트가 전달되도록 합니다.
 
 Grafana는 기존 `layer-business`에서 첫 완료율·재사용률과 분자/분모·관찰 중·과거 미측정을
-표시합니다. 집계 정본은 [Monitoring PMF 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#pmf-계측과-코호트)입니다.
+표시합니다. 집계 정본은 [Monitoring PMF 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#pmf-계측과-코호트)입니다.
 복구는 해당 소스/정적 산출물 변경의 revert와 동일 배포 경로를 사용합니다.

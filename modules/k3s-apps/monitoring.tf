@@ -269,7 +269,7 @@ resource "helm_release" "kube_prometheus_stack" {
 # =============================================================================
 # YACE (Yet Another CloudWatch Exporter)
 # AWS CloudWatch 메트릭을 Prometheus 형식으로 수집
-# config.yml은 monitoring_personal 레포에서 ConfigMap으로 관리
+# config.yml은 monitoring-personal 레포에서 ConfigMap으로 관리
 # =============================================================================
 
 resource "helm_release" "yace" {
@@ -292,7 +292,7 @@ resource "helm_release" "yace" {
     value = "false"
   }
 
-  # chart 자체 ConfigMap 비활성화 (monitoring_personal 레포의 ConfigMap 사용)
+  # chart 자체 ConfigMap 비활성화 (monitoring-personal 레포의 ConfigMap 사용)
   set {
     name  = "configMap.enabled"
     value = "false"

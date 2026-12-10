@@ -49,18 +49,18 @@ Tripclip은 테일넷 전용 정적 웹앱이다. 정본과 배포 스크립트�
 
 `modules/k3s-apps/monitoring.tf`는 `kube-prometheus-stack` 기반의 Prometheus, Grafana,
 Prometheus Operator와 Grafana dashboard sidecar를 제공합니다. `argocd/apps/monitoring-config.yaml`은
-`monitoring_personal` 저장소를 Argo CD 애플리케이션 `monitoring-config`에 연결하고 자동 sync,
+`monitoring-personal` 저장소를 Argo CD 애플리케이션 `monitoring-config`에 연결하고 자동 sync,
 prune, self-heal을 적용합니다.
 
 exporter, `ServiceMonitor`, alert/rule, Grafana datasource/dashboard ConfigMap의 소스 정본은
-`monitoring_personal`입니다. 변경 흐름은 `monitoring_personal`에서 Kustomize·테스트 검증과
+`monitoring-personal`입니다. 변경 흐름은 `monitoring-personal`에서 Kustomize·테스트 검증과
 commit/push → Argo CD의 새 revision `Synced/Healthy` → Kubernetes 리소스와 Prometheus 쿼리 →
 Grafana sidecar reload 및 실제 패널 확인입니다. Docker/Compose는 이 운영 경로에 사용하지 않습니다.
 
 시스템 레이어의 OpenClaw 에러 로그 수는 Monitoring 저장소의 기존 dispatcher exporter가
 `oracle-arm-2`의 `/home/ubuntu/.openclaw/logs`를 읽기 전용으로 집계합니다. 최근 24시간
 ERROR·FATAL 건수만 Prometheus로 수집하며, 원문을 전송하지 않습니다. 소스·배포·검증·복구 계약은
-[Monitoring DEPLOYMENT.md](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#openclaw-에러-로그-수)가 소유합니다.
+[Monitoring DEPLOYMENT.md](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#openclaw-에러-로그-수)가 소유합니다.
 
 
 ## cloud
@@ -126,7 +126,7 @@ Monitoring의 YACE ConfigMap이 5개 사용 리전의 S3 일간 저장량·객�
 AWS/Billing S3 예상 월 누적 요금을 수집합니다. 신규 유료 S3 요청 메트릭은 활성화하지 않습니다.
 OpenClaw 상세는 기존 exporter의 내부 JSON API를 Grafana Infinity 4.1.8 플러그인으로 읽습니다.
 플러그인 선언은 `modules/k3s-apps/monitoring.tf`이며 수집·패널·복구 정본은
-[Monitoring DEPLOYMENT.md](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md)입니다.
+[Monitoring DEPLOYMENT.md](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md)입니다.
 현재 운영의 다른 Helm 설정을 바꾸지 않도록 Grafana ConfigMap `plugins`에 해당 플러그인만
 추가했습니다. 운영 중인 Grafana에는 관리자 플러그인 설치 API로 즉시 로드하고 datasource를
 reload해 재시작 없이 반영했습니다. 이후 재시작과 Helm apply도 위 선언으로 동일 플러그인을 유지합니다.
@@ -139,10 +139,10 @@ Infinity 내부 datasource를 재사용합니다. 인증은 `monitoring/market-t
 주입합니다. 새 대시보드·외부 엔드포인트·플러그인은 만들지 않습니다. Kustomize·테스트 →
 Argo CD revision·exporter rollout → JSON/Grafana 실제 차트 순으로 검증합니다. 수집 주기·
 누락값·복구·2027-06-30 레거시 API 종료 대응은
-[Monitoring 운영 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#시장-검색-추이)이 정본입니다.
+[Monitoring 운영 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#시장-검색-추이)이 정본입니다.
 
 네이버 인증정보의 수집·표시 경계, 실제 누출 대조 범위와 남은 공통 보안 설정은
-[Monitoring 인증정보 보호 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#인증정보-보호와-점검-범위)을 따릅니다.
+[Monitoring 인증정보 보호 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#인증정보-보호와-점검-범위)을 따릅니다.
 
 ### 시계열 보관·기간 집계
 
@@ -150,7 +150,7 @@ Argo CD revision·exporter rollout → JSON/Grafana 실제 차트 순으로 검�
 장기 주간·월간 추이 보관을 제공하지 않으며 Pod 교체 전에 기존 기록 보존을 확인해야 합니다.
 PostHog의 완료 일간 7개·주간 4개·월간 2개는 과거 원천을 다시 조회한 집계이며, Prometheus에
 그 기간 전체가 보관됐다는 뜻은 아닙니다. 현재 패널의 집계 기간·미연결 항목·실제 검증 방법은
-[Monitoring 기간 수집 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#시계열-보관과-기간-집계)이 정본입니다.
+[Monitoring 기간 수집 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#시계열-보관과-기간-집계)이 정본입니다.
 2026-11-27 점검에서는 보관·스토리지·수집·대시보드 설정을 변경하지 않았습니다.
 
 ### 노드 헬스체크 표시
@@ -158,7 +158,7 @@ PostHog의 완료 일간 7개·주간 4개·월간 2개는 과거 원천을 다�
 시스템 레이어의 기존 6번 패널은 노드별 수집 상태 타일을 표시합니다. Monitoring의
 `layer-system.json`이 정본이며 기존 `monitoring-config` Argo CD와 Grafana sidecar로 반영합니다.
 노드 이름·정상/실패/미수집 판정과 데스크톱·모바일 검증 기준은
-[Monitoring 노드 헬스체크 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#노드-헬스체크-표시)을 따릅니다.
+[Monitoring 노드 헬스체크 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#노드-헬스체크-표시)을 따릅니다.
 Prometheus의 AMD 이전과 스토리지 확장은 사용자 요청으로 보류했습니다. 이 표시 변경은
 Helm·수집기·노드 배치·보관 기간을 바꾸지 않습니다.
 
@@ -169,7 +169,7 @@ Helm·수집기·노드 배치·보관 기간을 바꾸지 않습니다.
 비율과 표본 수로 함께 표시하고, 갱신된 동의를 받은 Policycock·Virtue 브라우저에만 30일
 익명 ID를 유지합니다. 앱 소스·정적 게시·철회·검증 경로는 각 사이트 README를 따릅니다.
 Grafana/collector의 소유 저장소는 Monitoring이며
-[PMF 계측 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#pmf-계측과-코호트)을 따릅니다.
+[PMF 계측 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#pmf-계측과-코호트)을 따릅니다.
 새 대시보드는 만들지 않고 Prometheus 보관·AMD 이전 보류를 유지합니다.
 
 ### Threads 계정 조회·반응
@@ -181,7 +181,7 @@ Grafana/collector의 소유 저장소는 Monitoring이며
 토큰이 없어 실제 수치는 미수집입니다. 사용자가 이미 연결한 Meta 앱의 인증을 재사용하며,
 Instagram 토큰으로 대체하지 않습니다.
 연결 권한·토큰 주입·실응답 검증·장애/누락 처리·복구와 실제 표시 규칙은
-[Monitoring Threads 운영 계약](https://github.com/shdkej/monitoring_personal/blob/master/docs/DEPLOYMENT.md#threads-조회와-반응)이 정본입니다.
+[Monitoring Threads 운영 계약](https://github.com/shdkej/monitoring-personal/blob/master/docs/DEPLOYMENT.md#threads-조회와-반응)이 정본입니다.
 Kustomize/테스트 → 기본 브랜치 push → Argo revision/rollout → 인증 상태 → 실제 Grafana 렌더
 순으로 확인하고, Threads 계정 로그인 후 다섯 지표를 원천과 대조해야 연결 완료입니다.
 Space Terraform·Prometheus 보관·OpenClaw 게시 크론은 변경하지 않습니다.

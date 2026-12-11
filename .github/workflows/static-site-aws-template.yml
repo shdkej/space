@@ -301,11 +301,28 @@ jobs:
             sync_options=()
             exclusions+=(--exclude "work-counts.json" --exclude "analytics-posthog.json" --exclude "analytics-ga4.json" --exclude "analytics-instagram.json")
           fi
+          long_cache_dirs=()
+          if [ "$DOMAIN_NAME" = "korea.minimalcollector.com" ]; then
+            # Store photos change rarely: browsers keep them 7 days, CloudFront
+            # 1 year (every deploy invalidates /* so the CDN never serves stale).
+            long_cache_dirs=(img og)
+            for dir in "${long_cache_dirs[@]}"; do
+              exclusions+=(--exclude "${dir}/*")
+            done
+          fi
           aws s3 sync "${{ matrix.build_dir }}/" \
             "s3://${{ steps.target.outputs.bucket }}" \
             "${sync_options[@]}" \
             "${exclusions[@]}" \
             --cache-control "public,max-age=60"
+          for dir in "${long_cache_dirs[@]}"; do
+            if [ -d "${{ matrix.build_dir }}/${dir}" ]; then
+              aws s3 sync "${{ matrix.build_dir }}/${dir}/" \
+                "s3://${{ steps.target.outputs.bucket }}/${dir}" \
+                --delete \
+                --cache-control "public,max-age=604800,s-maxage=31536000"
+            fi
+          done
 
       - name: Upload extensionless HTML routes
         shell: bash

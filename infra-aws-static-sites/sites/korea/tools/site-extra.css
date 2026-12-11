@@ -161,3 +161,30 @@ body.sub footer{padding-bottom:40px}
 .mfoot{border-top-color:rgba(255,255,255,.6)}
 .mfoot button{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.85)}
 @media(prefers-reduced-transparency:reduce){.card,.scrim .modal.glass,.scrim .modal.store.glass{background:#fff}}
+/* 인기 키워드 탐색 섹션 & 카테고리·키워드 랜딩 페이지 */
+.kwbar{margin:8px max(4vw,16px) 22px;padding:16px 18px;border-radius:16px}
+.kwbar h2{font-size:15px;margin:0 0 10px;letter-spacing:-.01em;color:var(--ink)}
+.kwlist{display:flex;flex-wrap:wrap;gap:7px}
+.kwlist a,.kwchips button{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.68);font-size:13px;font-weight:600;text-decoration:none;color:var(--ink);cursor:pointer;white-space:nowrap}
+.kwlist a:hover,.kwchips button:hover{background:#fff;border-color:rgba(0,0,0,.22)}
+.kwlist a span{font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.kwlist a.catlink{background:rgba(0,0,0,.06);border-color:transparent}
+.kwchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.kwchips button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.khead{margin:0 max(4vw,16px) 16px;padding:22px 24px;border-radius:16px;max-width:1080px;background:rgba(255,255,255,.76)}
+.khead h1{font-size:clamp(24px,3.6vw,34px);letter-spacing:-.02em;line-height:1.18;margin:0 0 8px}
+.khead p{margin:0;font-size:15px;color:var(--ink2);max-width:44em}
+.khead .kwlist{margin-top:14px}
+.kwrap{margin:0 max(4vw,16px) 24px;max-width:1080px}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.kgrid .card{display:flex;flex-direction:column}
+.kgrid .card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block}
+.stags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.stags a{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.72);font-size:12.5px;font-weight:600;text-decoration:none}
+.stags a:hover{background:#fff}
+@media(max-width:600px){
+  .kwbar{margin:6px 12px 18px;padding:14px}
+  .khead{margin:0 12px 14px;padding:18px}
+  .kwrap{margin:0 12px 20px}
+  .kgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+}

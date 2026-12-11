@@ -38,9 +38,11 @@ Space `main`에 `dist/` 변경을 푸시하면 정적 사이트 워크플로가 
   - `?qa=1`로 연 탭은 `traffic_kind: synthetic`으로 표시된다.
   - 키: 저장소의 `dist/analytics-config.js`는 빈 키(수집 꺼짐)다. 배포 워크플로의 “Configure Korea analytics” 단계가 `POSTHOG_MINIAPP_PROJECT_TOKEN` 시크릿으로 덮어쓴다.
 - SEO: `node tools/build-seo.mjs`가 `dist/data/stores.json`을 기준으로 다음을 다시 만든다(여러 번 실행해도 같음).
-  - 가게별 정적 페이지 `dist/s/<id>.html`(제목·설명·canonical·OG·`Store`/`BreadcrumbList` JSON-LD, 같은 품목 가게 6곳 링크)
-  - 홈 보드 미리 그리기(검색엔진과 JS 미실행 환경용, 로드 후 오늘의 순서로 다시 그림)와 홈 JSON-LD(`WebSite`, `ItemList`)
-  - `sitemap.xml`, `robots.txt`, `privacy.html`
+  - 카테고리별 정적 페이지 `dist/c/<cat>.html`(6개 품목, 제목·설명·canonical·OG·`CollectionPage`/`ItemList`/`BreadcrumbList` JSON-LD)
+  - 실측 검색량 기반 품목 키워드 정적 페이지 `dist/k/<slug>.html`(18개 국산 품목, 실제 입점 가게 매칭, `CollectionPage`/`ItemList`/`BreadcrumbList` JSON-LD)
+  - 가게별 정적 페이지 `dist/s/<id>.html`(매칭 품목 키워드 포함 제목·설명·canonical·OG·`Store`/`BreadcrumbList` JSON-LD, 같은 품목 가게 6곳 링크)
+  - 홈 보드·품목 키워드 탐색 링크 미리 그리기(검색엔진과 JS 미실행 환경용), 하단 검색 필터 패널 인기 국산 키워드 칩, 홈 JSON-LD(`WebSite` `alternateName` 포함, `CollectionPage`/`ItemList`)
+  - `sitemap.xml`(홈·카테고리·키워드·가게·개인정보 전체), `robots.txt`, `privacy.html`
   - 공용 스타일 `dist/assets/site.css` 끝에 `tools/site-extra.css`를 붙인다. 홈의 카드는 `/s/<id>.html` 링크이며 일반 클릭은 모달, 새 탭 열기는 가게 페이지로 간다.
   - 공유 이미지 `dist/og/home.jpg`(1200×630)는 홈 화면 캡처다.
 - 데이터를 다시 만들면 `build-data.mjs` 다음에 `build-seo.mjs`를 실행한다.

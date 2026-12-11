@@ -80,3 +80,11 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 ### 페이지별 수집과 Clef 동시 처리
 
 소스 `bd724020c3cd3bf601103a9dac8cb4c53627677c`는 첫 YouTube 페이지를 표시한 직후 다음 페이지 조회와 앞선 영상 판정을 병렬 실행합니다. 페이지 단위로 저장된 영상 ID와 다음 페이지 토큰을 함께 기록해 중단 뒤 이어갑니다. 기존 날짜 보드는 그대로 열 수 있습니다. 정상 배포 직전 복구 기준은 소스 `6b0e6e6f68ef490e990139a699bbdd0711a1d125`, revision 91, digest `sha256:b728b1b2195ff64b9631c256722b66488d5725533333edcb090dfbf0fc66db6d`입니다. 영구 볼륨을 보존하고 기존 SHA 복구 절차를 따릅니다.
+
+### 제작 선택 반영 (Clef 피드백)
+
+소스 `a7d521c1b7204564c031dfac821a24c8104191e0`(Red 통과)는 같은 검증된 Clef 계정·토큰 조합이 이전 60일 동안 **제작**으로 고른 영상과 비슷한 후보를 같은 적합도 그룹 안에서만 조금 앞에 둡니다. 기록은 기존 studio 볼륨의 `feedback-picks/<계정+토큰 해시>/`에 남고 추가 Clef 호출은 없습니다. 운영 전제는 Basic Auth 단일 사용자입니다(인증 항목 1개 확인). 사람 단위 인증이나 토큰 폐기 즉시 차단은 제공하지 않으므로, Basic Auth를 여러 사람이 쓰게 되면 배포 판단을 다시 해야 합니다.
+
+배포 직전 복구 기준은 소스 `bd724020c3cd3bf601103a9dac8cb4c53627677c`, revision 94, digest `sha256:df8d6a15da7ccd3330b4ef8352fb4ea1ce1c1747bae3f7d5adb51ce2d88a87e0`입니다. 되돌릴 때는 `kubectl set image deploy/reel-room app=ghcr.io/shdkej/video-automation@sha256:df8d6a15da7ccd3330b4ef8352fb4ea1ce1c1747bae3f7d5adb51ce2d88a87e0`로 digest를 고정하고, 이 manifest의 image도 같은 소스로 되돌려 커밋합니다. 영구 볼륨과 `feedback-picks/`는 지우지 않습니다(이전 버전은 읽지 않음).
+
+토큰 폐기 대응: Cloudflare에서 토큰을 먼저 폐기한 뒤, 사용자가 자기 PC에서 `sha256("reel-room/clef/" + 계정ID 소문자 + "\n" + 토큰)`을 계산해 해시만 전달하면 해당 `feedback-picks/<해시>/verified.json`을 지워(또는 폴더를 격리해) 그 조합의 기록 읽기·쓰기를 끕니다. 순서가 바뀌면 살아 있는 토큰이 다음 Clef 호출에서 표시를 다시 만듭니다. 토큰 원문을 모르면 모든 `verified.json`을 지우는 것 외에는 특정할 수 없습니다. 노드 파일 삭제는 별도 승인 후 진행합니다. 쓰기 실패는 화면에 표시되지 않고 Pod 로그의 `Could not record Clef feedback` 경고로만 보입니다.

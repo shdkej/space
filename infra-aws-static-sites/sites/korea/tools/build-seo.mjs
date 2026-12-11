@@ -191,6 +191,9 @@ for (const k of activeKeywords) {
 
 // 1) 홈 화면: 인라인 스타일을 공용 CSS로 옮기고, 보드·키워드 링크를 미리 그리고, JSON-LD를 넣는다
 let home = fs.readFileSync(path.join(DIST, "index.html"), "utf8");
+// 제목·설명·h1의 가게 수를 실제 수로 맞춘다
+home = home.replace(/<head>[\s\S]*?<\/head>/, (h) => h.replace(/가게 \d+곳/g, `가게 ${stores.length}곳`))
+  .replace(/(<h1 class="sr">[^<]*?가게 )\d+(곳)/, `$1${stores.length}$2`);
 const styleMatch = home.match(/<style>\n([\s\S]*?)<\/style>\n/);
 const cssPath = path.join(DIST, "assets/site.css");
 if (styleMatch) { fs.writeFileSync(cssPath, styleMatch[1]); home = home.replace(styleMatch[0], ""); }
@@ -222,8 +225,8 @@ home = home.replace(/<!--seo:jsonld-->[\s\S]*?<!--\/seo:jsonld-->/, `<!--seo:jso
     { "@type": "WebSite", "@id": BASE + "/#site", url: BASE + "/", name: "국산 어디있어",
       alternateName: ["국산 어디갔어", "국산 가게 모음", "국산 제품 디렉터리"],
       inLanguage: "ko-KR",
-      description: "국산 참기름·들기름·고춧가루·김치·수건·양말·수저세트·국내제작 소파 등 국내 제조 가게 225곳 디렉터리" },
-    { "@type": "CollectionPage", "@id": BASE + "/#page", url: BASE + "/", name: "국산 어디있어 · 국산·국내제작 가게 225곳 모음", isPartOf: { "@id": BASE + "/#site" },
+      description: `국산 참기름·들기름·고춧가루·김치·수건·양말·수저세트·국내제작 소파 등 국내 제조 가게 ${stores.length}곳 디렉터리` },
+    { "@type": "CollectionPage", "@id": BASE + "/#page", url: BASE + "/", name: `국산 어디있어 · 국산·국내제작 가게 ${stores.length}곳 모음`, isPartOf: { "@id": BASE + "/#site" },
       mainEntity: { "@type": "ItemList", numberOfItems: stores.length,
         itemListElement: stores.map((s, i) => ({ "@type": "ListItem", position: i + 1, url: `${BASE}/s/${s.id}.html`, name: "@" + s.handle })) } },
   ] })}<!--/seo:jsonld-->`);

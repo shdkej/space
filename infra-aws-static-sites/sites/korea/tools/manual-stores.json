@@ -1,0 +1,18 @@
+{
+  "_note": "쓰레드 원글 댓글 밖에서 사용자 요청으로 직접 추가한 가게. build-data.mjs를 다시 돌리면 이 목록을 stores.json에 다시 붙여야 한다.",
+  "stores": [
+    {
+      "id": "euphro_lab",
+      "handle": "euphro_lab",
+      "cat": "baby",
+      "text": "우리 애기는 머리가 커서\n옷 입을 때마다 울었어.\n기저귀 떼고 팬티 입을 때는\n앞뒤를 몰라서 매번 거꾸로 입고.\n매일 묻더라. \"엄마, 어디가 앞이예요?\"\n나 디자이너 출신 엄마거든.\n그래서 직접 만들었어. 2년 걸렸어.\n✔ 머리 안 끼는 목 구조\n✔ 앞뒤가 바로 보이는 팬티\n✔ 태그·고무줄 자극 없이 엄청 부드럽게\n✔ 원단부터 봉제까지 국내생산\n\"엄마, 나 혼자 입었어!\"\n이 말 들으면 아침이 달라져.\n3~6세 / 선물 박스에 담아 보내줄게 🎁",
+      "likes": 7,
+      "date": "2026-12-10",
+      "posts": ["https://www.threads.com/@euphro_lab/post/Dgu-AmNIH_d"],
+      "thumb": "img/euphro_lab-t.webp",
+      "imgs": ["img/euphro_lab-0.webp"],
+      "video": false,
+      "added": "2026-12-11"
+    }
+  ]
+}

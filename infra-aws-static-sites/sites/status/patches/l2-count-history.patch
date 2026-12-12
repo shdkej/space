@@ -1,0 +1,97 @@
+diff --git a/collector/collector.py b/collector/collector.py
+--- a/collector/collector.py
++++ b/collector/collector.py
+@@ -35,7 +35,8 @@ def record_timeseries(cfg, snapshot, current_payload, now=None):
+     retention_days = int(settings.get("retention_days", 31))
+     cutoff = timestamp - retention_days * 86400
+     # Retire duplicated monitoring samples while preserving System/Agents history.
+-    allowed = {"system.layer.l1", "system.layer.l2", "system.layer.l3", "system.layer.l4", "system.flow", "agents.status"}
++    allowed = {"system.layer.l1", "system.layer.l2", "system.layer.l3", "system.layer.l4", "system.flow", "agents.status",
++               "system.l2.counts"}
+     history["metrics"] = {key: value for key, value in history["metrics"].items() if key in allowed}
+     history.pop("prometheusBackfillComplete", None)
+     history.pop("prometheusBackfilled", None)
+@@ -69,6 +70,24 @@ def record_timeseries(cfg, snapshot, current_payload, now=None):
+         state = STATE_VALUE.get(agent.get("state"))
+         append("agents.status", agent.get("name") or "에이전트", state, "state", "상태")
+ 
++    # L2 work counts reuse this run's observations; a failed source records a gap, not zero.
++    work = snapshot.get("work_counts") or {}
++    sources = {"notion": work.get("notion") or {}, "linear": work.get("linear") or {},
++               "knowledge": snapshot.get("knowledge_source") or {}}
++
++    def observed(source, key):
++        data = sources[source]
++        value = data.get(key)
++        valid = data.get("status") == "ok" and isinstance(value, int) and not isinstance(value, bool) and value >= 0
++        return value if valid else None
++
++    for name, source, key in (("Notion 전체", "notion", "total"),
++                              ("Notion 플랫폼 미지정", "notion", "withoutPlatform"),
++                              ("Linear 백로그", "linear", "backlog"),
++                              ("KL source 추가 · 24시간", "knowledge", "added24h"),
++                              ("KL source 추가 · 7일", "knowledge", "added7d")):
++        append("system.l2.counts", name, observed(source, key), "numeric", "건")
++
+     for entry in history["metrics"].values():
+         for series in entry.get("series", []):
+             series["points"] = [point for point in series.get("points", []) if point[0] >= cutoff]
+diff --git a/collector/tests/test_l2_count_history.py b/collector/tests/test_l2_count_history.py
+new file mode 100644
+--- /dev/null
++++ b/collector/tests/test_l2_count_history.py
+@@ -0,0 +1,54 @@
++import datetime as dt
++import json
++from pathlib import Path
++import tempfile
++import unittest
++
++import collector
++
++
++class L2CountHistoryTests(unittest.TestCase):
++    def record(self, snapshot, existing=None, now=None):
++        now = now or dt.datetime(2026, 12, 12, 13, tzinfo=dt.timezone.utc)
++        with tempfile.TemporaryDirectory() as directory:
++            path = Path(directory) / "history.json"
++            if existing is not None:
++                path.write_text(json.dumps(existing))
++            collector.record_timeseries({"timeseries": {"local_path": str(path)}}, snapshot, {}, now=now)
++            return json.loads(path.read_text())
++
++    def series(self, result):
++        return {row["name"]: row["points"] for row in result["metrics"]["system.l2.counts"]["series"]}
++
++    def test_successful_counts_including_zero_are_recorded(self):
++        snapshot = {"work_counts": {"notion": {"total": 231, "withoutPlatform": 6, "status": "ok"},
++                                    "linear": {"backlog": 0, "status": "ok"}},
++                    "knowledge_source": {"added24h": 19, "added7d": 40, "status": "ok"}}
++        result = self.record(snapshot)
++        entry = result["metrics"]["system.l2.counts"]
++        self.assertEqual((entry["kind"], entry["unit"]), ("numeric", "건"))
++        values = {name: points[0][1] for name, points in self.series(result).items()}
++        self.assertEqual(values, {"Notion 전체": 231.0, "Notion 플랫폼 미지정": 6.0, "Linear 백로그": 0.0,
++                                  "KL source 추가 · 24시간": 19.0, "KL source 추가 · 7일": 40.0})
++
++    def test_unavailable_or_invalid_sources_leave_gaps(self):
++        snapshot = {"work_counts": {"notion": {"status": "unavailable"},
++                                    "linear": {"backlog": True, "status": "ok"}},
++                    "knowledge_source": {"added24h": -1, "added7d": "4", "status": "ok"}}
++        values = {name: points[0][1] for name, points in self.series(self.record(snapshot)).items()}
++        self.assertEqual(set(values.values()), {None})
++        self.assertEqual(len(values), 5)
++
++    def test_history_is_kept_across_runs_and_pruned_by_retention(self):
++        now = dt.datetime(2026, 12, 12, 13, tzinfo=dt.timezone.utc)
++        stamp = int(now.timestamp())
++        old = stamp - 32 * 86400
++        existing = {"metrics": {"system.l2.counts": {"kind": "numeric", "unit": "건", "series": [
++            {"name": "Linear 백로그", "points": [[old, 3], [stamp - 600, 2]]}]}}}
++        snapshot = {"work_counts": {"linear": {"backlog": 1, "status": "ok"}}}
++        points = self.series(self.record(snapshot, existing, now))["Linear 백로그"]
++        self.assertEqual(points, [[stamp - 600, 2], [stamp, 1.0]])
++
++
++if __name__ == "__main__":
++    unittest.main()

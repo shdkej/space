@@ -299,7 +299,7 @@ jobs:
           fi
           if [ "$DOMAIN_NAME" = "status.aws.shdkej.com" ]; then
             sync_options=()
-            exclusions+=(--exclude "work-counts.json" --exclude "analytics-posthog.json" --exclude "analytics-ga4.json" --exclude "analytics-instagram.json")
+            exclusions+=(--exclude "work-counts.json")
           fi
           long_cache_dirs=()
           if [ "$DOMAIN_NAME" = "korea.minimalcollector.com" ]; then

@@ -2,7 +2,11 @@
 
 웹 소스, 테스트, 디자인 문서는 [Status 대시보드 저장소](https://github.com/shdkej/status-dashboard)에 있습니다. Space는 `release.json`에 고정한 웹 릴리스를 `status.aws.shdkej.com`에 배포합니다. 릴리스 승격·재배포·롤백은 [정적 사이트 배포 문서](../../README.md)를 따릅니다.
 
-`status.json`은 이 저장소의 사이트 레지스트리에서 생성합니다. 기존 `system-dashboard` 수집기 서브모듈과 `scripts/`의 분석 피드·Argo CD 연결은 각 런타임 게시 경로를 사용합니다. 수집기 복구 자료는 `patches/`에 있습니다.
+`status.json`은 이 저장소의 사이트 레지스트리에서 생성합니다. 기존 `system-dashboard` 수집기 서브모듈은 자체 런타임 게시 경로를 사용합니다. `scripts/`에는 SAM-PC 예약 작업과 수동 원천 점검용 analytics 수집 스크립트만 남아 있습니다.
+
+### 공개 분석 피드 경로 제거 — 2026-12-12
+
+Status와 Metrics 모두 공개 분석 피드를 쓰지 않아 사용자 요청으로 아래를 제거했습니다. Space `Publish k3s analytics feeds` 워크플로와 `publish-public.py`, Argo CD 앱 `public-analytics`, `monitoring` 네임스페이스의 CronJob `public-analytics`와 피드 서버(Deployment·Service·Ingress `public-analytics-feeds`, PVC, ConfigMap), `metrics.oracle.shdkej.com/public-analytics/` 경로, S3 `static-status-aws-shdkej-com`의 `analytics-{posthog,ga4,instagram}.json`이 대상입니다. 정적 배포의 해당 파일 보존 예외도 뺐습니다. 복구 자료는 운영 호스트의 `~/.local/state/space-backups/public-analytics-20261212/`(S3·피드 JSON, k8s 리소스 YAML)와 제거 커밋 revert입니다. Grafana exporter의 GA4 직접 조회, SAM-PC의 `@every.policy` 전달, 고객 문의 exporter는 이 경로와 별개라 유지합니다. 수집기 복구 자료는 `patches/`에 있습니다.
 
 ### Office 전략 카드: 미니멀모음 핵심 가치
 

@@ -77,3 +77,7 @@ Grafana 수집용 8787 포트는 내부 Service와 NetworkPolicy로 monitoring�
 2026-11-27 운영 검증에서 앱 `bbe3c1e` (Actions `45911991360`), Space 매니페스트 `9d8b372`, 모니터링 `a74b7c6`을 확인했습니다. 앱 rollout revision 10과 HTTPS health가 일치했고 배포 전후 저장된 지도·버전의 해시가 같았습니다. Prometheus와 인증된 Grafana ‘내 지표 지도’ 표에서 운영 지표 한 칸의 집계 기간, 실제 0, 단위, 원천 측정 시각을 대조했습니다. 운영 지도의 집계 기간은 유지하고, 기간 변경·미측정·계정 격리는 임시 SQLite로 검증했습니다. monitoring-config는 Synced/Healthy였고 agent-metrics에는 기존 Argo 비교 오류가 있어 저장소에 게시한 매니페스트를 직접 적용했습니다.
 
 부모 `/root`와 임시 역할 `/root/planner`, `/root/developer`, `/root/marketer`, `/root/operator`가 참여했습니다. 기획의 현재 정의·실제 0 기준, 개발의 읽기 전용 계정별 조회, 고객 관점의 미측정 행·원천 시각, 운영의 전용 포트·Prometheus 접근 범위를 대조해 구현했습니다. 네 역할 종료 후 부모가 배포와 실제 표 렌더를 확인했습니다.
+
+### 분석 원천 내부 전환 — 2026-12-12
+
+Status S3 분석 피드(`status.aws.shdkej.com/analytics-*.json`)와 k3s `public-analytics` 경로를 제거하면서, Metrics가 같은 형식의 피드를 클러스터 내부 `posthog-exporter.monitoring.svc:9101/analytics-{posthog,ga4,instagram}.json`에서 읽도록 바꿨습니다. source `0422f7f596ae4321908cd4f65ae7e86fd012cfb9`, Actions `48967699166`의 이미지를 가져와 Space manifest `9b6b786`로 배포했습니다(직전 이미지 `3d638eb`). 롤아웃 Ready, 외부 `/api/health` revision 일치, 운영 Pod에서 고객실 ‘유입 확인’(Instagram 조회수) 관측 `ok`·393회·당일 관측 시각을 확인했습니다. GA4 달력(일·주·월) 집계는 exporter 피드에 없어 선택 시 원천 없음으로 표시됩니다. 브라우저 화면은 이번에 확인하지 않았습니다.

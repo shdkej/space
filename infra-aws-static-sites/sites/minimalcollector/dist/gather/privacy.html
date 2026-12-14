@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gather 개인정보 처리방침 · Privacy Policy</title>
+  <style>
+    :root {
+      --paper: #fffdf8;
+      --ink: #292621;
+      --muted: #665f55;
+      --line: #e4ddd1;
+      --accent: #3d6b59;
+    }
+    * { box-sizing: border-box; }
+    body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.75 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    .nav {
+      display: flex;
+      gap: 16px;
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    h1 {
+      font: 600 28px/1.3 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+      margin: 0 0 6px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 32px 0 10px;
+      color: var(--ink);
+    }
+    p, li { margin: 8px 0; }
+    ul { padding-left: 20px; }
+    .box {
+      background: #f6f2ea;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin: 20px 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 44px 0;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a href="/gather/support.html">지원 및 문의 (Support)</a>
+      <span>·</span>
+      <a href="#english">English Version</a>
+    </div>
+    <h1>Gather 개인정보 처리방침</h1>
+    <p class="meta">시행일: 2026년 12월 14일 · 운영자: Minimal Collector (Seongho Noh)</p>
+  </header>
+
+  <div class="box">
+    <strong>핵심 요약:</strong> Gather는 별도의 회원 가입이나 운영자 서버를 두지 않습니다. 사용자가 기록한 수면·운동·소비·식사·에너지·사진 정리 데이터는 <strong>사용자의 기기 내부</strong>와 사용자가 로그인한 <strong>개인 Apple iCloud(CloudKit 비공개 데이터베이스)</strong>에만 보관되며, 개발자는 사용자의 개인 데이터를 열람·수집·판매하지 않습니다.
+  </div>
+
+  <h2>1. 접근하는 기기 데이터와 사용 목적</h2>
+  <ul>
+    <li><strong>Apple 건강 (HealthKit):</strong> 수면 시간, 걸음수, 운동 시간, 심박변이도(HRV), 안정시 심박수, 햇빛 노출 시간을 읽기 전용으로 조회해 일일 요약 및 주간·월간 회고를 제공합니다. Apple 건강 데이터는 광고·마케팅·데이터 브로커에 절대 제공되지 않으며 제3자 서버로 전송되지 않습니다.</li>
+    <li><strong>스크린타임 (FamilyControls / DeviceActivity / ManagedSettings):</strong> 사용자가 선택한 앱·카테고리의 일일 사용 시간 누적 및 집중 차단 기능을 기기 내부에서만 실행합니다.</li>
+    <li><strong>사진 보관함 (PhotoKit):</strong> 오늘/최근 사진 정리, 즐겨찾기 표시, 사용자 확인 후 일괄 삭제를 수행합니다. ‘대표 픽’으로 지정한 사진에 한해 기기 간 회고 표시용 저용량 썸네일이 개인 iCloud에 동기화됩니다.</li>
+    <li><strong>캘린더 (EventKit):</strong> 일일 일정 개수와 소요 시간만 기기 내부에서 집계합니다. 일정 제목·참석자 등 상세 내용은 외부로 전송하지 않습니다.</li>
+    <li><strong>위치 정보 (CoreLocation):</strong> 앱 사용 중 현재 위치의 대략적 좌표(위도·경도)만 무료 공개 날씨 API(Open-Meteo)에 익명으로 조회해 일별 기온과 비·눈 여부를 가져옵니다. 위치 이력을 개발자 서버에 저장하지 않습니다.</li>
+    <li><strong>사용자 직접 입력 데이터:</strong> 에너지 점수, 식사, 소비 내역, 실천 목표, 단축어를 통해 추가된 소비/앱 실행 기록은 기기 내 SwiftData 및 개인 iCloud 비공개 영역에만 저장됩니다.</li>
+  </ul>
+
+  <h2>2. AI 회고 기능 및 외부 API 키(선택)</h2>
+  <ul>
+    <li>기본적으로 Apple 온디바이스 AI(FoundationModels) 또는 기기 내 자동 분석 엔진이 오프라인으로 회고를 생성합니다.</li>
+    <li>사용자가 설정에서 직접 <strong>OpenAI 또는 Google Gemini API 키</strong>를 입력한 경우에 한해, 해당 키는 기기 내 iOS Keychain에만 암호화 저장되며 회고 생성 시 요약된 생활 통계가 사용자가 선택한 AI 제공자(OpenAI 또는 Google)로 직접 전송됩니다. 개발자 서버를 경유하지 않습니다.</li>
+  </ul>
+
+  <h2>3. 데이터 보관·삭제 및 이용자 권리</h2>
+  <ul>
+    <li>모든 기록은 앱 내 스와이프 삭제, API 키 삭제, 앱 삭제 또는 iOS iCloud 저장 공간 관리를 통해 언제든지 직접 삭제할 수 있습니다.</li>
+    <li>Gather는 제3자 광고 SDK나 행동 추적 도구를 포함하지 않습니다.</li>
+  </ul>
+
+  <h2>4. 문의처</h2>
+  <p>개인정보 처리와 관련한 문의는 <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a>으로 연락해 주세요.</p>
+
+  <hr id="english">
+
+  <h1>Gather Privacy Policy</h1>
+  <p class="meta">Effective Date: December 14, 2026 · Developer: Minimal Collector (Seongho Noh)</p>
+
+  <div class="box">
+    <strong>Summary:</strong> Gather requires no account registration and runs no developer backend servers. All personal logs stay exclusively on your device and in your private Apple iCloud (CloudKit Private Database). We do not collect, sell, or share your personal data.
+  </div>
+
+  <h2>1. Data Accessed &amp; Purpose</h2>
+  <ul>
+    <li><strong>Apple Health (HealthKit):</strong> Read-only access to sleep, steps, exercise minutes, HRV, resting heart rate, and time in daylight strictly for personal daily summaries and weekly/monthly retrospectives. HealthKit data is never used for advertising, marketing, or shared with third parties.</li>
+    <li><strong>Screen Time (FamilyControls / DeviceActivity / ManagedSettings):</strong> Runs locally on your device to track daily thresholds and apply user-configured app shields.</li>
+    <li><strong>Photos (PhotoKit):</strong> Used for on-device photo cleanup, favoriting, and user-confirmed deletion. Low-resolution thumbnails of user-selected highlight picks sync only via your private iCloud container.</li>
+    <li><strong>Calendar (EventKit):</strong> Computes daily event count and busy duration locally on-device.</li>
+    <li><strong>Location (CoreLocation):</strong> While in use, approximate coordinates are sent anonymously to the Open-Meteo API solely to fetch daily temperature and precipitation.</li>
+    <li><strong>User Entries:</strong> Energy ratings, meals, expenses, action goals, and Shortcuts entries are stored in on-device SwiftData and your private iCloud database.</li>
+  </ul>
+
+  <h2>2. AI Retrospective &amp; Optional BYOK API Keys</h2>
+  <p>By default, retrospectives run locally using Apple on-device Foundation Models or the built-in statistical engine. Only if you manually add your own OpenAI or Google Gemini API key in Settings (stored encrypted in your device's iOS Keychain, never synced to developer servers), your summarized period metrics are sent directly from your device to your chosen AI provider to generate text.</p>
+
+  <h2>3. Data Deletion &amp; Contact</h2>
+  <p>You can delete any entry inside Gather, delete saved API keys in Settings, or remove all synced data via iOS iCloud settings at any time. Gather contains no third-party ad networks or tracking SDKs.</p>
+  <p>Contact: <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a></p>
+</body>
+</html>

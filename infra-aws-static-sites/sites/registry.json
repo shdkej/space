@@ -73,15 +73,6 @@
       "spa_fallback": false
     },
     {
-      "app": "infinity",
-      "name": "Infinity",
-      "domain_name": "infinity.aws.shdkej.com",
-      "kind": "dashboard",
-      "detail": "Intent dashboard for Infinity work queue and archive state",
-      "deployment_name": "infinity dashboard",
-      "spa_fallback": true
-    },
-    {
       "app": "virtue",
       "name": "Virtue",
       "domain_name": "virtue.aws.shdkej.com",

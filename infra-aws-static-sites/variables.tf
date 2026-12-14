@@ -54,21 +54,6 @@ variable "app_feedback_allowed_origins" {
   ]
 }
 
-variable "infinity_action_allowed_origins" {
-  description = "Allowed browser origins for the Infinity dashboard action Lambda Function URL."
-  type        = list(string)
-  default = [
-    "https://infinity.aws.shdkej.com",
-    "http://localhost:8000",
-  ]
-}
-
-variable "infinity_action_token_sha256" {
-  description = "SHA-256 hash of the shared key required for Infinity dashboard actions."
-  type        = string
-  sensitive   = true
-}
-
 variable "launch_timeline_x_bearer_token" {
   description = "Optional X API v2 Bearer Token. When set, Launch Timeline uses paginated user timeline API calls before HTML fallback."
   type        = string

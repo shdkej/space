@@ -293,7 +293,7 @@ jobs:
             exclusions+=(--exclude "tools/image-converter/" --exclude "tools/image-converter/*")
           fi
           sync_options=(--delete)
-          if [ "$DOMAIN_NAME" = "infinity.aws.shdkej.com" ] || [ "$DOMAIN_NAME" = "minimalcollector.com" ]; then
+          if [ "$DOMAIN_NAME" = "minimalcollector.com" ]; then
             # Preserve runtime-published or site-external objects.
             sync_options=()
           fi

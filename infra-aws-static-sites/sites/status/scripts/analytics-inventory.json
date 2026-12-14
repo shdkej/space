@@ -4,8 +4,7 @@
     "afzma": "523848883",
     "policycock": "565383231",
     "Virtue": "566078860",
-    "miniapp-image-tools": "566086976",
-    "Infinity": "566021124"
+    "miniapp-image-tools": "566086976"
   },
   "posthog": {
     "policycock": {
@@ -15,11 +14,6 @@
     "miniapp-image-tools": {
       "project": "424014",
       "app_id": "miniapp-image-tools"
-    },
-    "Infinity": {
-      "project": "424014",
-      "app_id": "infinity",
-      "host": "infinity.aws.shdkej.com"
     },
     "blog": {
       "project": "424014",

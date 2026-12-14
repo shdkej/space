@@ -109,7 +109,7 @@ SITE_URL=http://127.0.0.1:4173 npm run test:scene
 
 3D 화면은 정책 발견과 선택을 돕는 표현입니다. 원본 영상의 전체 제작 과정·실제 사용 기술, 사용자 최종 미적 만족, 정책의 현재 효력과 고객 행동 성과는 검증되지 않았습니다. 저사양·WebGL 미지원 환경은 HTML 목록으로 이용하고, 모바일 실기기 성능은 후속 측정이 필요합니다. 외부 기관 페이지의 장애·차단·주소 변경도 별도입니다.
 
-프로젝트 방향·고객 검증 계획은 `/home/ubuntu/workspace/projects/policycock/docs/policy-map-plan.md`, 사용자 피드백 정본은 Knowledge Lab `source/openclaw-system/data/policycock-brief.md`를 따릅니다.
+프로젝트 방향·고객 검증 계획은 `/home/ubuntu/workspace/projects/policycock/docs/policy-map-plan.md`, 사용자 피드백 정본은 Knowledge Lab `source/openclaw-system/docs/projects/POLICYCOCK_BRIEF.md`를 따릅니다.
 
 ## 사례 열람과 정책알리미 신청
 

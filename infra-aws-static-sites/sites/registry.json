@@ -146,6 +146,15 @@
       "detail": "국회·광역의회와 정치인 정책을 탐색하고 관심 정책을 브라우저에 저장하는 지도",
       "deployment_name": "모두의정책 정책 지도",
       "spa_fallback": false
+    },
+    {
+      "app": "sns",
+      "name": "소재 서랍",
+      "domain_name": "sns.aws.shdkej.com",
+      "kind": "archive",
+      "detail": "Notion 소셜 미디어 콘텐츠의 Threads·Instagram 링크를 임베드와 메타데이터로 탐색하는 소재 찾기 보드",
+      "deployment_name": "sns idea finder",
+      "spa_fallback": false
     }
   ],
   "agents": [

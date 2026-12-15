@@ -34,11 +34,18 @@ terraform plan
 terraform apply
 ```
 
-The AWS provider constraint is 6.x, matching the existing state and the
-6.72.0 provider used on 2026-11-14. Do not initialize this state with 5.x:
-it cannot decode the newer state attributes. The canonical local state is
-`/home/ubuntu/workspace/space/infra-aws-static-sites/terraform.tfstate`;
-isolated checkouts must explicitly use it after initialization.
+The AWS provider constraint is 6.x (`6.73.0` locked) and Terraform requires
+`>= 1.10.0` (verified on `1.17.3`). Do not initialize this state with 5.x:
+it cannot decode the newer state attributes. The canonical state is stored
+in the versioned, encrypted S3 backend:
+
+- Bucket: `shdkej-personal-state.shdkej.com` (`eu-central-1`, versioning enabled, AES256, public access blocked)
+- Key: `space/infra-aws-static-sites/terraform.tfstate`
+- Locking: native S3 lockfile (`use_lockfile = true`)
+
+On another PC, pull this repository, install Terraform `>= 1.10.0`, and run
+`terraform init` (or `terraform init -reconfigure` if an old local state exists)
+to sync against the shared S3 state.
 
 Review every planned change before applying. On 2026-11-14, even a new-app
 target plan included deletion of the legacy `image-annotator` resources
@@ -193,6 +200,5 @@ retention/deletion mechanism and a launch-send-and-delete path are ready.
 SES and DynamoDB cannot guarantee exactly-once owner notification together:
 uncertain sends stay claimed for manual reconciliation rather than automatic
 retries. Before any AWS apply, verify the canonical state and private vars,
-obtain a least-privilege role, inspect the **whole** plan for out-of-scope
-changes and removals, and review on-demand DynamoDB and SES costs. No root
-credential is an approved deployment path.
+inspect the **whole** plan for out-of-scope changes and removals, and review
+on-demand DynamoDB and SES costs.

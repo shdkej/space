@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>소재 서랍 · Notion SNS 소재 찾기</title>
+  <meta name="description" content="Notion 소셜 미디어 콘텐츠의 Threads·Instagram 링크를 임베드 원문과 제목·내용·요약·특징·카테고리로 한 화면에서 탐색하는 소재 찾기 보드.">
+  <meta name="theme-color" content="#F6F4EF">
+  <link rel="canonical" href="https://sns.aws.shdkej.com/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Main Area: 2-Column Content Grid -->
+    <main class="workspace" id="main">
+      <header class="workspace-bar">
+        <div class="workspace-title-group">
+          <div class="mobile-brand">
+            <svg class="brand-mark" width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="6" fill="#F6F4EF" stroke="#181715" stroke-width="1.6"/>
+              <rect x="6" y="7" width="9" height="18" rx="1.5" fill="#C84B31"/>
+              <path d="M18 9H26M18 13.5H26M18 18H24M18 22.5H22.5" stroke="#181715" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <h1 class="workspace-h1">소재 서랍</h1>
+          </div>
+          <p class="workspace-summary" id="resultSummary" aria-live="polite">불러오는 중...</p>
+        </div>
+
+        <div class="workspace-controls">
+          <div class="active-chips" id="activeChips" aria-label="적용된 필터"></div>
+
+          <div class="control-group">
+            <label class="sr-only" for="sortSelect">정렬</label>
+            <select id="sortSelect" class="select-control" aria-label="정렬 기준">
+              <option value="newest">최신 저장순</option>
+              <option value="oldest">오래된순</option>
+              <option value="starred">찜한 소재 우선</option>
+              <option value="platform">플랫폼별</option>
+            </select>
+
+            <div class="segmented" role="group" aria-label="열 개수 전환">
+              <button type="button" class="seg-btn is-active" data-cols="2" aria-pressed="true" title="2열 보드">2열</button>
+              <button type="button" class="seg-btn" data-cols="1" aria-pressed="false" title="1열 넓게">1열</button>
+            </div>
+
+            <button type="button" class="mobile-filter-btn" id="openSidebarBtn" aria-expanded="false" aria-controls="sidebar">
+              사이드바
+              <span class="filter-dot" id="mobileFilterCount" hidden>0</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section class="board-wrap" aria-label="소재 카드 목록">
+        <div class="card-grid" id="cardGrid" data-cols="2"></div>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <p class="empty-title">조건에 맞는 소재가 없습니다.</p>
+          <p class="empty-desc">검색어나 카테고리·플랫폼 필터를 완화해 보세요.</p>
+          <button type="button" class="btn-outline" id="emptyResetBtn">필터 초기화</button>
+        </div>
+
+        <div class="error-state" id="errorState" hidden>
+          <p class="empty-title">소재 데이터를 불러오지 못했습니다.</p>
+          <p class="empty-desc" id="errorDetail">네트워크 상태를 확인한 뒤 다시 시도해 주세요.</p>
+          <button type="button" class="btn-outline" id="retryBtn">다시 불러오기</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Sidebar (사이드바) -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+    <aside class="sidebar" id="sidebar" aria-label="사이드바 필터 및 도구">
+      <div class="sidebar-inner">
+        <div class="sidebar-head">
+          <div class="brand-lockup">
+            <div>
+              <p class="brand-name">사이드바</p>
+              <p class="brand-sub" id="sidebarSub">Notion 소셜 미디어 콘텐츠</p>
+            </div>
+          </div>
+          <button type="button" class="icon-close-btn" id="closeSidebarBtn" aria-label="사이드바 닫기">닫기</button>
+        </div>
+
+        <!-- Search -->
+        <div class="side-section">
+          <label class="side-label" for="searchInput">소재 검색</label>
+          <div class="search-box">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <input
+              id="searchInput"
+              type="search"
+              class="search-input"
+              placeholder="제목·내용·요약·특징·계정 (/)"
+              autocomplete="off"
+            >
+            <button type="button" class="search-clear" id="searchClearBtn" aria-label="검색어 지우기" hidden>×</button>
+          </div>
+        </div>
+
+        <!-- Platform Filter -->
+        <div class="side-section">
+          <div class="side-head-row">
+            <span class="side-label">플랫폼</span>
+          </div>
+          <div class="filter-list" id="platformFilters" role="group" aria-label="플랫폼 필터"></div>
+        </div>
+
+        <!-- Category Filter -->
+        <div class="side-section">
+          <div class="side-head-row">
+            <span class="side-label">카테고리</span>
+          </div>
+          <div class="filter-list" id="categoryFilters" role="group" aria-label="카테고리 필터"></div>
+        </div>
+
+        <!-- Format Filter -->
+        <div class="side-section">
+          <div class="side-head-row">
+            <span class="side-label">형식</span>
+          </div>
+          <div class="chip-grid" id="formatFilters" role="group" aria-label="형식 필터"></div>
+        </div>
+
+        <!-- Quick Toggles -->
+        <div class="side-section">
+          <div class="side-head-row">
+            <span class="side-label">보기 조건</span>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="starredOnlyToggle">
+            <span class="toggle-text">찜한 소재만 보기</span>
+            <span class="count-num" id="starredCount">0</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="embedOnlyToggle">
+            <span class="toggle-text">임베드 가능만 보기</span>
+            <span class="count-num" id="embedCount">0</span>
+          </label>
+        </div>
+
+        <!-- Shortlist Drawer Export -->
+        <div class="side-section shortlist-box">
+          <div class="side-head-row">
+            <span class="side-label">찜한 소재 내보내기</span>
+            <span class="count-num" id="shortlistTotal">0건</span>
+          </div>
+          <p class="side-hint">카드에서 찜한 소재와 내 메모를 마크다운으로 복사해 기획 문서에 바로 붙여 넣습니다.</p>
+          <div class="side-actions">
+            <button type="button" class="btn-primary" id="exportMarkdownBtn" disabled>마크다운 복사</button>
+            <button type="button" class="btn-ghost" id="resetAllBtn">필터 초기화</button>
+          </div>
+        </div>
+
+        <!-- Sync Info Footer -->
+        <footer class="sidebar-foot">
+          <div class="foot-row">
+            <span>출처</span>
+            <span>Notion · 소셜 미디어 콘텐츠</span>
+          </div>
+          <div class="foot-row">
+            <span>동기화</span>
+            <span id="syncedAt" class="mono-num">—</span>
+          </div>
+          <div class="foot-row">
+            <span>도메인</span>
+            <span class="mono-num">sns.aws.shdkej.com</span>
+          </div>
+        </footer>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Full-size Inspection Modal -->
+  <dialog class="detail-modal" id="detailModal" aria-labelledby="modalTitle">
+    <div class="modal-shell">
+      <div class="modal-bar">
+        <div class="modal-bar-left">
+          <span class="platform-pill" id="modalPlatform"></span>
+          <span class="modal-author" id="modalAuthor"></span>
+          <span class="modal-date mono-num" id="modalDate"></span>
+        </div>
+        <div class="modal-bar-right">
+          <a id="modalOriginalLink" class="btn-outline btn-sm" href="#" target="_blank" rel="noopener noreferrer">원문 열기 ↗</a>
+          <button type="button" class="btn-ghost btn-sm" id="closeModalBtn">닫기</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-embed-col">
+          <div class="modal-embed-stage" id="modalEmbedStage"></div>
+        </div>
+        <div class="modal-meta-col">
+          <h2 class="modal-title" id="modalTitle"></h2>
+          <dl class="meta-dl modal-dl" id="modalMetaList"></dl>
+
+          <div class="memo-block">
+            <label class="side-label" for="modalMemoInput">내 소재 메모 (브라우저 저장)</label>
+            <textarea id="modalMemoInput" class="memo-textarea" rows="4" placeholder="이 소재를 어떻게 변형·적용할지 메모를 남기세요."></textarea>
+            <div class="memo-actions">
+              <button type="button" class="btn-primary btn-sm" id="modalStarBtn">소재 찜하기</button>
+              <button type="button" class="btn-outline btn-sm" id="modalCopyBtn">요약·링크 복사</button>
+              <a id="modalNotionLink" class="btn-ghost btn-sm" href="#" target="_blank" rel="noopener noreferrer">Notion ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

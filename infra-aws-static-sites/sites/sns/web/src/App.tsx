@@ -53,6 +53,9 @@ function saveLocalOverrides(map: Record<string, { triage_status?: TriageStatus; 
 export function App() {
   const [items, setItems] = React.useState<SnsItem[]>([]);
   const [syncedAt, setSyncedAt] = React.useState<string>("");
+  const [criteriaPageUrl, setCriteriaPageUrl] = React.useState<string>(
+    "https://app.notion.com/p/SNS-Clef-4382859ce19581d8ac9fdab8ecdea47e"
+  );
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
 
@@ -67,6 +70,8 @@ export function App() {
   const [format, setFormat] = React.useState("all");
   const [embedOnly, setEmbedOnly] = React.useState(false);
   const [clefAdoptOnly, setClefAdoptOnly] = React.useState(false);
+  const [hideBait, setHideBait] = React.useState(false);
+  const [quickOnly, setQuickOnly] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<"newest" | "clef" | "oldest">("newest");
   const [layout, setLayout] = React.useState<"focus" | "grid">(() => {
     try {
@@ -95,6 +100,7 @@ export function App() {
   const [busyIds, setBusyIds] = React.useState<Set<string>>(new Set());
   const [clefRunningIds, setClefRunningIds] = React.useState<Set<string>>(new Set());
   const [batchClefBusy, setBatchClefBusy] = React.useState(false);
+  const [syncBusy, setSyncBusy] = React.useState(false);
   const [inspectItem, setInspectItem] = React.useState<SnsItem | null>(null);
   const [toast, setToast] = React.useState("");
 
@@ -140,6 +146,9 @@ export function App() {
       });
       setItems(merged);
       setSyncedAt(data?.source?.synced_at || "");
+      if (data?.source?.criteria_page_url) {
+        setCriteriaPageUrl(data.source.criteria_page_url);
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "불러오기 실패");
     } finally {
@@ -223,6 +232,8 @@ export function App() {
       if (format !== "all" && it.format !== format) return false;
       if (embedOnly && !it.oembed_ok) return false;
       if (clefAdoptOnly && it.clef?.suggest !== "채택") return false;
+      if (hideBait && it.clef?.noise_code === "bait") return false;
+      if (quickOnly && it.clef?.effort_code !== "quick") return false;
       if (q) {
         const hay = [
           it.title,
@@ -260,7 +271,7 @@ export function App() {
       sorted.sort((a, b) => b.saved_date.localeCompare(a.saved_date));
     }
     return sorted;
-  }, [items, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, sortBy]);
+  }, [items, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy]);
 
   const resetFilters = React.useCallback(() => {
     setQuery("");
@@ -272,6 +283,8 @@ export function App() {
     setFormat("all");
     setEmbedOnly(false);
     setClefAdoptOnly(false);
+    setHideBait(false);
+    setQuickOnly(false);
   }, []);
 
   // Verify PIN submit
@@ -393,7 +406,7 @@ export function App() {
             "Content-Type": "application/json",
             "X-Owner-Pin": ownerPin,
           },
-          body: JSON.stringify({ ids: batch }),
+          body: JSON.stringify({ ids: batch, refresh_criteria: true }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -426,6 +439,33 @@ export function App() {
       await runClefForIds(targets);
     } finally {
       setBatchClefBusy(false);
+    }
+  };
+
+  const handleNotionSync = async () => {
+    if (!pinVerified || !ownerPin) {
+      setPinModalOpen(true);
+      showToast("Notion 동기화를 실행하려면 오너 PIN을 입력해 주세요.");
+      return;
+    }
+    setSyncBusy(true);
+    try {
+      const res = await fetch("/api/sync", {
+        method: "POST",
+        headers: { "X-Owner-Pin": ownerPin },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      await fetchItems();
+      showToast(
+        data.added > 0
+          ? `Notion 신규 ${data.added}건 동기화 + 기준 문서 갱신 완료`
+          : "최신 Notion 기준 문서 갱신 완료 (신규 링크 없음)"
+      );
+    } catch (err) {
+      showToast(`동기화 실패: ${err instanceof Error ? err.message : "오류"}`);
+    } finally {
+      setSyncBusy(false);
     }
   };
 
@@ -516,6 +556,10 @@ export function App() {
     activeChips.push({ key: "format", label: format, clear: () => setFormat("all") });
   if (clefAdoptOnly)
     activeChips.push({ key: "adoptOnly", label: "Clef 추천 채택", clear: () => setClefAdoptOnly(false) });
+  if (hideBait)
+    activeChips.push({ key: "hideBait", label: "홍보·미끼 제외", clear: () => setHideBait(false) });
+  if (quickOnly)
+    activeChips.push({ key: "quickOnly", label: "1인 바로제작", clear: () => setQuickOnly(false) });
   if (embedOnly)
     activeChips.push({ key: "embedOnly", label: "임베드 가능", clear: () => setEmbedOnly(false) });
   if (query.trim())
@@ -804,10 +848,17 @@ export function App() {
           onEmbedOnlyChange={setEmbedOnly}
           clefAdoptOnly={clefAdoptOnly}
           onClefAdoptOnlyChange={setClefAdoptOnly}
+          hideBait={hideBait}
+          onHideBaitChange={setHideBait}
+          quickOnly={quickOnly}
+          onQuickOnlyChange={setQuickOnly}
           onReset={resetFilters}
           onExportAdopted={handleExportAdopted}
           onBatchClef={handleBatchClef}
           batchClefBusy={batchClefBusy}
+          onNotionSync={handleNotionSync}
+          syncBusy={syncBusy}
+          criteriaPageUrl={criteriaPageUrl}
           pinVerified={pinVerified}
           onOpenPinModal={() => {
             setPinError("");

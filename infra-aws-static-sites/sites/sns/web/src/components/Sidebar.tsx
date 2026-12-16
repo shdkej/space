@@ -1,8 +1,11 @@
 import * as React from "react";
 import {
+  ArrowUpRight,
   CheckCircle2,
   Download,
+  FileText,
   KeyRound,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
@@ -36,10 +39,17 @@ interface SidebarProps {
   onEmbedOnlyChange: (v: boolean) => void;
   clefAdoptOnly: boolean;
   onClefAdoptOnlyChange: (v: boolean) => void;
+  hideBait: boolean;
+  onHideBaitChange: (v: boolean) => void;
+  quickOnly: boolean;
+  onQuickOnlyChange: (v: boolean) => void;
   onReset: () => void;
   onExportAdopted: () => void;
   onBatchClef: () => void;
   batchClefBusy: boolean;
+  onNotionSync: () => void;
+  syncBusy: boolean;
+  criteriaPageUrl?: string;
   pinVerified: boolean;
   onOpenPinModal: () => void;
   syncedAt?: string;
@@ -77,10 +87,17 @@ export function Sidebar({
   onEmbedOnlyChange,
   clefAdoptOnly,
   onClefAdoptOnlyChange,
+  hideBait,
+  onHideBaitChange,
+  quickOnly,
+  onQuickOnlyChange,
   onReset,
   onExportAdopted,
   onBatchClef,
   batchClefBusy,
+  onNotionSync,
+  syncBusy,
+  criteriaPageUrl,
   pinVerified,
   onOpenPinModal,
   syncedAt,
@@ -414,6 +431,24 @@ export function Sidebar({
 
             <div className="space-y-1.5 pt-1">
               <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50">
+                <span>단순홍보·미끼 제외</span>
+                <input
+                  type="checkbox"
+                  checked={hideBait}
+                  onChange={(e) => onHideBaitChange(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-zinc-900"
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50">
+                <span>1인 바로제작만</span>
+                <input
+                  type="checkbox"
+                  checked={quickOnly}
+                  onChange={(e) => onQuickOnlyChange(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-zinc-900"
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50">
                 <span>Clef 추천 채택만</span>
                 <input
                   type="checkbox"
@@ -436,6 +471,28 @@ export function Sidebar({
 
           {/* Actions */}
           <div className="mt-auto space-y-2 border-t border-zinc-100 pt-4">
+            <div className="flex gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 justify-center"
+                disabled={syncBusy}
+                onClick={onNotionSync}
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", syncBusy && "animate-spin")} />
+                {syncBusy ? "동기화 중..." : "Notion 동기화"}
+              </Button>
+              {criteriaPageUrl && (
+                <Button variant="outline" size="sm" asChild title="Notion Clef 판별 기준 문서 열기">
+                  <a href={criteriaPageUrl} target="_blank" rel="noopener noreferrer">
+                    <FileText className="h-3.5 w-3.5" />
+                    기준
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </Button>
+              )}
+            </div>
+
             <Button
               variant="clef"
               size="sm"

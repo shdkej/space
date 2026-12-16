@@ -377,7 +377,14 @@ def main() -> None:
         verified = [x for x in ex.map(check_oembed, fresh[:35]) if x is not None]
     print(f"Embeddable via oEmbed: {len(verified)}/{min(len(fresh), 35)}")
 
-    # 4. Synthesize Korean metadata + Clef pre-filter
+    # 4. Synthesize Korean metadata + 8-factor Clef pre-filter using live Notion criteria & user feedback
+    criteria_page_id = sources.get("criteria_page_id") or sn.DEFAULT_CRITERIA_PAGE_ID
+    criteria_doc = sn.fetch_criteria_doc(notion_token, criteria_page_id)
+    prev_out = SCRIPT_DIR.parent / "dist" / "data" / "items.json"
+    prev_items = json.loads(prev_out.read_text(encoding="utf-8")).get("items", []) if prev_out.exists() else []
+    user_feedback = sn.build_user_feedback(prev_items)
+    print(f"Loaded Notion criteria_doc ({len(criteria_doc)} chars) & feedback ({len(user_feedback['adopted_examples'])}/{len(user_feedback['passed_examples'])}).")
+
     def analyze(c: dict) -> dict | None:
         meta = synthesize_korean_meta(c, cf_account, cf_token)
         c.update({
@@ -387,7 +394,7 @@ def main() -> None:
             "traits": meta["traits"],
             "category": meta["category"],
         })
-        verdict = sn.evaluate_clef(c, cf_account, cf_token)
+        verdict = sn.evaluate_clef(c, cf_account, cf_token, criteria_doc, user_feedback)
         if not verdict:
             return None
         c["clef"] = verdict
@@ -396,10 +403,12 @@ def main() -> None:
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
         analyzed = [x for x in ex.map(analyze, verified) if x is not None]
 
-    # Keep only high/medium fit on focus topics (미니멀라이프, AI, 비즈니스)
+    # Keep only high/medium fit on focus topics AND drop blatant bait/spam noise
     kept = [
         x for x in analyzed
-        if x["clef"]["fit"] in ("high", "medium") and x["clef"]["topic"] in ("미니멀라이프", "AI", "비즈니스")
+        if x["clef"]["fit"] in ("high", "medium")
+        and x["clef"]["topic"] in ("미니멀라이프", "AI", "비즈니스")
+        and x["clef"].get("noise_code") != "bait"
     ]
     kept.sort(key=lambda x: (1 if x["clef"]["fit"] == "high" else 0, x["clef"].get("fit_prob", 0)), reverse=True)
     selected = kept[:daily_cap]

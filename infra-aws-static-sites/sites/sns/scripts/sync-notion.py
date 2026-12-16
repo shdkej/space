@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """Sync Notion '소셜 미디어 콘텐츠' Threads & Instagram links into dist/data/items.json,
-with optional Cloudflare Clef (@cf/cloudflare/clef) scoring and Notion write-back.
+with live Notion Clef criteria rubric, user decision feedback, and 8-factor Clef scoring.
 
 Usage:
-  python3 scripts/sync-notion.py                    # Live Notion -> items.json
-  python3 scripts/sync-notion.py --run-clef         # Also score unscored items via Clef
-  python3 scripts/sync-notion.py --run-clef --write-notion  # Persist Clef/summary/traits back to Notion
-  python3 scripts/sync-notion.py --from-raw FILE    # Reuse cached Notion+oEmbed dump
+  python3 scripts/sync-notion.py                           # Live Notion -> items.json
+  python3 scripts/sync-notion.py --run-clef                # Score unscored items via Clef
+  python3 scripts/sync-notion.py --force-clef --write-notion  # Re-score all items with latest Notion rubric
 """
 from __future__ import annotations
 
@@ -25,6 +24,8 @@ from pathlib import Path
 
 NOTION_VERSION = "2022-06-28"
 DEFAULT_DB_ID = "4342859c-e195-8170-ba9d-e6ff35589d77"
+DEFAULT_CRITERIA_PAGE_ID = "4382859c-e195-81d8-ac9f-dab8ecdea47e"
+DEFAULT_CRITERIA_PAGE_URL = "https://app.notion.com/p/SNS-Clef-4382859ce19581d8ac9fdab8ecdea47e"
 CLEF_MODEL = "@cf/cloudflare/clef"
 CLEF_SECRET_ID = "image-annotator/cloudflare-clef"
 
@@ -52,6 +53,27 @@ HOOK_LABELS = {
     "visual": "비주얼·무드",
     "dm": "댓글·DM유도",
 }
+ORIGINALITY_LABELS = {
+    "fresh": "새로움",
+    "adaptable": "변형가치",
+    "cliche": "진부함",
+}
+EFFORT_LABELS = {
+    "quick": "바로제작",
+    "medium": "중간",
+    "high": "높음",
+}
+BEST_FORMAT_LABELS = {
+    "threads": "스레드",
+    "reels": "릴스·쇼츠",
+    "card": "카드뉴스",
+    "blog": "블로그·글",
+}
+NOISE_LABELS = {
+    "pure": "순수인사이트",
+    "soft": "소프트홍보",
+    "bait": "단순홍보·미끼",
+}
 SUGGEST_LABELS = {
     "adopt": "채택",
     "hold": "보류",
@@ -61,7 +83,7 @@ SUGGEST_LABELS = {
 CLEF_QUESTIONS = {
     "topic": {
         "type": "choice",
-        "instructions": "이 SNS 소재가 가장 잘 속하는 핵심 주제를 고르세요.",
+        "instructions": "이 SNS 소재가 가장 잘 속하는 핵심 주제를 criteria_doc 기준으로 고르세요.",
         "criteria": {
             "minimal": "미니멀라이프·정리·물건·공간·일상 철학",
             "ai": "AI·에이전트·자동화·프롬프트·개발 워크플로우",
@@ -71,16 +93,16 @@ CLEF_QUESTIONS = {
     },
     "fit": {
         "type": "choice",
-        "instructions": "미니멀라이프·AI·비즈니스 콘텐츠 크리에이터가 소재로 참고할 적합도는?",
+        "instructions": "state.criteria_doc(판별 기준 문서)와 state.user_feedback(과거 채택·패스 성향)을 엄격히 따라 이 소재의 적합도를 판정하세요.",
         "criteria": {
-            "high": "핵심 주제와 직결되며 바로 변형해 쓸 만한 강한 각도·구조가 있음",
-            "medium": "관련성은 있으나 각도나 포맷을 바꿔야 쓸 수 있음",
-            "low": "핵심 주제와 거리가 멀거나 단순 일상·홍보에 가까움",
+            "high": "criteria_doc의 채택 조건을 충족하고 user_feedback의 채택 성향과 맞음",
+            "medium": "관련성이나 참고 가치는 있으나 각도·포맷 변형이 필요한 보류 수준",
+            "low": "criteria_doc의 무조건 패스 조건에 해당하거나 핵심 주제와 거리가 멀음",
         },
     },
     "hook": {
         "type": "choice",
-        "instructions": "이 게시물의 가장 강한 후킹/포맷 특징은?",
+        "instructions": "이 게시물의 가장 강한 후킹·포맷 특징은?",
         "criteria": {
             "contrarian": "반전·역발상·통념 깨기",
             "number": "구체적 수치·실전 사례·실험",
@@ -90,13 +112,50 @@ CLEF_QUESTIONS = {
             "dm": "키워드 댓글·DM 유도 퍼널",
         },
     },
+    "originality": {
+        "type": "choice",
+        "instructions": "소재의 신선도와 관점 차별성은?",
+        "criteria": {
+            "fresh": "흔치 않은 독창적 관점·실험·구조",
+            "adaptable": "익숙한 주제지만 프레이밍이나 사례가 변형할 가치 있음",
+            "cliche": "어디서나 보는 뻔한 뉴스 재탕·추상적 명언·상투적 내용",
+        },
+    },
+    "effort": {
+        "type": "choice",
+        "instructions": "1인 크리에이터가 이 소재를 변형 제작하는 데 드는 난이도는?",
+        "criteria": {
+            "quick": "글·화면녹화·간단 촬영으로 1시간 내 바로 제작 가능",
+            "medium": "자료조사·정리·중간 편집이 필요함",
+            "high": "특수 장비·3D·장기 로케이션 등 1인 재제작 난이도가 높음",
+        },
+    },
+    "best_format": {
+        "type": "choice",
+        "instructions": "이 소재를 내 채널 콘텐츠로 변형할 때 가장 잘 어울리는 포맷은?",
+        "criteria": {
+            "threads": "짧은 텍스트·인사이트·토론형 스레드",
+            "reels": "시각 데모·비포애프터·스토리텔링 릴스/쇼츠",
+            "card": "단계별 정리·체크리스트·비교형 카드뉴스",
+            "blog": "깊이 있는 분석·가이드형 블로그/뉴스레터",
+        },
+    },
+    "noise": {
+        "type": "choice",
+        "instructions": "홍보성·미끼성 노이즈 정도는?",
+        "criteria": {
+            "pure": "본문에 구체적 인사이트·경험이 담긴 순수 콘텐츠",
+            "soft": "제품·계정 소개가 섞여 있으나 내용 자체가 유익함",
+            "bait": "알맹이 없이 댓글 DM 유도·단순 홍보·판매 미끼 위주",
+        },
+    },
     "suggest": {
         "type": "choice",
-        "instructions": "소재 판별 큐에서의 추천 판단은?",
+        "instructions": "criteria_doc과 user_feedback을 종합한 최종 추천 판단은?",
         "criteria": {
-            "adopt": "채택 — 소재 후보로 우선 검토할 가치 높음",
-            "hold": "보류 — 참고용으로 남겨둘 만함",
-            "pass": "패스 — 우선순위 낮거나 정보 부족",
+            "adopt": "채택 — 우선 검토·제작 후보로 추천",
+            "hold": "보류 — 참고 자료로 보류",
+            "pass": "패스 — 노이즈·주제 이탈·재제작 비효율로 패스",
         },
     },
 }
@@ -171,21 +230,79 @@ def notion_req(token: str, method: str, path: str, payload: dict | None = None) 
         return json.loads(resp.read().decode("utf-8"))
 
 
-def evaluate_clef(item: dict, account: str, token: str) -> dict | None:
-    body = {
-        "model": "clef",
-        "state": {
-            "focus_topics": ["미니멀라이프", "AI", "비즈니스"],
-            "platform": item["platform"],
-            "author": item["author"],
-            "format": item["format"],
-            "title": item["title"],
-            "content": item["content"][:800],
-            "summary": item["summary"][:400],
-            "traits": item["traits"][:200],
-        },
-        "questions": CLEF_QUESTIONS,
+def fetch_criteria_doc(notion_token: str, page_id: str = DEFAULT_CRITERIA_PAGE_ID) -> str:
+    """Read live plain-text rubric from the dedicated Notion criteria page."""
+    if not page_id:
+        return ""
+    lines: list[str] = []
+    cursor = None
+    try:
+        while True:
+            qs = f"page_size=100{f'&start_cursor={cursor}' if cursor else ''}"
+            res = notion_req(notion_token, "GET", f"blocks/{page_id}/children?{qs}")
+            for b in res.get("results", []):
+                bt = b.get("type", "")
+                if bt in (
+                    "heading_1", "heading_2", "heading_3", "paragraph",
+                    "bulleted_list_item", "numbered_list_item", "callout", "quote", "to_do",
+                ):
+                    txt = "".join(x.get("plain_text", "") for x in b.get(bt, {}).get("rich_text", [])).strip()
+                    if not txt:
+                        continue
+                    if bt.startswith("heading_"):
+                        lines.append(f"## {txt}")
+                    elif bt in ("bulleted_list_item", "numbered_list_item", "to_do"):
+                        lines.append(f"- {txt}")
+                    else:
+                        lines.append(txt)
+            if not res.get("has_more"):
+                break
+            cursor = res.get("next_cursor")
+    except Exception:
+        return ""
+    return "\n".join(lines)[:3200]
+
+
+def build_user_feedback(items: list[dict]) -> dict:
+    """Summarize recent user adopted/passed decisions so Clef adapts to real taste."""
+    adopted = [x for x in items if x.get("triage_status") == "채택"][:8]
+    passed = [x for x in items if x.get("triage_status") == "패스"][:8]
+    def compact(it: dict) -> dict:
+        row = {"title": it.get("title", "")[:80], "summary": it.get("summary", "")[:120], "traits": it.get("traits", "")[:80]}
+        if it.get("memo"):
+            row["memo"] = it["memo"][:120]
+        return row
+    return {
+        "adopted_examples": [compact(x) for x in adopted],
+        "passed_examples": [compact(x) for x in passed],
     }
+
+
+def evaluate_clef(
+    item: dict,
+    account: str,
+    token: str,
+    criteria_doc: str = "",
+    user_feedback: dict | None = None,
+) -> dict | None:
+    state: dict = {
+        "focus_topics": ["미니멀라이프", "AI", "비즈니스"],
+        "platform": item["platform"],
+        "author": item["author"],
+        "format": item["format"],
+        "title": item["title"],
+        "content": item["content"][:800],
+        "summary": item["summary"][:400],
+        "traits": item["traits"][:200],
+    }
+    if item.get("likes") or item.get("comments"):
+        state["engagement"] = {"likes": item.get("likes", ""), "comments": item.get("comments", "")}
+    if criteria_doc:
+        state["criteria_doc"] = criteria_doc
+    if user_feedback and (user_feedback.get("adopted_examples") or user_feedback.get("passed_examples")):
+        state["user_feedback"] = user_feedback
+
+    body = {"model": "clef", "state": state, "questions": CLEF_QUESTIONS}
     req = urllib.request.Request(
         f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{CLEF_MODEL}",
         data=json.dumps(body).encode("utf-8"),
@@ -204,6 +321,10 @@ def evaluate_clef(item: dict, account: str, token: str) -> dict | None:
         topic_c = answers["topic"]["choice"]
         fit_c = answers["fit"]["choice"]
         hook_c = answers["hook"]["choice"]
+        orig_c = answers["originality"]["choice"]
+        eff_c = answers["effort"]["choice"]
+        fmt_c = answers["best_format"]["choice"]
+        noise_c = answers["noise"]["choice"]
         sug_c = answers["suggest"]["choice"]
         return {
             "topic": TOPIC_LABELS.get(topic_c, topic_c),
@@ -213,6 +334,14 @@ def evaluate_clef(item: dict, account: str, token: str) -> dict | None:
             "fit_prob": round(float(answers["fit"].get("probabilities", {}).get(fit_c, 0)), 3),
             "hook": HOOK_LABELS.get(hook_c, hook_c),
             "hook_code": hook_c,
+            "originality": ORIGINALITY_LABELS.get(orig_c, orig_c),
+            "originality_code": orig_c,
+            "effort": EFFORT_LABELS.get(eff_c, eff_c),
+            "effort_code": eff_c,
+            "best_format": BEST_FORMAT_LABELS.get(fmt_c, fmt_c),
+            "best_format_code": fmt_c,
+            "noise": NOISE_LABELS.get(noise_c, noise_c),
+            "noise_code": noise_c,
             "suggest": SUGGEST_LABELS.get(sug_c, sug_c),
             "suggest_code": sug_c,
             "confidence": round(float(answers["fit"].get("confidence", 0)), 3),
@@ -223,31 +352,56 @@ def evaluate_clef(item: dict, account: str, token: str) -> dict | None:
 
 
 def format_clef_text(clef: dict) -> str:
-    return (
-        f"적합:{clef['fit_label']}({int(clef.get('fit_prob', 0) * 100)}%) | "
-        f"주제:{clef['topic']} | 훅:{clef['hook']} | 추천:{clef['suggest']}"
-    )
+    parts = [
+        f"적합:{clef['fit_label']}({int(clef.get('fit_prob', 0) * 100)}%)",
+        f"주제:{clef['topic']}",
+        f"훅:{clef.get('hook', '')}",
+    ]
+    if clef.get("originality"):
+        parts.append(f"신선:{clef['originality']}")
+    if clef.get("effort"):
+        parts.append(f"난이도:{clef['effort']}")
+    if clef.get("best_format"):
+        parts.append(f"포맷:{clef['best_format']}")
+    if clef.get("noise"):
+        parts.append(f"노이즈:{clef['noise']}")
+    parts.append(f"추천:{clef.get('suggest', '')}")
+    return " | ".join(parts)
 
 
 def parse_clef_text(text: str) -> dict | None:
     if not text or "적합:" not in text:
         return None
     m_fit = re.search(r"적합:(높음|보통|낮음)(?:\((\d+)%\))?", text)
-    m_topic = re.search(r"주제:([^|]+)", text)
-    m_hook = re.search(r"훅:([^|]+)", text)
-    m_sug = re.search(r"추천:([^|]+)", text)
     if not m_fit:
         return None
+    def grab(label: str) -> str:
+        m = re.search(rf"{label}:([^|]+)", text)
+        return m.group(1).strip() if m else ""
     rev_fit = {v: k for k, v in FIT_LABELS.items()}
+    rev_orig = {v: k for k, v in ORIGINALITY_LABELS.items()}
+    rev_eff = {v: k for k, v in EFFORT_LABELS.items()}
+    rev_noise = {v: k for k, v in NOISE_LABELS.items()}
     fit_lbl = m_fit.group(1)
     prob = int(m_fit.group(2)) / 100.0 if m_fit.group(2) else 0.0
+    orig = grab("신선")
+    eff = grab("난이도")
+    bfmt = grab("포맷")
+    noise = grab("노이즈")
     return {
-        "topic": m_topic.group(1).strip() if m_topic else "기타",
+        "topic": grab("주제") or "기타",
         "fit": rev_fit.get(fit_lbl, "medium"),
         "fit_label": fit_lbl,
         "fit_prob": round(prob, 3),
-        "hook": m_hook.group(1).strip() if m_hook else "",
-        "suggest": m_sug.group(1).strip() if m_sug else "보류",
+        "hook": grab("훅"),
+        "originality": orig,
+        "originality_code": rev_orig.get(orig, ""),
+        "effort": eff,
+        "effort_code": rev_eff.get(eff, ""),
+        "best_format": bfmt,
+        "noise": noise,
+        "noise_code": rev_noise.get(noise, ""),
+        "suggest": grab("추천") or "보류",
     }
 
 
@@ -420,7 +574,10 @@ def build_clean_item(raw: dict, curated_map: dict[str, dict], existing_map: dict
     triage_status = normalize_triage_status(raw.get("status", ""))
     memo = raw.get("notion_memo") or prev.get("memo") or ""
     source_origin = raw.get("source_origin") or "수동저장"
-    clef = parse_clef_text(raw.get("notion_clef", "")) or prev.get("clef")
+    parsed_clef = parse_clef_text(raw.get("notion_clef", ""))
+    prev_clef = prev.get("clef")
+    # Prefer richer structured clef object if both exist
+    clef = parsed_clef if (parsed_clef and parsed_clef.get("originality")) else (prev_clef if (prev_clef and prev_clef.get("originality")) else (parsed_clef or prev_clef))
 
     return {
         "id": raw["id"],
@@ -513,7 +670,6 @@ def fetch_from_notion(db_id: str) -> list[dict]:
 
 
 def write_back_notion(items: list[dict], token: str) -> int:
-    """Persist Clef verdict, summary, traits, and default status to Notion pages."""
     def patch_one(item: dict) -> bool:
         props: dict = {
             "요약": {"rich_text": [{"type": "text", "text": {"content": item["summary"][:1900]}}]},
@@ -539,6 +695,7 @@ def write_back_notion(items: list[dict], token: str) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--db-id", default=DEFAULT_DB_ID)
+    parser.add_argument("--criteria-page-id", default=DEFAULT_CRITERIA_PAGE_ID)
     parser.add_argument("--from-raw", type=Path, default=None)
     parser.add_argument("--curated", type=Path, default=DEFAULT_CURATED)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT)
@@ -565,12 +722,19 @@ def main() -> None:
         seen.add(url_key)
         deduped.append(build_clean_item(raw, curated_map, existing_map))
 
+    ntok = get_notion_token()
+    criteria_doc = fetch_criteria_doc(ntok, args.criteria_page_id)
+
     if args.run_clef or args.force_clef:
         account, cf_token = get_clef_credentials()
-        targets = [x for x in deduped if args.force_clef or not x.get("clef")]
-        print(f"Scoring {len(targets)} items with Cloudflare Clef...")
+        feedback = build_user_feedback(deduped)
+        targets = [
+            x for x in deduped
+            if args.force_clef or not x.get("clef") or not x["clef"].get("originality")
+        ]
+        print(f"Scoring {len(targets)} items with 8-factor Clef (criteria_len={len(criteria_doc)}, feedback={len(feedback['adopted_examples'])}/{len(feedback['passed_examples'])})...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-            scored = list(ex.map(lambda it: evaluate_clef(it, account, cf_token), targets))
+            scored = list(ex.map(lambda it: evaluate_clef(it, account, cf_token, criteria_doc, feedback), targets))
         ok_cnt = 0
         for item, verdict in zip(targets, scored):
             if verdict:
@@ -579,7 +743,6 @@ def main() -> None:
         print(f"Clef scored {ok_cnt}/{len(targets)} items.")
 
     if args.write_notion:
-        ntok = get_notion_token()
         patched = write_back_notion(deduped, ntok)
         print(f"Wrote back to Notion: {patched}/{len(deduped)} pages.")
 
@@ -590,6 +753,8 @@ def main() -> None:
             "system": "Notion",
             "database": "소셜 미디어 콘텐츠",
             "database_id": args.db_id,
+            "criteria_page_id": args.criteria_page_id,
+            "criteria_page_url": DEFAULT_CRITERIA_PAGE_URL,
             "focus_topics": ["미니멀라이프", "AI", "비즈니스"],
             "clef_model": CLEF_MODEL,
             "synced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -241,6 +241,53 @@ export const IdeaCard = React.memo(function IdeaCard({
             </p>
           </div>
 
+          {/* Clef Multi-Factor Signals (신선도 · 1인 제작 · 추천 포맷 · 노이즈) */}
+          {clef && (clef.originality || clef.effort || clef.best_format || clef.noise) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+              {clef.originality && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium",
+                    clef.originality_code === "fresh"
+                      ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700"
+                      : clef.originality_code === "cliche"
+                      ? "border-zinc-200 bg-zinc-100/80 text-zinc-400"
+                      : "border-zinc-200/80 bg-white text-zinc-600"
+                  )}
+                >
+                  <span className="text-zinc-400 font-normal">신선도</span>
+                  {clef.originality}
+                </span>
+              )}
+              {clef.effort && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium",
+                    clef.effort_code === "quick"
+                      ? "border-sky-200/80 bg-sky-50/70 text-sky-700"
+                      : clef.effort_code === "high"
+                      ? "border-amber-200/80 bg-amber-50/70 text-amber-700"
+                      : "border-zinc-200/80 bg-white text-zinc-600"
+                  )}
+                >
+                  <span className="text-zinc-400 font-normal">제작</span>
+                  {clef.effort}
+                </span>
+              )}
+              {clef.best_format && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200/80 bg-white px-2 py-0.5 font-medium text-zinc-700">
+                  <span className="text-zinc-400 font-normal">추천포맷</span>
+                  {clef.best_format}
+                </span>
+              )}
+              {clef.noise_code === "bait" && (
+                <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-700">
+                  홍보·미끼 주의
+                </span>
+              )}
+            </div>
+          )}
+
           {/* 특징 & 카테고리 */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-0.5">
             <div className="flex flex-wrap items-center gap-1.5">

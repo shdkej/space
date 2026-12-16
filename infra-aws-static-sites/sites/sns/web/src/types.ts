@@ -9,6 +9,14 @@ export interface ClefVerdict {
   fit_prob?: number;
   hook: string;
   hook_code?: string;
+  originality?: string;
+  originality_code?: string;
+  effort?: string;
+  effort_code?: string;
+  best_format?: string;
+  best_format_code?: string;
+  noise?: string;
+  noise_code?: string;
   suggest: "채택" | "보류" | "패스" | string;
   suggest_code?: string;
   confidence?: number;
@@ -44,6 +52,8 @@ export interface ItemsPayload {
     system?: string;
     database?: string;
     database_id?: string;
+    criteria_page_id?: string;
+    criteria_page_url?: string;
     focus_topics?: string[];
     clef_model?: string;
     synced_at?: string;

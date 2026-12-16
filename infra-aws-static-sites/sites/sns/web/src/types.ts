@@ -104,6 +104,7 @@ export interface YouTubeCandidate {
 }
 
 export interface YouTubeBoard {
+  board_id?: string;
   day: string;
   query: string;
   audience: string;
@@ -124,6 +125,7 @@ export interface YouTubeBoard {
 }
 
 export interface YouTubeDaySummary {
+  board_id?: string;
   day: string;
   query: string;
   count: number;

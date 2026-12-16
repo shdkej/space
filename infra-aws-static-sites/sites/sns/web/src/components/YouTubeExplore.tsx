@@ -80,15 +80,15 @@ export function YouTubeExplore({
   const [reviewBusy, setReviewBusy] = React.useState(false);
   const [promoteBusyId, setPromoteBusyId] = React.useState("");
 
-  const loadBoard = React.useCallback(async (day?: string) => {
+  const loadBoard = React.useCallback(async (boardId?: string) => {
     setLoading(true);
     try {
-      const qs = day ? `?day=${encodeURIComponent(day)}` : "";
+      const qs = boardId ? `?id=${encodeURIComponent(boardId)}` : "";
       const res = await fetch(`/api/yt/board${qs}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setBoard(data.board || null);
-      setRecentDays(data.recent_days || []);
+      setRecentDays(data.recent_boards || data.recent_days || []);
       if (data.reel_room_url) setReelRoomUrl(data.reel_room_url);
       if (data.board?.query) setQueryInput(data.board.query);
       if (data.board?.audience) setAudienceInput(data.board.audience);
@@ -157,7 +157,7 @@ export function YouTubeExplore({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       setBoard(data.board);
-      setRecentDays(data.recent_days || []);
+      setRecentDays(data.recent_boards || data.recent_days || []);
       setFitFilter("all");
       setActiveId(data.board?.items?.[0]?.video_id || "");
       showToast(
@@ -185,6 +185,7 @@ export function YouTubeExplore({
           "X-Owner-Pin": ownerPin,
         },
         body: JSON.stringify({
+          board_id: board.board_id || board.day,
           day: board.day,
           video_id: video.video_id,
           script: scriptDraft.trim(),
@@ -229,6 +230,7 @@ export function YouTubeExplore({
           "X-Owner-Pin": ownerPin,
         },
         body: JSON.stringify({
+          board_id: board.board_id || board.day,
           day: board.day,
           video_id: video.video_id,
           pick_today: pickToday,
@@ -360,22 +362,26 @@ export function YouTubeExplore({
 
           {recentDays.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-zinc-400">저장된 보드</span>
-              {recentDays.slice(0, 5).map((d) => (
-                <button
-                  key={d.day}
-                  type="button"
-                  onClick={() => loadBoard(d.day)}
-                  className={cn(
-                    "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition tabular-nums",
-                    board?.day === d.day
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
-                  )}
-                >
-                  {d.day.slice(5)} · {d.query} ({d.high_count}/{d.count})
-                </button>
-              ))}
+              <span className="text-[11px] text-zinc-400">저장된 보드 ({recentDays.length})</span>
+              {recentDays.slice(0, 10).map((d) => {
+                const bid = d.board_id || d.day;
+                const activeBid = board?.board_id || board?.day;
+                return (
+                  <button
+                    key={bid}
+                    type="button"
+                    onClick={() => loadBoard(bid)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition tabular-nums",
+                      activeBid === bid
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+                    )}
+                  >
+                    {d.day.slice(5)} · {d.query} ({d.high_count}/{d.count})
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

@@ -71,7 +71,7 @@ const FIT_BADGE: Record<string, { label: string; cls: string }> = {
   low: { label: "낮음", cls: "border-zinc-200 bg-zinc-100 text-zinc-500" },
 };
 
-/** Auto-scales Instagram vertical /embed/ iframe to fit 100% inside a fixed-height stage with zero clipping. */
+/** Auto-scales Instagram vertical /embed/ iframe to fill the fixed stage cleanly with wide, uncropped proportions. */
 function ScaledIgEmbed({
   shortcode,
   isReel,
@@ -82,17 +82,17 @@ function ScaledIgEmbed({
   title: string;
 }) {
   const stageRef = React.useRef<HTMLDivElement>(null);
-  const [scale, setScale] = React.useState(0.75);
-  const nativeW = 332;
-  const nativeH = isReel ? 690 : 540;
+  const [scale, setScale] = React.useState(1);
+  const nativeW = 360;
+  const nativeH = isReel ? 610 : 510;
 
   React.useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
     const recalc = () => {
-      const w = Math.max(200, el.clientWidth - 12);
-      const h = Math.max(240, el.clientHeight - 12);
-      setScale(Math.min(1, w / nativeW, h / nativeH));
+      const w = Math.max(240, el.clientWidth - 8);
+      const h = Math.max(280, el.clientHeight - 8);
+      setScale(Math.min(1.12, w / nativeW, h / nativeH));
     };
     recalc();
     const ro = new ResizeObserver(recalc);
@@ -101,7 +101,7 @@ function ScaledIgEmbed({
   }, [nativeW, nativeH]);
 
   return (
-    <div ref={stageRef} className="flex h-full w-full items-center justify-center overflow-hidden p-1.5">
+    <div ref={stageRef} className="flex h-full w-full items-center justify-center overflow-hidden p-1">
       <div
         className="relative overflow-hidden rounded-lg bg-white shadow-sm"
         style={{ width: Math.round(nativeW * scale), height: Math.round(nativeH * scale) }}
@@ -165,6 +165,7 @@ export function YouTubeExplore({
   // Shared right inspector state
   const [selection, setSelection] = React.useState<ActiveSelection>(null);
   const [scriptDraft, setScriptDraft] = React.useState("");
+  const [reviewOpen, setReviewOpen] = React.useState(false);
   const [reviewBusy, setReviewBusy] = React.useState(false);
   const [promoteBusy, setPromoteBusy] = React.useState(false);
 
@@ -813,12 +814,12 @@ export function YouTubeExplore({
 
       {/* ONE 2-Column Workspace: Left (IG List + YT List) | Right (ONE Shared Sticky Video Inspector) */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_430px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_450px]">
           <div className="h-[520px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
           <div className="h-[520px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_430px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_450px]">
           {/* LEFT COLUMN: Stacked Lists Only (Top IG, Bottom YouTube) */}
           <div className="min-w-0 space-y-6">
             {/* List 1: Instagram Reels */}
@@ -873,7 +874,7 @@ export function YouTubeExplore({
                   </div>
                 ) : (
                   <div className="thin-scroll max-h-[640px] overflow-y-auto pr-1">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {filteredIg.map((it) => {
                         const isSelected = selection?.kind === "ig" && selection.id === it.shortcode;
                         const isTodayPick = igBoard?.selected === it.shortcode;
@@ -891,7 +892,7 @@ export function YouTubeExplore({
                                 : "border-zinc-200/80 hover:border-zinc-300 hover:shadow-sm"
                             )}
                           >
-                            <div className="relative aspect-[9/16] w-full overflow-hidden bg-zinc-950">
+                            <div className="relative aspect-[3/4] w-full overflow-hidden bg-zinc-950">
                               {thumbFailed ? (
                                 <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-zinc-900 via-zinc-800 to-rose-950 p-3 text-white">
                                   <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
@@ -1137,8 +1138,8 @@ export function YouTubeExplore({
             </section>
           </div>
 
-          {/* RIGHT COLUMN: ONE Fixed-Height Full-Viewport Sticky Inspector (zero jump across IG / Shorts / YT) */}
-          <div className="sticky top-[4.5rem] flex h-[calc(100vh-5.2rem)] min-h-[620px] flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
+          {/* RIGHT COLUMN: ONE Fixed-Height Full-Viewport Sticky Inspector (Player takes full flexible height!) */}
+          <div className="sticky top-[4.25rem] flex h-[calc(100vh-4.8rem)] min-h-[640px] flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
             {!activeIg && !activeYt ? (
               <div className="flex flex-1 flex-col items-center justify-center text-center text-xs text-zinc-400">
                 <p>왼쪽 Instagram 또는 YouTube 목록에서</p>
@@ -1146,8 +1147,8 @@ export function YouTubeExplore({
               </div>
             ) : (
               <>
-                {/* Fixed-Height Shared Player Stage (identical height for IG Reel, YT Short, and 16:9 YT) */}
-                <div className="flex h-[56%] min-h-[360px] max-h-[580px] w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-zinc-950">
+                {/* Full-Height Flexible Player Stage (fills ~68-74% of panel so vertical Reels/Shorts are wide & bold) */}
+                <div className="flex min-h-[340px] flex-1 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-950">
                   {activeIg ? (
                     <ScaledIgEmbed
                       shortcode={activeIg.shortcode}
@@ -1181,8 +1182,8 @@ export function YouTubeExplore({
                   ) : null}
                 </div>
 
-                {/* Scrollable Middle Metadata & Deep Review */}
-                <div className="thin-scroll mt-3 flex-1 min-h-0 space-y-2.5 overflow-y-auto pr-1">
+                {/* Compact Info & Collapsible Deep Review */}
+                <div className="thin-scroll mt-3 max-h-[42%] shrink-0 space-y-2 overflow-y-auto pr-0.5">
                   {/* Badges */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
@@ -1284,13 +1285,26 @@ export function YouTubeExplore({
                     </div>
                   )}
 
-                  {/* Stage 2 Deep Review */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200/80 bg-white p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-zinc-500">
-                        심층 검토 (클릭 · 이탈 · 원문 근거 1줄)
-                      </span>
-                      <Button variant="clef" size="xs" disabled={reviewBusy} onClick={handleDeepReview}>
+                  {/* Stage 2 Deep Review (collapsible so Player stays huge by default) */}
+                  <div className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReviewOpen((v) => !v)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950"
+                      >
+                        {reviewOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                        심층 검토 {activeReview ? "(완료)" : "(클릭 · 이탈 · 근거)"}
+                      </button>
+                      <Button
+                        variant="clef"
+                        size="xs"
+                        disabled={reviewBusy}
+                        onClick={() => {
+                          setReviewOpen(true);
+                          handleDeepReview();
+                        }}
+                      >
                         {reviewBusy ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
                         ) : (
@@ -1300,49 +1314,53 @@ export function YouTubeExplore({
                       </Button>
                     </div>
 
-                    <textarea
-                      rows={2}
-                      value={scriptDraft}
-                      onChange={(e) => setScriptDraft(e.target.value)}
-                      placeholder="선택: 내 대본 도입부·자막 붙여넣고 검토 (비우면 원문 설명/캡션으로 검토)"
-                      className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
-                    />
+                    {reviewOpen && (
+                      <div className="mt-2 space-y-2">
+                        <textarea
+                          rows={2}
+                          value={scriptDraft}
+                          onChange={(e) => setScriptDraft(e.target.value)}
+                          placeholder="선택: 내 대본 도입부·자막 붙여넣고 검토 (비우면 원문 설명/캡션으로 검토)"
+                          className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
+                        />
 
-                    {activeReview && (
-                      <div className="space-y-1.5 border-t border-zinc-100 pt-2 text-[11px]">
-                        <div className="flex flex-wrap gap-1.5">
-                          {activeReview.click && (
-                            <span className="rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-700">
-                              클릭: {activeReview.click}
-                            </span>
-                          )}
-                          {activeReview.risk && (
-                            <span
-                              className={cn(
-                                "rounded-md px-2 py-0.5 font-medium",
-                                activeReview.risk_code === "none"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-amber-50 text-amber-800"
+                        {activeReview && (
+                          <div className="space-y-1.5 border-t border-zinc-100 pt-2 text-[11px]">
+                            <div className="flex flex-wrap gap-1.5">
+                              {activeReview.click && (
+                                <span className="rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-700">
+                                  클릭: {activeReview.click}
+                                </span>
                               )}
-                            >
-                              이탈: {activeReview.risk}
-                            </span>
-                          )}
-                          {activeReview.hook && (
-                            <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
-                              훅: {activeReview.hook}
-                            </span>
-                          )}
-                          {activeReview.effort && (
-                            <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
-                              제작: {activeReview.effort}
-                            </span>
-                          )}
-                        </div>
-                        {activeReview.evidence_quote && (
-                          <blockquote className="rounded-lg border-l-2 border-zinc-900 bg-zinc-50 px-2.5 py-1.5 text-[11.5px] text-zinc-700">
-                            “{activeReview.evidence_quote}”
-                          </blockquote>
+                              {activeReview.risk && (
+                                <span
+                                  className={cn(
+                                    "rounded-md px-2 py-0.5 font-medium",
+                                    activeReview.risk_code === "none"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-amber-50 text-amber-800"
+                                  )}
+                                >
+                                  이탈: {activeReview.risk}
+                                </span>
+                              )}
+                              {activeReview.hook && (
+                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
+                                  훅: {activeReview.hook}
+                                </span>
+                              )}
+                              {activeReview.effort && (
+                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
+                                  제작: {activeReview.effort}
+                                </span>
+                              )}
+                            </div>
+                            {activeReview.evidence_quote && (
+                              <blockquote className="rounded-lg border-l-2 border-zinc-900 bg-zinc-50 px-2.5 py-1.5 text-[11.5px] text-zinc-700">
+                                “{activeReview.evidence_quote}”
+                              </blockquote>
+                            )}
+                          </div>
                         )}
                       </div>
                     )}

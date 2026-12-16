@@ -90,3 +90,9 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 토큰 폐기 대응: Cloudflare에서 토큰을 먼저 폐기한 뒤, 사용자가 자기 PC에서 `sha256("reel-room/clef/" + 계정ID 소문자 + "\n" + 토큰)`을 계산해 해시만 전달하면 해당 `feedback-picks/<해시>/verified.json`을 지워(또는 폴더를 격리해) 그 조합의 기록 읽기·쓰기를 끕니다. 순서가 바뀌면 살아 있는 토큰이 다음 Clef 호출에서 표시를 다시 만듭니다. 토큰 원문을 모르면 모든 `verified.json`을 지우는 것 외에는 특정할 수 없습니다. 노드 파일 삭제는 별도 승인 후 진행합니다. 쓰기 실패는 화면에 표시되지 않고 Pod 로그의 `Could not record Clef feedback` 경고로만 보입니다.
 
 2026-12-11 배포 결과: Space `16dbcf7`을 Argo CD가 동기화(Synced/Healthy)해 revision **95**, ready 1/1, 재시작 0, 노드 oracle-arm-1. 실제 이미지 `ghcr.io/shdkej/video-automation@sha256:931b25ac13e72cc4a07e5540095d3611f30fe0849be425f0b7e56b4b230408a0`(a7d521c 태그 digest와 일치). 배포 전후 studio 볼륨 파일 40개 SHA256 동일, 표식 파일로 같은 hostPath 유지 확인 후 삭제. 가짜 계정·토큰 조합의 합성 기록으로 조회 반영(기록 1건, 후보 3개 앞당김)과 `verified.json` 삭제 즉시 무효화를 확인하고 합성 데이터를 지웠습니다. ingress·앱 로그에 가짜 토큰 문자열 0건, 경고 로그는 Pod stderr로 출력됨, 외부 Basic Auth 401 유지. 실제 Clef 분류·검토로 검증 표시가 생기는 과정은 유료 호출이라 미검증입니다. 이번에는 Argo가 정상이라 수동 kubectl apply를 쓰지 않았습니다.
+
+## 템플릿 허브 (`/templates/`)
+
+소스 `bfe4e0eede86715113b8a450cc06409fab953b77`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/49919278257)는 스튜디오 상단 **템플릿 허브** 링크와 `/templates/` 정적 경로를 추가합니다. 자막 프리셋 4종(`presets.json`), 릴스 템플릿 3종(`layout.json`), 카드뉴스 템플릿 4종의 OpenPencil 원본(`minimal-template-hub.fig`)과 렌더 PNG 9장을 기존 Basic Auth 보호 아래 제공합니다. 영구 studio 볼륨과 기존 API·인증 설정은 그대로 유지합니다.
+
+배포 직전 복구 기준은 소스 `a7d521c1b7204564c031dfac821a24c8104191e0`, revision **95**, digest `sha256:931b25ac13e72cc4a07e5540095d3611f30fe0849be425f0b7e56b4b230408a0`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다.

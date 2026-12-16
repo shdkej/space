@@ -1,0 +1,379 @@
+import * as React from "react";
+import {
+  ArrowUpRight,
+  Check,
+  Clock,
+  Copy,
+  Maximize2,
+  RefreshCw,
+  Sparkles,
+  StickyNote,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmbedStage } from "@/components/EmbedStage";
+import { cn } from "@/lib/utils";
+import type { SnsItem, TriageStatus } from "@/types";
+
+interface IdeaCardProps {
+  item: SnsItem;
+  layout: "focus" | "grid";
+  isActive?: boolean;
+  isBusy?: boolean;
+  isClefRunning?: boolean;
+  onTriage: (item: SnsItem, status: TriageStatus) => void;
+  onSaveMemo: (item: SnsItem, memo: string) => void;
+  onRunClef: (item: SnsItem) => void;
+  onInspect: (item: SnsItem) => void;
+  onCopy: (item: SnsItem) => void;
+  onFilterCategory: (category: string) => void;
+  onFilterTopic: (topic: string) => void;
+}
+
+const FIT_STYLE: Record<string, "emerald" | "amber" | "outline"> = {
+  high: "emerald",
+  medium: "amber",
+  low: "outline",
+};
+
+export const IdeaCard = React.memo(function IdeaCard({
+  item,
+  layout,
+  isActive = false,
+  isBusy = false,
+  isClefRunning = false,
+  onTriage,
+  onSaveMemo,
+  onRunClef,
+  onInspect,
+  onCopy,
+  onFilterCategory,
+  onFilterTopic,
+}: IdeaCardProps) {
+  const [memoOpen, setMemoOpen] = React.useState(false);
+  const [memoDraft, setMemoDraft] = React.useState(item.memo || "");
+
+  React.useEffect(() => {
+    setMemoDraft(item.memo || "");
+  }, [item.memo]);
+
+  const traits = React.useMemo(
+    () =>
+      (item.traits || "")
+        .split("·")
+        .map((t) => t.trim())
+        .filter(Boolean),
+    [item.traits]
+  );
+
+  const isThreads = item.platform === "threads";
+  const clef = item.clef;
+
+  return (
+    <article
+      data-id={item.id}
+      className={cn(
+        "group relative grid overflow-hidden rounded-2xl border bg-white transition-all duration-150",
+        "shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-zinc-300/90 hover:shadow-[0_6px_20px_-10px_rgba(0,0,0,0.08)]",
+        isActive ? "border-zinc-900 ring-1 ring-zinc-900/10" : "border-zinc-200/80",
+        layout === "focus"
+          ? "grid-cols-1 md:grid-cols-[364px_minmax(0,1fr)]"
+          : "grid-cols-1 xl:grid-cols-[296px_minmax(0,1fr)]"
+      )}
+    >
+      {/* Left Pane: 컨텐츠 (Live Embed) */}
+      <div className="flex min-w-0 flex-col border-b border-zinc-100 bg-zinc-50/50 md:border-b-0 md:border-r">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 bg-white/90 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex h-5 items-center rounded-md px-2 text-[11px] font-semibold tracking-tight",
+                isThreads
+                  ? "bg-zinc-900 text-white"
+                  : "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/70"
+              )}
+            >
+              {isThreads ? "Threads" : "Instagram"}
+            </span>
+            <span className="truncate text-xs font-medium text-zinc-600" title={item.author}>
+              {item.author}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onInspect(item)}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+              title="크게 보기"
+              aria-label="크게 보기"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <a
+              href={item.canonical_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+              title="원문 열기"
+              aria-label="원문 열기"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+
+        <EmbedStage
+          item={item}
+          maxHeightClass={layout === "focus" ? "h-[450px]" : "h-[395px]"}
+        />
+      </div>
+
+      {/* Right Pane: 제목 · 내용 · 요약 · 특징 · 카테고리 + Clef + 판별 */}
+      <div className={cn("flex min-w-0 flex-col justify-between", layout === "focus" ? "p-6 gap-5" : "p-5 gap-4")}>
+        <div className="space-y-4">
+          {/* Top Row: Clef Verdict + Date/Engagement */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {clef ? (
+                <>
+                  <Badge variant={FIT_STYLE[clef.fit] || "outline"} className="font-semibold">
+                    <Sparkles className="h-3 w-3" />
+                    Clef 적합 {clef.fit_label}
+                    {typeof clef.fit_prob === "number" && clef.fit_prob > 0
+                      ? ` ${Math.round(clef.fit_prob * 100)}%`
+                      : ""}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => onFilterTopic(clef.topic)}
+                    className="inline-flex items-center rounded-full border border-violet-200/80 bg-violet-50/70 px-2.5 py-0.5 text-xs font-medium text-violet-700 transition hover:bg-violet-100"
+                  >
+                    {clef.topic}
+                  </button>
+                  {clef.suggest && (
+                    <span className="text-xs text-zinc-400">
+                      추천 <strong className="font-semibold text-zinc-700">{clef.suggest}</strong>
+                    </span>
+                  )}
+                </>
+              ) : (
+                <Button
+                  variant="clef"
+                  size="xs"
+                  disabled={isClefRunning}
+                  onClick={() => onRunClef(item)}
+                >
+                  <Sparkles className={cn("h-3 w-3", isClefRunning && "animate-spin")} />
+                  {isClefRunning ? "Clef 판정 중..." : "Clef 판정"}
+                </Button>
+              )}
+              {clef && (
+                <button
+                  type="button"
+                  disabled={isClefRunning}
+                  onClick={() => onRunClef(item)}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40"
+                  title="Clef 다시 판정"
+                  aria-label="Clef 다시 판정"
+                >
+                  <RefreshCw className={cn("h-3 w-3", isClefRunning && "animate-spin")} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+              {item.likes && <span>좋아요 {item.likes}</span>}
+              {item.comments && <span>댓글 {item.comments}</span>}
+              <span>{item.saved_date}</span>
+            </div>
+          </div>
+
+          {/* 제목 */}
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-zinc-400">제목</span>
+            <h2
+              className={cn(
+                "font-semibold tracking-tight text-zinc-950 leading-snug break-keep",
+                layout === "focus" ? "text-[17px]" : "text-[15.5px]"
+              )}
+            >
+              {item.title}
+            </h2>
+          </div>
+
+          {/* 내용 */}
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-zinc-400">내용</span>
+            <p
+              className={cn(
+                "text-[13.5px] leading-relaxed text-zinc-600 break-keep",
+                layout === "focus" ? "line-clamp-4" : "line-clamp-3"
+              )}
+            >
+              {item.content}
+            </p>
+          </div>
+
+          {/* 요약 */}
+          <div className="rounded-xl border border-zinc-200/75 bg-zinc-50/80 px-4 py-3">
+            <div className="mb-1 text-[11px] font-semibold text-zinc-400">요약</div>
+            <p className="text-[13.5px] font-medium leading-relaxed text-zinc-800 break-keep">
+              {item.summary}
+            </p>
+          </div>
+
+          {/* 특징 & 카테고리 */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-medium text-zinc-400">카테고리</span>
+              <button
+                type="button"
+                onClick={() => onFilterCategory(item.category)}
+                className="inline-flex items-center rounded-md border border-zinc-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50"
+              >
+                {item.category}
+              </button>
+              <Badge variant="outline" className="rounded-md font-normal text-zinc-500">
+                {item.format}
+              </Badge>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-medium text-zinc-400">특징</span>
+              {traits.map((t) => (
+                <span
+                  key={t}
+                  className="inline-flex items-center rounded-md bg-zinc-100/90 px-2 py-0.5 text-xs text-zinc-600"
+                >
+                  {t}
+                </span>
+              ))}
+              {clef?.hook && !traits.includes(clef.hook) && (
+                <span className="inline-flex items-center rounded-md bg-violet-50 px-2 py-0.5 text-xs text-violet-700">
+                  {clef.hook}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Saved Memo Preview or Inline Editor */}
+          {(memoOpen || item.memo) && (
+            <div className="space-y-2 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3">
+              {memoOpen ? (
+                <>
+                  <textarea
+                    value={memoDraft}
+                    onChange={(e) => setMemoDraft(e.target.value)}
+                    rows={2}
+                    placeholder="이 소재를 어떤 각도로 변형할지 메모를 남기세요..."
+                    className="w-full resize-none rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs leading-relaxed text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+                  />
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => {
+                        setMemoDraft(item.memo || "");
+                        setMemoOpen(false);
+                      }}
+                    >
+                      취소
+                    </Button>
+                    <Button
+                      size="xs"
+                      disabled={isBusy}
+                      onClick={() => {
+                        onSaveMemo(item, memoDraft.trim());
+                        setMemoOpen(false);
+                      }}
+                    >
+                      메모 저장
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMemoOpen(true)}
+                  className="flex w-full items-start gap-2 text-left text-xs leading-relaxed text-zinc-700 hover:text-zinc-950"
+                >
+                  <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>{item.memo}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Action Dock: 채택 / 보류 / 패스 + Utilities */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              disabled={isBusy}
+              variant={item.triage_status === "채택" ? "adoptActive" : "adopt"}
+              onClick={() =>
+                onTriage(item, item.triage_status === "채택" ? "미판별" : "채택")
+              }
+            >
+              <Check className="h-3.5 w-3.5" />
+              채택
+            </Button>
+            <Button
+              size="sm"
+              disabled={isBusy}
+              variant={item.triage_status === "보류" ? "holdActive" : "hold"}
+              onClick={() =>
+                onTriage(item, item.triage_status === "보류" ? "미판별" : "보류")
+              }
+            >
+              <Clock className="h-3.5 w-3.5" />
+              보류
+            </Button>
+            <Button
+              size="sm"
+              disabled={isBusy}
+              variant={item.triage_status === "패스" ? "passActive" : "pass"}
+              onClick={() =>
+                onTriage(item, item.triage_status === "패스" ? "미판별" : "패스")
+              }
+            >
+              <X className="h-3.5 w-3.5" />
+              패스
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => setMemoOpen((v) => !v)}
+              className="text-zinc-500"
+            >
+              <StickyNote className="h-3.5 w-3.5" />
+              메모
+            </Button>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => onCopy(item)}
+              className="text-zinc-500"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              복사
+            </Button>
+            {item.notion_url && (
+              <Button variant="ghost" size="xs" asChild className="text-zinc-500">
+                <a href={item.notion_url} target="_blank" rel="noopener noreferrer">
+                  Notion
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+});

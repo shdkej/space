@@ -152,9 +152,17 @@
       "name": "소재 서랍",
       "domain_name": "sns.aws.shdkej.com",
       "kind": "archive",
-      "detail": "Notion 소셜 미디어 콘텐츠의 Threads·Instagram 링크를 임베드와 메타데이터로 탐색하는 소재 찾기 보드",
+      "detail": "Notion 소셜 미디어 콘텐츠의 Threads·Instagram 링크를 Clef 분석과 함께 판별하는 소재 찾기 보드",
       "deployment_name": "sns idea finder",
-      "spa_fallback": false
+      "spa_fallback": false,
+      "api_origins": [
+        {
+          "origin_id": "sns-triage-api",
+          "domain_name": "7iblnkftx7se2fjjg7ske5ig5y0bpgpp.lambda-url.ap-northeast-2.on.aws",
+          "path_pattern": "/api/*",
+          "origin_path": ""
+        }
+      ]
     }
   ],
   "agents": [

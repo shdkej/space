@@ -1,0 +1,956 @@
+import * as React from "react";
+import {
+  ArrowUpRight,
+  Check,
+  Clock,
+  Copy,
+  KeyRound,
+  LayoutGrid,
+  PanelRight,
+  Rows3,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { EmbedStage } from "@/components/EmbedStage";
+import { IdeaCard } from "@/components/IdeaCard";
+import { Sidebar } from "@/components/Sidebar";
+import { cn } from "@/lib/utils";
+import type { ItemsPayload, SnsItem, TriageStatus } from "@/types";
+
+const PIN_STORAGE_KEY = "sns-owner-pin-v1";
+const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
+const LAYOUT_STORAGE_KEY = "sns-layout-v2";
+
+type QueueTab = "미판별" | "채택" | "보류" | "패스" | "전체";
+const QUEUE_TABS: { id: QueueTab; label: string; dot?: string }[] = [
+  { id: "미판별", label: "미판별", dot: "bg-zinc-400" },
+  { id: "채택", label: "채택", dot: "bg-emerald-500" },
+  { id: "보류", label: "보류", dot: "bg-amber-400" },
+  { id: "패스", label: "패스", dot: "bg-zinc-700" },
+  { id: "전체", label: "전체" },
+];
+
+function loadLocalOverrides(): Record<string, { triage_status?: TriageStatus; memo?: string }> {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_OVERRIDES_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalOverrides(map: Record<string, { triage_status?: TriageStatus; memo?: string }>) {
+  try {
+    localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function App() {
+  const [items, setItems] = React.useState<SnsItem[]>([]);
+  const [syncedAt, setSyncedAt] = React.useState<string>("");
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState("");
+
+  // Filters & view state
+  const [queueTab, setQueueTab] = React.useState<QueueTab>("미판별");
+  const [query, setQuery] = React.useState("");
+  const [topic, setTopic] = React.useState("all");
+  const [clefFit, setClefFit] = React.useState("all");
+  const [platform, setPlatform] = React.useState("all");
+  const [category, setCategory] = React.useState("all");
+  const [format, setFormat] = React.useState("all");
+  const [embedOnly, setEmbedOnly] = React.useState(false);
+  const [clefAdoptOnly, setClefAdoptOnly] = React.useState(false);
+  const [sortBy, setSortBy] = React.useState<"newest" | "clef" | "oldest">("newest");
+  const [layout, setLayout] = React.useState<"focus" | "grid">(() => {
+    try {
+      return localStorage.getItem(LAYOUT_STORAGE_KEY) === "grid" ? "grid" : "focus";
+    } catch {
+      return "focus";
+    }
+  });
+  const [sidebarOpen, setSidebarOpen] = React.useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
+
+  // Triage / Clef / Auth state
+  const [ownerPin, setOwnerPin] = React.useState<string>(() => {
+    try {
+      return localStorage.getItem(PIN_STORAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [pinVerified, setPinVerified] = React.useState(false);
+  const [pinModalOpen, setPinModalOpen] = React.useState(false);
+  const [pinInput, setPinInput] = React.useState("");
+  const [pinError, setPinError] = React.useState("");
+  const [pinChecking, setPinChecking] = React.useState(false);
+
+  const [busyIds, setBusyIds] = React.useState<Set<string>>(new Set());
+  const [clefRunningIds, setClefRunningIds] = React.useState<Set<string>>(new Set());
+  const [batchClefBusy, setBatchClefBusy] = React.useState(false);
+  const [inspectItem, setInspectItem] = React.useState<SnsItem | null>(null);
+  const [toast, setToast] = React.useState("");
+
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const toastTimerRef = React.useRef<number | undefined>(undefined);
+
+  const showToast = React.useCallback((msg: string) => {
+    setToast(msg);
+    window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(""), 2600);
+  }, []);
+
+  // Load items from live API (/api/items), fallback to static /data/items.json
+  const fetchItems = React.useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      let data: ItemsPayload | null = null;
+      try {
+        const apiRes = await fetch("/api/items", { cache: "no-store" });
+        if (apiRes.ok) {
+          const ct = apiRes.headers.get("content-type") || "";
+          if (ct.includes("application/json")) {
+            data = await apiRes.json();
+          }
+        }
+      } catch {
+        // Fallback to static JSON in local preview
+      }
+      if (!data) {
+        const res = await fetch("./data/items.json", { cache: "no-cache" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+      }
+      const overrides = loadLocalOverrides();
+      const merged = (data?.items || []).map((it) => {
+        const ov = overrides[it.id];
+        return {
+          ...it,
+          triage_status: (it.triage_status || ov?.triage_status || "미판별") as TriageStatus,
+          memo: it.memo || ov?.memo || "",
+        };
+      });
+      setItems(merged);
+      setSyncedAt(data?.source?.synced_at || "");
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "불러오기 실패");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
+
+  // Verify saved PIN silently on boot
+  React.useEffect(() => {
+    if (!ownerPin) {
+      setPinVerified(false);
+      return;
+    }
+    fetch("/api/auth/verify", {
+      method: "POST",
+      headers: { "X-Owner-Pin": ownerPin },
+    })
+      .then((r) => setPinVerified(r.ok))
+      .catch(() => setPinVerified(false));
+  }, [ownerPin]);
+
+  // Persist layout choice
+  const updateLayout = (next: "focus" | "grid") => {
+    setLayout(next);
+    try {
+      localStorage.setItem(LAYOUT_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Keyboard shortcuts ("/" or Cmd+K focuses search)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSidebarOpen(true);
+        setMobileSidebarOpen(true);
+        window.setTimeout(() => searchInputRef.current?.focus(), 40);
+      } else if (
+        e.key === "/" &&
+        !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")
+      ) {
+        e.preventDefault();
+        setSidebarOpen(true);
+        setMobileSidebarOpen(true);
+        window.setTimeout(() => searchInputRef.current?.focus(), 40);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Queue counts
+  const queueCounts = React.useMemo(() => {
+    const c: Record<QueueTab, number> = { 미판별: 0, 채택: 0, 보류: 0, 패스: 0, 전체: items.length };
+    for (const it of items) {
+      const s = it.triage_status || "미판별";
+      if (s in c) c[s as QueueTab] += 1;
+    }
+    return c;
+  }, [items]);
+
+  // Filtered + sorted visible list
+  const visibleItems = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = items.filter((it) => {
+      if (queueTab !== "전체" && it.triage_status !== queueTab) return false;
+      if (topic !== "all" && (it.clef?.topic || "기타") !== topic) return false;
+      if (clefFit !== "all" && it.clef?.fit !== clefFit) return false;
+      if (platform !== "all" && it.platform !== platform) return false;
+      if (category !== "all" && it.category !== category) return false;
+      if (format !== "all" && it.format !== format) return false;
+      if (embedOnly && !it.oembed_ok) return false;
+      if (clefAdoptOnly && it.clef?.suggest !== "채택") return false;
+      if (q) {
+        const hay = [
+          it.title,
+          it.content,
+          it.summary,
+          it.traits,
+          it.category,
+          it.author,
+          it.memo,
+          it.clef?.topic || "",
+          it.clef?.hook || "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!q.split(/\s+/).every((tok) => hay.includes(tok))) return false;
+      }
+      return true;
+    });
+
+    const fitRank: Record<string, number> = { high: 3, medium: 2, low: 1 };
+    const sorted = [...list];
+    if (sortBy === "oldest") {
+      sorted.sort((a, b) => a.saved_date.localeCompare(b.saved_date));
+    } else if (sortBy === "clef") {
+      sorted.sort((a, b) => {
+        const fa = fitRank[a.clef?.fit || ""] || 0;
+        const fb = fitRank[b.clef?.fit || ""] || 0;
+        if (fb !== fa) return fb - fa;
+        const pa = a.clef?.fit_prob || 0;
+        const pb = b.clef?.fit_prob || 0;
+        if (pb !== pa) return pb - pa;
+        return b.saved_date.localeCompare(a.saved_date);
+      });
+    } else {
+      sorted.sort((a, b) => b.saved_date.localeCompare(a.saved_date));
+    }
+    return sorted;
+  }, [items, queueTab, query, topic, clefFit, platform, category, format, embedOnly, clefAdoptOnly, sortBy]);
+
+  const resetFilters = React.useCallback(() => {
+    setQuery("");
+    setTopic("all");
+    setClefFit("all");
+    setPlatform("all");
+    setCategory("all");
+    setFormat("all");
+    setEmbedOnly(false);
+    setClefAdoptOnly(false);
+  }, []);
+
+  // Verify PIN submit
+  const handleVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = pinInput.trim();
+    if (!cleaned) return;
+    setPinChecking(true);
+    setPinError("");
+    try {
+      const r = await fetch("/api/auth/verify", {
+        method: "POST",
+        headers: { "X-Owner-Pin": cleaned },
+      });
+      if (!r.ok) {
+        setPinError("PIN이 일치하지 않습니다.");
+        return;
+      }
+      setOwnerPin(cleaned);
+      setPinVerified(true);
+      try {
+        localStorage.setItem(PIN_STORAGE_KEY, cleaned);
+      } catch {
+        // ignore
+      }
+      setPinModalOpen(false);
+      setPinInput("");
+      showToast("Notion · Clef 쓰기 연동이 활성화되었습니다.");
+    } catch {
+      setPinError("API 서버에 연결할 수 없습니다.");
+    } finally {
+      setPinChecking(false);
+    }
+  };
+
+  // Triage status & memo update (Notion + S3 via /api/triage, or local preview if PIN not set)
+  const mutateTriage = React.useCallback(
+    async (item: SnsItem, patch: { status?: TriageStatus; memo?: string }) => {
+      const nextStatus = patch.status ?? item.triage_status;
+      const nextMemo = patch.memo ?? item.memo;
+
+      // Optimistic update
+      setItems((prev) =>
+        prev.map((x) =>
+          x.id === item.id ? { ...x, triage_status: nextStatus, memo: nextMemo } : x
+        )
+      );
+      if (inspectItem?.id === item.id) {
+        setInspectItem((prev) =>
+          prev ? { ...prev, triage_status: nextStatus, memo: nextMemo } : null
+        );
+      }
+
+      if (!pinVerified || !ownerPin) {
+        const ov = loadLocalOverrides();
+        ov[item.id] = { triage_status: nextStatus, memo: nextMemo };
+        saveLocalOverrides(ov);
+        showToast(
+          patch.status
+            ? `브라우저에 '${nextStatus}' 저장 (Notion 반영은 PIN 연동 필요)`
+            : "브라우저에 메모 저장됨"
+        );
+        return;
+      }
+
+      setBusyIds((s) => new Set(s).add(item.id));
+      try {
+        const res = await fetch("/api/triage", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Owner-Pin": ownerPin,
+          },
+          body: JSON.stringify({
+            id: item.id,
+            status: patch.status,
+            memo: patch.memo,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+        showToast(
+          patch.status ? `Notion에 '${nextStatus}' 반영 완료` : "Notion에 메모 저장 완료"
+        );
+      } catch (err) {
+        // Rollback on failure
+        setItems((prev) =>
+          prev.map((x) => (x.id === item.id ? item : x))
+        );
+        showToast(`저장 실패: ${err instanceof Error ? err.message : "오류"}`);
+      } finally {
+        setBusyIds((s) => {
+          const n = new Set(s);
+          n.delete(item.id);
+          return n;
+        });
+      }
+    },
+    [ownerPin, pinVerified, inspectItem, showToast]
+  );
+
+  // Live Cloudflare Clef scoring via /api/clef
+  const runClefForIds = React.useCallback(
+    async (ids: string[]) => {
+      if (!pinVerified || !ownerPin) {
+        setPinModalOpen(true);
+        showToast("Clef 판정을 실행하려면 오너 PIN을 입력해 주세요.");
+        return;
+      }
+      const batch = ids.slice(0, 10);
+      if (!batch.length) return;
+      setClefRunningIds((prev) => new Set([...prev, ...batch]));
+      try {
+        const res = await fetch("/api/clef", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Owner-Pin": ownerPin,
+          },
+          body: JSON.stringify({ ids: batch }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const byId = new Map<string, SnsItem["clef"]>();
+        for (const u of data.updated || []) {
+          byId.set(u.id, u.clef);
+        }
+        setItems((prev) =>
+          prev.map((x) => (byId.has(x.id) ? { ...x, clef: byId.get(x.id) } : x))
+        );
+        showToast(`Clef 판정 ${byId.size}건 완료 · Notion 반영됨`);
+      } catch (err) {
+        showToast(`Clef 판정 실패: ${err instanceof Error ? err.message : "오류"}`);
+      } finally {
+        setClefRunningIds((prev) => {
+          const next = new Set(prev);
+          batch.forEach((id) => next.delete(id));
+          return next;
+        });
+      }
+    },
+    [ownerPin, pinVerified, showToast]
+  );
+
+  const handleBatchClef = async () => {
+    setBatchClefBusy(true);
+    try {
+      const unscored = items.filter((x) => !x.clef).map((x) => x.id);
+      const targets = unscored.length > 0 ? unscored.slice(0, 10) : visibleItems.slice(0, 6).map((x) => x.id);
+      await runClefForIds(targets);
+    } finally {
+      setBatchClefBusy(false);
+    }
+  };
+
+  const copyText = React.useCallback(
+    async (text: string, msg: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(msg);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(msg);
+      }
+    },
+    [showToast]
+  );
+
+  const handleCopyItem = React.useCallback(
+    (item: SnsItem) => {
+      const lines = [
+        `## ${item.title}`,
+        `- 플랫폼: ${item.platform === "threads" ? "Threads" : "Instagram"} (${item.author})`,
+        `- 카테고리: ${item.category} · ${item.format}`,
+        item.clef
+          ? `- Clef: 적합 ${item.clef.fit_label} · ${item.clef.topic} · ${item.clef.hook}`
+          : "",
+        `- 요약: ${item.summary}`,
+        `- 특징: ${item.traits}`,
+        `- 원문: ${item.canonical_url}`,
+        item.memo ? `- 메모: ${item.memo}` : "",
+      ].filter(Boolean);
+      copyText(lines.join("\n"), "소재 요약을 복사했습니다.");
+    },
+    [copyText]
+  );
+
+  const handleExportAdopted = () => {
+    const adopted = items.filter((x) => x.triage_status === "채택");
+    if (!adopted.length) return;
+    const md = [
+      `# 채택한 SNS 소재 (${adopted.length}건)`,
+      "",
+      ...adopted.map((it, idx) =>
+        [
+          `### ${idx + 1}. ${it.title}`,
+          `- 플랫폼/작성자: ${it.platform === "threads" ? "Threads" : "Instagram"} · ${it.author}`,
+          `- 주제/카테고리: ${it.clef?.topic || it.category} (${it.format})`,
+          `- 요약: ${it.summary}`,
+          `- 특징: ${it.traits}`,
+          `- 링크: ${it.canonical_url}`,
+          it.memo ? `- 내 메모: ${it.memo}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      ),
+    ].join("\n\n");
+    copyText(md, `채택 소재 ${adopted.length}건을 마크다운으로 복사했습니다.`);
+  };
+
+  // Active filter chips
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (topic !== "all") activeChips.push({ key: "topic", label: `주제: ${topic}`, clear: () => setTopic("all") });
+  if (clefFit !== "all")
+    activeChips.push({
+      key: "fit",
+      label: `Clef 적합: ${clefFit === "high" ? "높음" : clefFit === "medium" ? "보통" : "낮음"}`,
+      clear: () => setClefFit("all"),
+    });
+  if (platform !== "all")
+    activeChips.push({
+      key: "platform",
+      label: platform === "threads" ? "Threads" : "Instagram",
+      clear: () => setPlatform("all"),
+    });
+  if (category !== "all")
+    activeChips.push({ key: "category", label: category, clear: () => setCategory("all") });
+  if (format !== "all")
+    activeChips.push({ key: "format", label: format, clear: () => setFormat("all") });
+  if (clefAdoptOnly)
+    activeChips.push({ key: "adoptOnly", label: "Clef 추천 채택", clear: () => setClefAdoptOnly(false) });
+  if (embedOnly)
+    activeChips.push({ key: "embedOnly", label: "임베드 가능", clear: () => setEmbedOnly(false) });
+  if (query.trim())
+    activeChips.push({ key: "query", label: `“${query.trim()}”`, clear: () => setQuery("") });
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md lg:px-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
+              <svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect x="4" y="6" width="10" height="20" rx="2" fill="#18181B" />
+                <path d="M18 9H28M18 14H28M18 19H25M18 24H23" stroke="#71717A" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            </div>
+            <h1 className="text-[15px] font-semibold tracking-tight text-zinc-950">소재 서랍</h1>
+          </div>
+
+          {/* Triage Queue Pill Tabs */}
+          <nav
+            aria-label="판별 상태 탭"
+            className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/70 p-1 md:flex"
+          >
+            {QUEUE_TABS.map((tab) => {
+              const active = queueTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setQueueTab(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all",
+                    active
+                      ? "bg-white text-zinc-950 shadow-sm"
+                      : "text-zinc-500 hover:text-zinc-900"
+                  )}
+                >
+                  {tab.dot && <span className={cn("h-1.5 w-1.5 rounded-full", tab.dot)} />}
+                  <span>{tab.label}</span>
+                  <span className="tabular-nums text-[11px] text-zinc-400">{queueCounts[tab.id]}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Right Controls */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarOpen(true);
+              setMobileSidebarOpen(true);
+              window.setTimeout(() => searchInputRef.current?.focus(), 40);
+            }}
+            className="hidden h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 text-xs text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 sm:inline-flex"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span>검색</span>
+            <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 ring-1 ring-inset ring-zinc-200">
+              ⌘K
+            </kbd>
+          </button>
+
+          <select
+            aria-label="정렬 기준"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "oldest")}
+            className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
+          >
+            <option value="newest">최신 저장순</option>
+            <option value="clef">Clef 적합도순</option>
+            <option value="oldest">오래된순</option>
+          </select>
+
+          <div
+            role="group"
+            aria-label="레이아웃 전환"
+            className="hidden items-center rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 xl:inline-flex"
+          >
+            <button
+              type="button"
+              onClick={() => updateLayout("focus")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
+                layout === "focus" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+              )}
+              title="집중 보기 (1열 넓게)"
+            >
+              <Rows3 className="h-3.5 w-3.5" />
+              집중
+            </button>
+            <button
+              type="button"
+              onClick={() => updateLayout("grid")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
+                layout === "grid" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+              )}
+              title="2열 보드"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              2열
+            </button>
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (window.innerWidth < 1024) {
+                setMobileSidebarOpen((v) => !v);
+              } else {
+                setSidebarOpen((v) => !v);
+              }
+            }}
+            aria-label="사이드바 토글"
+          >
+            <PanelRight className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">사이드바</span>
+          </Button>
+        </div>
+      </header>
+
+      {/* Mobile Queue Tabs */}
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200/70 bg-white px-4 py-2 md:hidden">
+        {QUEUE_TABS.map((tab) => {
+          const active = queueTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setQueueTab(tab.id)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+                active ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
+              )}
+            >
+              <span>{tab.label}</span>
+              <span className="tabular-nums text-[11px] opacity-75">{queueCounts[tab.id]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Workspace + Right Sidebar */}
+      <div className="flex min-h-[calc(100vh-3.5rem)] items-start">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+          <div className={cn("mx-auto", layout === "focus" ? "max-w-[960px]" : "max-w-[1440px]")}>
+            {/* Sub-header context & active filter chips */}
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-zinc-900">{queueTab} 소재</span>
+                  <span className="text-xs text-zinc-400 tabular-nums">
+                    {visibleItems.length}건 표시 · 전체 {items.length}건
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500">
+                  핵심 주제 <span className="font-medium text-zinc-700">미니멀라이프 · AI · 비즈니스</span> 기준으로 Cloudflare Clef가 적합도와 훅을 분석했습니다.
+                </p>
+              </div>
+
+              {activeChips.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {activeChips.map((ch) => (
+                    <button
+                      key={ch.key}
+                      type="button"
+                      onClick={ch.clear}
+                      className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50"
+                    >
+                      <span>{ch.label}</span>
+                      <X className="h-3 w-3 text-zinc-400" />
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="px-1.5 text-xs text-zinc-400 hover:text-zinc-900"
+                  >
+                    초기화
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Content States */}
+            {loading ? (
+              <div className="space-y-5">
+                {[1, 2].map((n) => (
+                  <div
+                    key={n}
+                    className="h-[420px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white"
+                  />
+                ))}
+              </div>
+            ) : loadError ? (
+              <div className="rounded-2xl border border-zinc-200 bg-white px-6 py-16 text-center">
+                <p className="text-sm font-semibold text-zinc-900">데이터를 불러오지 못했습니다.</p>
+                <p className="mt-1 text-xs text-zinc-500">{loadError}</p>
+                <Button variant="outline" size="sm" className="mt-4" onClick={fetchItems}>
+                  다시 시도
+                </Button>
+              </div>
+            ) : visibleItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-zinc-300/80 bg-white/80 px-6 py-20 text-center">
+                <p className="text-base font-semibold text-zinc-900">
+                  {queueTab === "미판별" && activeChips.length === 0
+                    ? "오늘 미판별 소재를 모두 정리했습니다."
+                    : "조건에 맞는 소재가 없습니다."}
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-500">
+                  {activeChips.length > 0
+                    ? "적용된 필터를 해제하거나 다른 탭을 확인해 보세요."
+                    : "채택·보류·전체 탭에서 정리한 소재를 확인할 수 있습니다."}
+                </p>
+                <div className="mt-5 flex justify-center gap-2">
+                  {activeChips.length > 0 && (
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      필터 초기화
+                    </Button>
+                  )}
+                  {queueTab !== "전체" && (
+                    <Button size="sm" onClick={() => setQueueTab("전체")}>
+                      전체 소재 보기
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  "grid",
+                  layout === "focus"
+                    ? "grid-cols-1 gap-6"
+                    : "grid-cols-1 gap-5 2xl:grid-cols-2"
+                )}
+              >
+                {visibleItems.map((item) => (
+                  <IdeaCard
+                    key={item.id}
+                    item={item}
+                    layout={layout}
+                    isBusy={busyIds.has(item.id)}
+                    isClefRunning={clefRunningIds.has(item.id)}
+                    onTriage={(it, status) => mutateTriage(it, { status })}
+                    onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
+                    onRunClef={(it) => runClefForIds([it.id])}
+                    onInspect={setInspectItem}
+                    onCopy={handleCopyItem}
+                    onFilterCategory={(cat) => setCategory((cur) => (cur === cat ? "all" : cat))}
+                    onFilterTopic={(tp) => setTopic((cur) => (cur === tp ? "all" : tp))}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+
+        {/* Right Sidebar (Desktop collapsible + Mobile drawer) */}
+        <Sidebar
+          desktopOpen={sidebarOpen}
+          mobileOpen={mobileSidebarOpen}
+          onClose={() => setMobileSidebarOpen(false)}
+          items={items}
+          query={query}
+          onQueryChange={setQuery}
+          searchInputRef={searchInputRef}
+          topic={topic}
+          onTopicChange={setTopic}
+          clefFit={clefFit}
+          onClefFitChange={setClefFit}
+          platform={platform}
+          onPlatformChange={setPlatform}
+          category={category}
+          onCategoryChange={setCategory}
+          format={format}
+          onFormatChange={setFormat}
+          embedOnly={embedOnly}
+          onEmbedOnlyChange={setEmbedOnly}
+          clefAdoptOnly={clefAdoptOnly}
+          onClefAdoptOnlyChange={setClefAdoptOnly}
+          onReset={resetFilters}
+          onExportAdopted={handleExportAdopted}
+          onBatchClef={handleBatchClef}
+          batchClefBusy={batchClefBusy}
+          pinVerified={pinVerified}
+          onOpenPinModal={() => {
+            setPinError("");
+            setPinModalOpen(true);
+          }}
+          syncedAt={syncedAt}
+        />
+      </div>
+
+      {/* Inspect Modal (Full-width Embed + Metadata + Triage) */}
+      <Dialog open={!!inspectItem} onOpenChange={(o) => !o && setInspectItem(null)}>
+        {inspectItem && (
+          <DialogContent>
+            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 pr-14">
+              <div className="flex min-w-0 items-center gap-2">
+                <Badge variant={inspectItem.platform === "threads" ? "default" : "rose"}>
+                  {inspectItem.platform === "threads" ? "Threads" : "Instagram"}
+                </Badge>
+                <span className="truncate text-sm font-semibold text-zinc-900">{inspectItem.author}</span>
+                <span className="text-xs text-zinc-400 tabular-nums">{inspectItem.saved_date}</span>
+              </div>
+              <Button variant="outline" size="xs" asChild>
+                <a href={inspectItem.canonical_url} target="_blank" rel="noopener noreferrer">
+                  원문 열기
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              </Button>
+            </div>
+
+            <div className="grid max-h-[calc(100vh-8rem)] grid-cols-1 overflow-y-auto md:grid-cols-[420px_minmax(0,1fr)]">
+              <div className="border-b border-zinc-100 bg-zinc-50/70 p-4 md:border-b-0 md:border-r">
+                <EmbedStage item={inspectItem} eager maxHeightClass="h-[540px]" />
+              </div>
+              <div className="flex flex-col justify-between gap-5 p-6">
+                <div className="space-y-4">
+                  {inspectItem.clef && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={inspectItem.clef.fit === "high" ? "emerald" : inspectItem.clef.fit === "medium" ? "amber" : "outline"}>
+                        <Sparkles className="h-3 w-3" />
+                        Clef 적합 {inspectItem.clef.fit_label}
+                      </Badge>
+                      <Badge variant="violet">{inspectItem.clef.topic}</Badge>
+                      <Badge variant="secondary">{inspectItem.clef.hook}</Badge>
+                    </div>
+                  )}
+                  <h2 className="text-lg font-semibold leading-snug text-zinc-950">{inspectItem.title}</h2>
+                  <p className="text-sm leading-relaxed text-zinc-600">{inspectItem.content}</p>
+                  <div className="rounded-xl border border-zinc-200/80 bg-zinc-50 p-3.5">
+                    <div className="mb-1 text-[11px] font-semibold text-zinc-400">요약</div>
+                    <p className="text-sm font-medium text-zinc-800">{inspectItem.summary}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-xs text-zinc-600">
+                    <Badge variant="outline">{inspectItem.category}</Badge>
+                    <Badge variant="secondary">{inspectItem.format}</Badge>
+                    <Badge variant="secondary">{inspectItem.traits}</Badge>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant={inspectItem.triage_status === "채택" ? "adoptActive" : "adopt"}
+                      onClick={() => mutateTriage(inspectItem, { status: "채택" })}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      채택
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={inspectItem.triage_status === "보류" ? "holdActive" : "hold"}
+                      onClick={() => mutateTriage(inspectItem, { status: "보류" })}
+                    >
+                      <Clock className="h-3.5 w-3.5" />
+                      보류
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={inspectItem.triage_status === "패스" ? "passActive" : "pass"}
+                      onClick={() => mutateTriage(inspectItem, { status: "패스" })}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      패스
+                    </Button>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => handleCopyItem(inspectItem)}>
+                    <Copy className="h-3.5 w-3.5" />
+                    복사
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      {/* Owner PIN Modal */}
+      <Dialog open={pinModalOpen} onOpenChange={setPinModalOpen}>
+        <DialogContent className="w-[min(400px,calc(100vw-2rem))] p-6">
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-100 text-zinc-900">
+                <KeyRound className="h-4 w-4" />
+              </div>
+              <h2 className="pt-1 text-base font-semibold text-zinc-950">Notion · Clef 오너 연동</h2>
+              <p className="text-xs leading-relaxed text-zinc-500">
+                PIN을 1회 입력하면 채택·보류·패스·메모와 Cloudflare Clef 판정이 Notion DB와 S3에 즉시 저장됩니다.
+              </p>
+            </div>
+
+            <form onSubmit={handleVerifyPin} className="space-y-3">
+              <input
+                type="password"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="오너 PIN 입력"
+                autoFocus
+                className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm focus:border-zinc-900 focus:bg-white focus:outline-none"
+              />
+              {pinError && <p className="text-xs font-medium text-rose-600">{pinError}</p>}
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {pinVerified ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setOwnerPin("");
+                      setPinVerified(false);
+                      localStorage.removeItem(PIN_STORAGE_KEY);
+                      setPinModalOpen(false);
+                      showToast("PIN 연동을 해제했습니다.");
+                    }}
+                  >
+                    연동 해제
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Button type="submit" size="sm" disabled={pinChecking || !pinInput.trim()}>
+                  {pinChecking ? "확인 중..." : "연동하기"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Floating Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

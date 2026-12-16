@@ -301,6 +301,10 @@ jobs:
             sync_options=()
             exclusions+=(--exclude "work-counts.json" --exclude "promotion-index.json")
           fi
+          if [ "$DOMAIN_NAME" = "sns.aws.shdkej.com" ]; then
+            # Live triage & Clef updates are written directly to S3 by sns-triage-api.
+            exclusions+=(--exclude "data/items.json")
+          fi
           long_cache_dirs=()
           if [ "$DOMAIN_NAME" = "korea.minimalcollector.com" ]; then
             # Store photos change rarely: browsers keep them 7 days, CloudFront

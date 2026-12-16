@@ -92,11 +92,16 @@ export const IdeaCard = React.memo(function IdeaCard({
         isActive ? "border-zinc-900 ring-1 ring-zinc-900/10" : "border-zinc-200/80",
         layout === "focus"
           ? "grid-cols-1 md:grid-cols-[364px_minmax(0,1fr)]"
-          : "grid-cols-1 xl:grid-cols-[296px_minmax(0,1fr)]"
+          : "grid-cols-1"
       )}
     >
-      {/* Left Pane: 컨텐츠 (Live Embed) */}
-      <div className="flex min-w-0 flex-col border-b border-zinc-100 bg-zinc-50/50 md:border-b-0 md:border-r">
+      {/* Left/Top Pane: 컨텐츠 (Live Embed) */}
+      <div
+        className={cn(
+          "flex min-w-0 flex-col border-b border-zinc-100 bg-zinc-50/50",
+          layout === "focus" && "md:border-b-0 md:border-r"
+        )}
+      >
         <div className="flex items-center justify-between gap-2 border-b border-zinc-100 bg-white/90 px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -140,7 +145,7 @@ export const IdeaCard = React.memo(function IdeaCard({
 
         <EmbedStage
           item={item}
-          maxHeightClass={layout === "focus" ? "h-[450px]" : "h-[395px]"}
+          maxHeightClass={layout === "focus" ? "h-[450px]" : "h-[340px]"}
         />
       </div>
 

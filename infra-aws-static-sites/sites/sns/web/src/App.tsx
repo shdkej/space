@@ -702,7 +702,7 @@ export function App() {
               <div
                 role="group"
                 aria-label="레이아웃 전환"
-                className="hidden items-center rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 xl:inline-flex"
+                className="hidden items-center rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 md:inline-flex"
               >
                 <button
                   type="button"
@@ -888,10 +888,10 @@ export function App() {
             ) : (
               <div
                 className={cn(
-                  "grid",
+                  "grid items-start",
                   layout === "focus"
                     ? "grid-cols-1 gap-6"
-                    : "grid-cols-1 gap-5 2xl:grid-cols-2"
+                    : "grid-cols-1 gap-5 md:grid-cols-2"
                 )}
               >
                 {visibleItems.map((item) => (

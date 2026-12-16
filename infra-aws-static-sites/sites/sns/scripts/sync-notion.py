@@ -79,6 +79,27 @@ SUGGEST_LABELS = {
     "hold": "보류",
     "pass": "패스",
 }
+FIT_REASONS = {
+    "high_problem": "시청자가 겪는 문제와 해결책이 구체적으로 드러남",
+    "high_example": "바로 참고·변형해 볼 수 있는 구체적인 실전 사례",
+    "high_result": "궁금해할 결과·실험·비교가 분명하게 제시됨",
+    "medium_target": "주제는 맞지만 내 타겟·각도에 맞게 좁힐 필요 있음",
+    "medium_benefit": "관심사는 겹치지만 시청자가 얻을 점이 더 선명해야 함",
+    "low_other": "핵심 주제·타겟 시청자의 관심사와 거리가 있음",
+    "low_evidence": "제목·본문 근거가 부족해 관련성을 확인하기 어려움",
+}
+CLICK_LABELS = {
+    "problem": "겪는 문제의 답을 기대함",
+    "outcome": "어떤 결과가 나올지 궁금함",
+    "example": "구체적인 사례를 보고 싶음",
+    "unclear": "누를 이유가 아직 불명확함",
+}
+RISK_LABELS = {
+    "delay": "본론이 늦게 시작됨",
+    "mismatch": "제목 기대와 내용 거리 있음",
+    "context": "맥락 이해가 어려움",
+    "none": "뚜렷한 이탈 요인 없음",
+}
 
 CLEF_QUESTIONS = {
     "topic": {
@@ -99,6 +120,16 @@ CLEF_QUESTIONS = {
             "medium": "관련성이나 참고 가치는 있으나 각도·포맷 변형이 필요한 보류 수준",
             "low": "criteria_doc의 무조건 패스 조건에 해당하거나 핵심 주제와 거리가 멀음",
         },
+    },
+    "fit_reason": {
+        "type": "choice",
+        "instructions": "위 fit 판정의 가장 핵심적인 편집 근거 1가지를 고르세요. 본문 근거가 부족하면 low_evidence를 선택하세요.",
+        "criteria": FIT_REASONS,
+    },
+    "click": {
+        "type": "choice",
+        "instructions": "타겟 시청자·독자가 이 제목/소재를 클릭할 가장 강한 이유는?",
+        "criteria": CLICK_LABELS,
     },
     "hook": {
         "type": "choice",
@@ -278,6 +309,14 @@ def build_user_feedback(items: list[dict]) -> dict:
     }
 
 
+def split_evidence_lines(text: str, max_lines: int = 8) -> dict[str, str]:
+    raw = (text or "").strip()
+    if not raw:
+        return {}
+    parts = [s.strip()[:220] for s in re.split(r"[\n]+|(?<=[.!?。])\s+", raw) if len(s.strip()) >= 8]
+    return {f"line_{i}": line for i, line in enumerate(parts[:max_lines])}
+
+
 def evaluate_clef(
     item: dict,
     account: str,
@@ -285,6 +324,8 @@ def evaluate_clef(
     criteria_doc: str = "",
     user_feedback: dict | None = None,
 ) -> dict | None:
+    excerpt = str(item.get("captions") or item.get("content") or "").strip()
+    evidence = split_evidence_lines(excerpt, max_lines=8)
     state: dict = {
         "focus_topics": ["미니멀라이프", "AI", "비즈니스"],
         "platform": item["platform"],
@@ -295,14 +336,35 @@ def evaluate_clef(
         "summary": item["summary"][:400],
         "traits": item["traits"][:200],
     }
-    if item.get("likes") or item.get("comments"):
-        state["engagement"] = {"likes": item.get("likes", ""), "comments": item.get("comments", "")}
+    if item.get("captions"):
+        state["captions_30s"] = str(item["captions"])[:1000]
+    if evidence:
+        state["lines"] = evidence
+    if item.get("likes") or item.get("comments") or item.get("views"):
+        state["engagement"] = {
+            "views": item.get("views", ""),
+            "likes": item.get("likes", ""),
+            "comments": item.get("comments", ""),
+        }
     if criteria_doc:
         state["criteria_doc"] = criteria_doc
     if user_feedback and (user_feedback.get("adopted_examples") or user_feedback.get("passed_examples")):
         state["user_feedback"] = user_feedback
 
-    body = {"model": "clef", "state": state, "questions": CLEF_QUESTIONS}
+    questions = dict(CLEF_QUESTIONS)
+    if evidence:
+        questions["risk"] = {
+            "type": "choice",
+            "instructions": "제공된 본문·도입부에서 가장 큰 이탈 요인은?",
+            "criteria": RISK_LABELS,
+        }
+        questions["evidence"] = {
+            "type": "choice",
+            "instructions": "위 판정의 가장 직접적인 근거가 되는 원문 한 줄을 고르세요.",
+            "criteria": {**evidence, "unknown": "해당 문장 없음"},
+        }
+
+    body = {"model": "clef", "state": state, "questions": questions}
     req = urllib.request.Request(
         f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{CLEF_MODEL}",
         data=json.dumps(body).encode("utf-8"),
@@ -320,6 +382,10 @@ def evaluate_clef(
             return None
         topic_c = answers["topic"]["choice"]
         fit_c = answers["fit"]["choice"]
+        fit_reason_c = answers.get("fit_reason", {}).get("choice", "")
+        click_c = answers.get("click", {}).get("choice", "")
+        risk_c = answers.get("risk", {}).get("choice", "")
+        ev_c = answers.get("evidence", {}).get("choice", "")
         hook_c = answers["hook"]["choice"]
         orig_c = answers["originality"]["choice"]
         eff_c = answers["effort"]["choice"]
@@ -332,6 +398,13 @@ def evaluate_clef(
             "fit": fit_c,
             "fit_label": FIT_LABELS.get(fit_c, fit_c),
             "fit_prob": round(float(answers["fit"].get("probabilities", {}).get(fit_c, 0)), 3),
+            "fit_reason_code": fit_reason_c,
+            "fit_reason": FIT_REASONS.get(fit_reason_c, ""),
+            "click_code": click_c,
+            "click": CLICK_LABELS.get(click_c, ""),
+            "risk_code": risk_c,
+            "risk": RISK_LABELS.get(risk_c, ""),
+            "evidence_quote": evidence.get(ev_c, "") if ev_c and ev_c != "unknown" else "",
             "hook": HOOK_LABELS.get(hook_c, hook_c),
             "hook_code": hook_c,
             "originality": ORIGINALITY_LABELS.get(orig_c, orig_c),
@@ -454,7 +527,29 @@ def resolve_share_url(url: str) -> str:
     return cur
 
 
+def extract_youtube_id(url: str) -> str:
+    if not url:
+        return ""
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.netloc or "").lower()
+    path = parsed.path or ""
+    if "youtu.be" in host:
+        m = re.match(r"^/([A-Za-z0-9_-]{11})", path)
+        return m.group(1) if m else ""
+    if "youtube.com" in host or "youtube-nocookie.com" in host:
+        qs = urllib.parse.parse_qs(parsed.query)
+        if qs.get("v") and re.fullmatch(r"[A-Za-z0-9_-]{11}", qs["v"][0]):
+            return qs["v"][0]
+        m = re.match(r"^/(?:shorts|embed|live)/([A-Za-z0-9_-]{11})", path)
+        if m:
+            return m.group(1)
+    return ""
+
+
 def canonicalize(url: str, platform: str) -> str:
+    if platform == "youtube":
+        vid = extract_youtube_id(url)
+        return f"https://www.youtube.com/watch?v={vid}" if vid else url
     parsed = urllib.parse.urlparse(url)
     path = parsed.path
     if platform == "instagram":
@@ -475,6 +570,8 @@ def canonicalize(url: str, platform: str) -> str:
 
 
 def fetch_oembed(url: str, platform: str) -> tuple[bool, str]:
+    if platform == "youtube":
+        return bool(extract_youtube_id(url)), ""
     q = urllib.parse.quote(url, safe="")
     if platform == "instagram":
         ep = f"https://graph.facebook.com/v27.0/instagram_oembed?url={q}&omitscript=true&maxwidth=420"
@@ -566,9 +663,14 @@ def build_clean_item(raw: dict, curated_map: dict[str, dict], existing_map: dict
     title = cur.get("title") or (raw_title[:80] if raw_title and raw_title != "Instagram" else f"{author} 게시물")
     content = cur.get("content") or raw.get("reason") or (clean_quote[:240] if clean_quote else body_clean[:240]) or "원문 링크에서 본문을 확인하세요."
     summary = raw.get("notion_summary") or cur.get("summary") or raw.get("reason") or (clean_quote.splitlines()[0][:110] if clean_quote else "Notion 소셜 미디어 콘텐츠에서 가져온 소재.")
-    default_fmt = "릴스" if "/reel/" in canonical else ("텍스트" if platform == "threads" else "카드뉴스")
+    default_fmt = (
+        ("쇼츠" if "/shorts/" in raw.get("url", "").lower() else "영상")
+        if platform == "youtube"
+        else ("릴스" if "/reel/" in canonical else ("텍스트" if platform == "threads" else "카드뉴스"))
+    )
     fmt = cur.get("format") or raw.get("content_type") or default_fmt
-    traits = raw.get("notion_traits") or cur.get("traits") or f"{'Threads' if platform == 'threads' else 'Instagram'} · {fmt}"
+    plat_name = {"threads": "Threads", "instagram": "Instagram", "youtube": "YouTube"}.get(platform, platform)
+    traits = raw.get("notion_traits") or cur.get("traits") or f"{plat_name} · {fmt}"
     notion_cats = raw.get("categories") or []
     category = notion_cats[0] if notion_cats else (cur.get("category") or "미분류")
     triage_status = normalize_triage_status(raw.get("status", ""))
@@ -576,16 +678,23 @@ def build_clean_item(raw: dict, curated_map: dict[str, dict], existing_map: dict
     source_origin = raw.get("source_origin") or "수동저장"
     parsed_clef = parse_clef_text(raw.get("notion_clef", ""))
     prev_clef = prev.get("clef")
-    # Prefer richer structured clef object if both exist
-    clef = parsed_clef if (parsed_clef and parsed_clef.get("originality")) else (prev_clef if (prev_clef and prev_clef.get("originality")) else (parsed_clef or prev_clef))
+    # Prefer richer structured clef object (with fit_reason/evidence) if present
+    if prev_clef and prev_clef.get("fit_reason"):
+        clef = prev_clef
+    elif parsed_clef and parsed_clef.get("originality"):
+        clef = parsed_clef
+    else:
+        clef = prev_clef or parsed_clef
 
+    vid = extract_youtube_id(canonical) if platform == "youtube" else ""
     return {
         "id": raw["id"],
         "platform": platform,
         "canonical_url": canonical,
         "original_url": raw.get("url", canonical),
         "notion_url": raw.get("notion_url", ""),
-        "author": author,
+        "video_id": vid,
+        "author": prev.get("author") if (platform == "youtube" and prev.get("author")) else author,
         "saved_date": saved_date,
         "title": title,
         "content": content,
@@ -593,8 +702,10 @@ def build_clean_item(raw: dict, curated_map: dict[str, dict], existing_map: dict
         "traits": traits,
         "category": category,
         "format": fmt,
-        "likes": eng.get("likes", ""),
-        "comments": eng.get("comments", ""),
+        "views": prev.get("views", ""),
+        "likes": eng.get("likes", "") or prev.get("likes", ""),
+        "comments": eng.get("comments", "") or prev.get("comments", ""),
+        "captions": prev.get("captions", ""),
         "triage_status": triage_status,
         "memo": memo,
         "source_origin": source_origin,
@@ -629,6 +740,8 @@ def fetch_from_notion(db_id: str) -> list[dict]:
             platform = "threads"
         elif "instagram.com" in ul or "instagram" in plat or "인스타" in plat:
             platform = "instagram"
+        elif "youtube.com" in ul or "youtu.be" in ul or "youtube" in plat or "유튜브" in plat:
+            platform = "youtube"
         if not platform or not url:
             continue
         raw_items.append({
@@ -730,9 +843,9 @@ def main() -> None:
         feedback = build_user_feedback(deduped)
         targets = [
             x for x in deduped
-            if args.force_clef or not x.get("clef") or not x["clef"].get("originality")
+            if args.force_clef or not x.get("clef") or not x["clef"].get("fit_reason")
         ]
-        print(f"Scoring {len(targets)} items with 8-factor Clef (criteria_len={len(criteria_doc)}, feedback={len(feedback['adopted_examples'])}/{len(feedback['passed_examples'])})...")
+        print(f"Scoring {len(targets)} items with Reelroom-grade Clef (criteria_len={len(criteria_doc)}, feedback={len(feedback['adopted_examples'])}/{len(feedback['passed_examples'])})...")
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
             scored = list(ex.map(lambda it: evaluate_clef(it, account, cf_token, criteria_doc, feedback), targets))
         ok_cnt = 0
@@ -763,6 +876,7 @@ def main() -> None:
             "total": len(deduped),
             "threads": sum(1 for x in deduped if x["platform"] == "threads"),
             "instagram": sum(1 for x in deduped if x["platform"] == "instagram"),
+            "youtube": sum(1 for x in deduped if x["platform"] == "youtube"),
             "embeddable": sum(1 for x in deduped if x["oembed_ok"]),
             "clef_scored": sum(1 for x in deduped if x.get("clef")),
             "unreviewed": sum(1 for x in deduped if x["triage_status"] == "미판별"),

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowUpRight, Lock } from "lucide-react";
+import { ArrowUpRight, Lock, Play } from "lucide-react";
 import type { SnsItem } from "@/types";
 
 declare global {
@@ -37,6 +37,12 @@ function scheduleProcess() {
   }, 90);
 }
 
+function extractYouTubeId(item: SnsItem): string {
+  if (item.video_id) return item.video_id;
+  const m = item.canonical_url.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : "";
+}
+
 interface EmbedStageProps {
   item: SnsItem;
   eager?: boolean;
@@ -52,10 +58,14 @@ export const EmbedStage = React.memo(function EmbedStage({
   const scalerRef = React.useRef<HTMLDivElement>(null);
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const [hydrated, setHydrated] = React.useState(eager);
+  const [ytPlaying, setYtPlaying] = React.useState(eager);
 
-  // Lazy mount when approaching viewport
+  const isYouTube = item.platform === "youtube";
+  const ytId = isYouTube ? extractYouTubeId(item) : "";
+
+  // Lazy mount when approaching viewport (Meta platforms)
   React.useEffect(() => {
-    if (hydrated || !item.oembed_ok) return;
+    if (isYouTube || hydrated || !item.oembed_ok) return;
     const el = viewportRef.current;
     if (!el || !("IntersectionObserver" in window)) {
       setHydrated(true);
@@ -72,17 +82,17 @@ export const EmbedStage = React.memo(function EmbedStage({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hydrated, item.oembed_ok]);
+  }, [isYouTube, hydrated, item.oembed_ok]);
 
   // Trigger Meta script hydration
   React.useEffect(() => {
-    if (!hydrated || !item.oembed_ok || !item.oembed_html) return;
-    ensureEmbedScript(item.platform);
-  }, [hydrated, item.oembed_ok, item.oembed_html, item.platform]);
+    if (isYouTube || !hydrated || !item.oembed_ok || !item.oembed_html) return;
+    ensureEmbedScript(item.platform as "instagram" | "threads");
+  }, [isYouTube, hydrated, item.oembed_ok, item.oembed_html, item.platform]);
 
-  // Keep embed scaled cleanly only when narrower than native width
+  // Keep Meta embed scaled cleanly only when narrower than native width
   React.useEffect(() => {
-    if (!hydrated || !item.oembed_ok) return;
+    if (isYouTube || !hydrated || !item.oembed_ok) return;
     const vp = viewportRef.current;
     const sc = scalerRef.current;
     const wr = wrapRef.current;
@@ -103,7 +113,70 @@ export const EmbedStage = React.memo(function EmbedStage({
     ro.observe(vp);
     ro.observe(sc);
     return () => ro.disconnect();
-  }, [hydrated, item.oembed_ok, item.platform]);
+  }, [isYouTube, hydrated, item.oembed_ok, item.platform]);
+
+  // YouTube fast thumbnail facade -> live nocookie iframe on click
+  if (isYouTube && ytId) {
+    return (
+      <div className={`flex flex-col justify-between p-3.5 ${maxHeightClass} bg-zinc-50/70`}>
+        <div className="relative w-full overflow-hidden rounded-xl border border-zinc-200/80 bg-zinc-950 aspect-video">
+          {ytPlaying ? (
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${ytId}?rel=0&autoplay=${eager ? 0 : 1}`}
+              title={item.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setYtPlaying(true)}
+              className="group relative block h-full w-full text-left"
+              aria-label="YouTube 영상 재생"
+            >
+              <img
+                src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`}
+                alt={item.title}
+                loading="lazy"
+                className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+              />
+              <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition group-hover:scale-105">
+                  <Play className="ml-0.5 h-5 w-5 fill-current" />
+                </span>
+              </div>
+              <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                {item.format}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <div className="mt-3 flex-1 overflow-y-auto thin-scroll rounded-xl border border-zinc-200/70 bg-white/90 p-3">
+          <div className="mb-1 text-[10.5px] font-semibold text-zinc-400">
+            {item.captions ? "첫 30초 자막" : "영상 설명"}
+          </div>
+          <p className="text-xs leading-relaxed text-zinc-600 whitespace-pre-line line-clamp-6">
+            {item.captions || item.content}
+          </p>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-400">
+          <span>{item.views ? `조회수 ${item.views}` : "YouTube"}</span>
+          <a
+            href={item.canonical_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 font-medium text-zinc-700 hover:text-zinc-950"
+          >
+            YouTube에서 보기
+            <ArrowUpRight className="h-3 w-3" />
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   if (!item.oembed_ok || !item.oembed_html) {
     return (

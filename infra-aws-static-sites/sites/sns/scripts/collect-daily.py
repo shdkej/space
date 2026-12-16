@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import html as html_mod
 import importlib.util
 import json
 import os
@@ -30,7 +31,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -228,6 +230,128 @@ def collect_instagram(sources: dict, day_seed: int, apify_token: str) -> list[di
     return candidates
 
 
+def fetch_youtube_captions_30s(video_id: str) -> str:
+    """Best-effort local extraction of first 30s YouTube captions without external packages."""
+    try:
+        req = urllib.request.Request(
+            f"https://www.youtube.com/watch?v={video_id}&hl=ko",
+            headers={
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36",
+                "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            page = resp.read(700000).decode("utf-8", errors="replace")
+        m = re.search(r'"captionTracks"\s*:\s*(\[.*?\])', page)
+        if not m:
+            return ""
+        tracks = json.loads(m.group(1))
+        if not tracks:
+            return ""
+        chosen = None
+        for lang in ("ko", "en"):
+            chosen = next((t for t in tracks if str(t.get("languageCode", "")).startswith(lang)), None)
+            if chosen:
+                break
+        chosen = chosen or tracks[0]
+        base_url = chosen.get("baseUrl", "")
+        if not base_url:
+            return ""
+        with urllib.request.urlopen(urllib.request.Request(base_url, headers={"User-Agent": "Mozilla/5.0"}), timeout=8) as resp:
+            xml_raw = resp.read(300000)
+        root = ET.fromstring(xml_raw)
+        lines: list[str] = []
+        for elem in root.findall(".//text"):
+            start = float(elem.attrib.get("start", "999"))
+            if start >= 30.0:
+                continue
+            txt = html_mod.unescape("".join(elem.itertext())).replace("\n", " ").strip()
+            if txt:
+                lines.append(txt)
+        return "\n".join(lines)[:1500]
+    except Exception:
+        return ""
+
+
+def collect_youtube(sources: dict, day_seed: int, yt_key: str) -> list[dict]:
+    if not yt_key:
+        return []
+    since = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    kw_map = sources.get("keywords", {})
+    queries: list[str] = []
+    for topic in ("미니멀라이프", "AI", "비즈니스"):
+        phrases = kw_map.get(topic) or []
+        if phrases:
+            queries.append(phrases[day_seed % len(phrases)])
+    if not queries:
+        return []
+    print(f"YouTube keyword search: {queries}")
+    video_ids: list[str] = []
+    seen: set[str] = set()
+    for q in queries:
+        try:
+            qs = urllib.parse.urlencode({
+                "part": "snippet",
+                "type": "video",
+                "q": q,
+                "maxResults": 6,
+                "publishedAfter": since,
+                "order": "viewCount",
+                "key": yt_key,
+            })
+            with urllib.request.urlopen(f"https://www.googleapis.com/youtube/v3/search?{qs}", timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for it in data.get("items", []):
+                vid = ((it.get("id") or {}).get("videoId") or "").strip()
+                if vid and vid not in seen:
+                    seen.add(vid)
+                    video_ids.append(vid)
+        except Exception as err:
+            print(f"  WARN: YouTube search '{q}' failed: {err}", file=sys.stderr)
+    if not video_ids:
+        return []
+    try:
+        qs = urllib.parse.urlencode({
+            "part": "snippet,statistics,contentDetails",
+            "id": ",".join(video_ids[:20]),
+            "key": yt_key,
+        })
+        with urllib.request.urlopen(f"https://www.googleapis.com/youtube/v3/videos?{qs}", timeout=12) as resp:
+            rows = json.loads(resp.read().decode("utf-8")).get("items", [])
+    except Exception as err:
+        print(f"  WARN: YouTube video hydration failed: {err}", file=sys.stderr)
+        return []
+
+    candidates: list[dict] = []
+    for row in rows:
+        vid = row.get("id", "")
+        snip = row.get("snippet") or {}
+        stats = row.get("statistics") or {}
+        dur = (row.get("contentDetails") or {}).get("duration", "")
+        m_dur = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", dur)
+        dur_sec = (int(m_dur.group(1) or 0) * 3600 + int(m_dur.group(2) or 0) * 60 + int(m_dur.group(3) or 0)) if m_dur else 0
+        title = html_mod.unescape(snip.get("title") or "").strip()
+        desc = (snip.get("description") or "").strip()
+        channel = html_mod.unescape(snip.get("channelTitle") or "YouTube").strip()
+        captions = fetch_youtube_captions_30s(vid)
+        raw_text = f"{title}\n\n[첫 30초 자막]\n{captions}\n\n[설명]\n{desc[:500]}" if captions else f"{title}\n\n{desc[:900]}"
+        views = int(stats["viewCount"]) if str(stats.get("viewCount", "")).isdigit() else 0
+        candidates.append({
+            "platform": "youtube",
+            "canonical_url": f"https://www.youtube.com/watch?v={vid}",
+            "video_id": vid,
+            "author": channel,
+            "format": "쇼츠" if 0 < dur_sec <= 65 else "영상",
+            "raw_text": raw_text[:1400],
+            "captions": captions,
+            "views": f"{views:,}" if views else "",
+            "likes": str(stats.get("likeCount") or ""),
+            "comments": str(stats.get("commentCount") or ""),
+            "published_at": str(snip.get("publishedAt") or "")[:10],
+        })
+    return candidates
+
+
 def fetch_existing_notion_urls(notion_token: str, db_id: str) -> set[str]:
     existing: set[str] = set()
     cursor = None
@@ -245,6 +369,8 @@ def fetch_existing_notion_urls(notion_token: str, db_id: str) -> set[str]:
                 existing.add(sn.canonicalize(url, "threads"))
             elif "instagram." in ul:
                 existing.add(sn.canonicalize(url, "instagram"))
+            elif "youtube." in ul or "youtu.be" in ul:
+                existing.add(sn.canonicalize(url, "youtube"))
             existing.add(url)
         if not res.get("has_more"):
             break
@@ -308,8 +434,8 @@ def synthesize_korean_meta(cand: dict, cf_account: str, cf_token: str) -> dict:
 
 def insert_notion_page(item: dict, notion_token: str, db_id: str) -> str:
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    plat_ko = "쓰레드" if item["platform"] == "threads" else "인스타그램"
-    content_type = "동영상" if item["format"] == "릴스" else ("텍스트" if item["platform"] == "threads" else "사진")
+    plat_ko = {"threads": "쓰레드", "instagram": "인스타그램", "youtube": "유튜브"}.get(item["platform"], "쓰레드")
+    content_type = "동영상" if item["format"] in ("릴스", "쇼츠", "영상") else ("텍스트" if item["platform"] == "threads" else "사진")
     props: dict = {
         "제목": {"title": [{"type": "text", "text": {"content": item["title"][:180]}}]},
         "URL": {"url": item["canonical_url"]},
@@ -350,18 +476,21 @@ def main() -> None:
     daily_cap = args.limit if args.limit is not None else int(sources.get("daily_cap", 10))
     day_seed = datetime.now(timezone.utc).toordinal()
 
-    # 1. Discover Threads + Instagram concurrently
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+    yt_key = (env.get("GOG_YOUTUBE_API_KEY") or env.get("YOUTUBE_API_KEY") or "").strip()
+
+    # 1. Discover Threads + Instagram + YouTube concurrently
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
         fut_th = ex.submit(collect_threads, sources, day_seed, apify_token)
         fut_ig = ex.submit(collect_instagram, sources, day_seed, apify_token)
-        raw_cands = fut_th.result() + fut_ig.result()
+        fut_yt = ex.submit(collect_youtube, sources, day_seed, yt_key)
+        raw_cands = fut_th.result() + fut_ig.result() + fut_yt.result()
 
     # Deduplicate within batch
     by_url: dict[str, dict] = {}
     for c in raw_cands:
         by_url.setdefault(c["canonical_url"], c)
     discovered = list(by_url.values())
-    print(f"Discovered {len(discovered)} unique posts (Threads={sum(1 for x in discovered if x['platform']=='threads')}, IG={sum(1 for x in discovered if x['platform']=='instagram')}).")
+    print(f"Discovered {len(discovered)} unique posts (Threads={sum(1 for x in discovered if x['platform']=='threads')}, IG={sum(1 for x in discovered if x['platform']=='instagram')}, YT={sum(1 for x in discovered if x['platform']=='youtube')}).")
 
     # 2. Deduplicate against live Notion DB
     existing = fetch_existing_notion_urls(notion_token, args.db_id)

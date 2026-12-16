@@ -137,6 +137,7 @@ export function Sidebar({
 
   const threadsCount = items.filter((x) => x.platform === "threads").length;
   const instaCount = items.filter((x) => x.platform === "instagram").length;
+  const ytCount = items.filter((x) => x.platform === "youtube").length;
   const agentCount = items.filter((x) => x.source_origin === "에이전트").length;
   const manualCount = total - agentCount;
 
@@ -345,6 +346,7 @@ export function Sidebar({
                 { id: "all", label: "전체 플랫폼", count: total },
                 { id: "threads", label: "Threads", count: threadsCount },
                 { id: "instagram", label: "Instagram", count: instaCount },
+                { id: "youtube", label: "YouTube", count: ytCount },
               ].map((p) => {
                 const active = platform === p.id;
                 return (
@@ -409,7 +411,7 @@ export function Sidebar({
           <div className="space-y-2.5">
             <span className="text-[11px] font-semibold text-zinc-400">형식 · 조건</span>
             <div className="flex flex-wrap gap-1.5">
-              {["all", "텍스트", "카드뉴스", "릴스"].map((f) => {
+              {["all", "텍스트", "카드뉴스", "릴스", "영상", "쇼츠"].map((f) => {
                 const active = format === f;
                 return (
                   <button

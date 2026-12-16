@@ -1,4 +1,4 @@
-export type Platform = "threads" | "instagram";
+export type Platform = "threads" | "instagram" | "youtube";
 export type TriageStatus = "미판별" | "채택" | "보류" | "패스";
 
 export interface ClefVerdict {
@@ -7,6 +7,14 @@ export interface ClefVerdict {
   fit: "high" | "medium" | "low";
   fit_label: "높음" | "보통" | "낮음" | string;
   fit_prob?: number;
+  fit_reason?: string;
+  fit_reason_code?: string;
+  click?: string;
+  click_code?: string;
+  risk?: string;
+  risk_code?: string;
+  evidence_quote?: string;
+  scope?: string;
   hook: string;
   hook_code?: string;
   originality?: string;
@@ -29,6 +37,7 @@ export interface SnsItem {
   canonical_url: string;
   original_url: string;
   notion_url: string;
+  video_id?: string;
   author: string;
   saved_date: string;
   title: string;
@@ -37,8 +46,10 @@ export interface SnsItem {
   traits: string;
   category: string;
   format: string;
+  views?: string;
   likes: string;
   comments: string;
+  captions?: string;
   triage_status: TriageStatus;
   memo: string;
   source_origin?: string;
@@ -60,4 +71,62 @@ export interface ItemsPayload {
   };
   counts?: Record<string, number>;
   items: SnsItem[];
+}
+
+export interface YouTubeTriage {
+  fit: "high" | "medium" | "low";
+  fit_label: string;
+  reason_code: string;
+  reason: string;
+  prob?: number;
+}
+
+export interface YouTubeCandidate {
+  video_id: string;
+  url: string;
+  title: string;
+  channel: string;
+  published_at: string;
+  description: string;
+  thumbnail: string;
+  duration: string;
+  duration_sec: number;
+  is_short: boolean;
+  views: number;
+  likes: number;
+  comments: number;
+  triage?: YouTubeTriage | null;
+  review?: ClefVerdict | null;
+  draft_script?: string;
+  promoted_id?: string;
+  affinity?: number;
+  lifted?: boolean;
+}
+
+export interface YouTubeBoard {
+  day: string;
+  query: string;
+  audience: string;
+  days_back?: number;
+  criteria_len?: number;
+  updated_at: string;
+  selected?: string | null;
+  items: YouTubeCandidate[];
+  counts: {
+    total: number;
+    scored?: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  feedback_picks?: number;
+  lifted_count?: number;
+}
+
+export interface YouTubeDaySummary {
+  day: string;
+  query: string;
+  count: number;
+  high_count: number;
+  updated_at: string;
 }

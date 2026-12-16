@@ -7,6 +7,7 @@ import {
   KeyRound,
   LayoutGrid,
   PanelRight,
+  Play,
   Rows3,
   Search,
   Sparkles,
@@ -18,6 +19,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { EmbedStage } from "@/components/EmbedStage";
 import { IdeaCard } from "@/components/IdeaCard";
 import { Sidebar } from "@/components/Sidebar";
+import { YouTubeExplore } from "@/components/YouTubeExplore";
+import { computeAffinityMap } from "@/lib/affinity";
 import { cn } from "@/lib/utils";
 import type { ItemsPayload, SnsItem, TriageStatus } from "@/types";
 
@@ -59,6 +62,9 @@ export function App() {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
 
+  // Workspace mode: 소재함 (Notion) | YouTube 100 탐색 (S3)
+  const [workspaceMode, setWorkspaceMode] = React.useState<"inbox" | "youtube">("inbox");
+
   // Filters & view state
   const [queueTab, setQueueTab] = React.useState<QueueTab>("미판별");
   const [query, setQuery] = React.useState("");
@@ -72,7 +78,7 @@ export function App() {
   const [clefAdoptOnly, setClefAdoptOnly] = React.useState(false);
   const [hideBait, setHideBait] = React.useState(false);
   const [quickOnly, setQuickOnly] = React.useState(false);
-  const [sortBy, setSortBy] = React.useState<"newest" | "clef" | "oldest">("newest");
+  const [sortBy, setSortBy] = React.useState<"newest" | "clef" | "affinity" | "oldest">("newest");
   const [layout, setLayout] = React.useState<"focus" | "grid">(() => {
     try {
       return localStorage.getItem(LAYOUT_STORAGE_KEY) === "grid" ? "grid" : "focus";
@@ -206,6 +212,9 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Reelroom-style local 2-gram similarity boost against adopted items
+  const affinityMap = React.useMemo(() => computeAffinityMap(items), [items]);
+
   // Queue counts
   const queueCounts = React.useMemo(() => {
     const c: Record<QueueTab, number> = { 미판별: 0, 채택: 0, 보류: 0, 패스: 0, 전체: items.length };
@@ -257,6 +266,16 @@ export function App() {
     const sorted = [...list];
     if (sortBy === "oldest") {
       sorted.sort((a, b) => a.saved_date.localeCompare(b.saved_date));
+    } else if (sortBy === "affinity") {
+      sorted.sort((a, b) => {
+        const fa = fitRank[a.clef?.fit || ""] || 0;
+        const fb = fitRank[b.clef?.fit || ""] || 0;
+        if (fb !== fa) return fb - fa;
+        const sa = (a.clef?.fit_prob || 0) + (affinityMap.get(a.id) || 0);
+        const sb = (b.clef?.fit_prob || 0) + (affinityMap.get(b.id) || 0);
+        if (sb !== sa) return sb - sa;
+        return b.saved_date.localeCompare(a.saved_date);
+      });
     } else if (sortBy === "clef") {
       sorted.sort((a, b) => {
         const fa = fitRank[a.clef?.fit || ""] || 0;
@@ -271,7 +290,7 @@ export function App() {
       sorted.sort((a, b) => b.saved_date.localeCompare(a.saved_date));
     }
     return sorted;
-  }, [items, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy]);
+  }, [items, affinityMap, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy]);
 
   const resetFilters = React.useCallback(() => {
     setQuery("");
@@ -547,7 +566,7 @@ export function App() {
   if (platform !== "all")
     activeChips.push({
       key: "platform",
-      label: platform === "threads" ? "Threads" : "Instagram",
+      label: platform === "threads" ? "Threads" : platform === "youtube" ? "YouTube" : "Instagram",
       clear: () => setPlatform("all"),
     });
   if (category !== "all")
@@ -580,134 +599,207 @@ export function App() {
             <h1 className="text-[15px] font-semibold tracking-tight text-zinc-950">소재 서랍</h1>
           </div>
 
-          {/* Triage Queue Pill Tabs */}
-          <nav
-            aria-label="판별 상태 탭"
-            className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/70 p-1 md:flex"
+          {/* Workspace Switcher: 소재함 vs YouTube 100 탐색 */}
+          <div
+            role="tablist"
+            aria-label="작업 공간"
+            className="flex items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5"
           >
-            {QUEUE_TABS.map((tab) => {
-              const active = queueTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setQueueTab(tab.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all",
-                    active
-                      ? "bg-white text-zinc-950 shadow-sm"
-                      : "text-zinc-500 hover:text-zinc-900"
-                  )}
-                >
-                  {tab.dot && <span className={cn("h-1.5 w-1.5 rounded-full", tab.dot)} />}
-                  <span>{tab.label}</span>
-                  <span className="tabular-nums text-[11px] text-zinc-400">{queueCounts[tab.id]}</span>
-                </button>
-              );
-            })}
-          </nav>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === "inbox"}
+              onClick={() => setWorkspaceMode("inbox")}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-xs font-semibold transition",
+                workspaceMode === "inbox"
+                  ? "bg-white text-zinc-950 shadow-sm"
+                  : "text-zinc-500 hover:text-zinc-900"
+              )}
+            >
+              소재함
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === "youtube"}
+              onClick={() => setWorkspaceMode("youtube")}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition",
+                workspaceMode === "youtube"
+                  ? "bg-white text-red-700 shadow-sm"
+                  : "text-zinc-500 hover:text-zinc-900"
+              )}
+            >
+              <Play className="h-3 w-3 fill-current" />
+              YT 100 탐색
+            </button>
+          </div>
+
+          {/* Triage Queue Pill Tabs (Inbox mode only) */}
+          {workspaceMode === "inbox" && (
+            <nav
+              aria-label="판별 상태 탭"
+              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/70 p-1 lg:flex"
+            >
+              {QUEUE_TABS.map((tab) => {
+                const active = queueTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setQueueTab(tab.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all",
+                      active
+                        ? "bg-white text-zinc-950 shadow-sm"
+                        : "text-zinc-500 hover:text-zinc-900"
+                    )}
+                  >
+                    {tab.dot && <span className={cn("h-1.5 w-1.5 rounded-full", tab.dot)} />}
+                    <span>{tab.label}</span>
+                    <span className="tabular-nums text-[11px] text-zinc-400">{queueCounts[tab.id]}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSidebarOpen(true);
-              setMobileSidebarOpen(true);
-              window.setTimeout(() => searchInputRef.current?.focus(), 40);
-            }}
-            className="hidden h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 text-xs text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 sm:inline-flex"
-          >
-            <Search className="h-3.5 w-3.5" />
-            <span>검색</span>
-            <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 ring-1 ring-inset ring-zinc-200">
-              ⌘K
-            </kbd>
-          </button>
+          {workspaceMode === "inbox" ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(true);
+                  setMobileSidebarOpen(true);
+                  window.setTimeout(() => searchInputRef.current?.focus(), 40);
+                }}
+                className="hidden h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 text-xs text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 sm:inline-flex"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>검색</span>
+                <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 ring-1 ring-inset ring-zinc-200">
+                  ⌘K
+                </kbd>
+              </button>
 
-          <select
-            aria-label="정렬 기준"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "oldest")}
-            className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
-          >
-            <option value="newest">최신 저장순</option>
-            <option value="clef">Clef 적합도순</option>
-            <option value="oldest">오래된순</option>
-          </select>
+              <select
+                aria-label="정렬 기준"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "affinity" | "oldest")}
+                className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
+              >
+                <option value="newest">최신 저장순</option>
+                <option value="affinity">추천 · 취향순</option>
+                <option value="clef">Clef 적합도순</option>
+                <option value="oldest">오래된순</option>
+              </select>
 
-          <div
-            role="group"
-            aria-label="레이아웃 전환"
-            className="hidden items-center rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 xl:inline-flex"
-          >
-            <button
-              type="button"
-              onClick={() => updateLayout("focus")}
-              className={cn(
-                "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
-                layout === "focus" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
-              )}
-              title="집중 보기 (1열 넓게)"
+              <div
+                role="group"
+                aria-label="레이아웃 전환"
+                className="hidden items-center rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 xl:inline-flex"
+              >
+                <button
+                  type="button"
+                  onClick={() => updateLayout("focus")}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
+                    layout === "focus" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+                  )}
+                  title="집중 보기 (1열 넓게)"
+                >
+                  <Rows3 className="h-3.5 w-3.5" />
+                  집중
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateLayout("grid")}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
+                    layout === "grid" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+                  )}
+                  title="2열 보드"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  2열
+                </button>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (window.innerWidth < 1024) {
+                    setMobileSidebarOpen((v) => !v);
+                  } else {
+                    setSidebarOpen((v) => !v);
+                  }
+                }}
+                aria-label="사이드바 토글"
+              >
+                <PanelRight className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">사이드바</span>
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setPinError("");
+                setPinModalOpen(true);
+              }}
             >
-              <Rows3 className="h-3.5 w-3.5" />
-              집중
-            </button>
-            <button
-              type="button"
-              onClick={() => updateLayout("grid")}
-              className={cn(
-                "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
-                layout === "grid" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
-              )}
-              title="2열 보드"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              2열
-            </button>
-          </div>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (window.innerWidth < 1024) {
-                setMobileSidebarOpen((v) => !v);
-              } else {
-                setSidebarOpen((v) => !v);
-              }
-            }}
-            aria-label="사이드바 토글"
-          >
-            <PanelRight className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">사이드바</span>
-          </Button>
+              <KeyRound className="h-3.5 w-3.5" />
+              {pinVerified ? "PIN 연동 ON" : "PIN 연동"}
+            </Button>
+          )}
         </div>
       </header>
 
-      {/* Mobile Queue Tabs */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200/70 bg-white px-4 py-2 md:hidden">
-        {QUEUE_TABS.map((tab) => {
-          const active = queueTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setQueueTab(tab.id)}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
-                active ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
-              )}
-            >
-              <span>{tab.label}</span>
-              <span className="tabular-nums text-[11px] opacity-75">{queueCounts[tab.id]}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Mobile Queue Tabs (Inbox only) */}
+      {workspaceMode === "inbox" && (
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200/70 bg-white px-4 py-2 lg:hidden">
+          {QUEUE_TABS.map((tab) => {
+            const active = queueTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setQueueTab(tab.id)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+                  active ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
+                )}
+              >
+                <span>{tab.label}</span>
+                <span className="tabular-nums text-[11px] opacity-75">{queueCounts[tab.id]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Main Workspace + Right Sidebar */}
+      {/* Main Content: YouTube 100 Explore OR Notion Inbox */}
+      {workspaceMode === "youtube" ? (
+        <YouTubeExplore
+          ownerPin={ownerPin}
+          pinVerified={pinVerified}
+          onRequirePin={() => {
+            setPinError("");
+            setPinModalOpen(true);
+          }}
+          onPromoted={() => {
+            fetchItems();
+          }}
+          showToast={showToast}
+          criteriaPageUrl={criteriaPageUrl}
+        />
+      ) : (
       <div className="flex min-h-[calc(100vh-3.5rem)] items-start">
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
           <div className={cn("mx-auto", layout === "focus" ? "max-w-[960px]" : "max-w-[1440px]")}>
@@ -808,6 +900,7 @@ export function App() {
                     layout={layout}
                     isBusy={busyIds.has(item.id)}
                     isClefRunning={clefRunningIds.has(item.id)}
+                    affinityBonus={affinityMap.get(item.id) || 0}
                     onTriage={(it, status) => mutateTriage(it, { status })}
                     onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
                     onRunClef={(it) => runClefForIds([it.id])}
@@ -867,6 +960,7 @@ export function App() {
           syncedAt={syncedAt}
         />
       </div>
+      )}
 
       {/* Inspect Modal (Full-width Embed + Metadata + Triage) */}
       <Dialog open={!!inspectItem} onOpenChange={(o) => !o && setInspectItem(null)}>
@@ -875,7 +969,7 @@ export function App() {
             <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 pr-14">
               <div className="flex min-w-0 items-center gap-2">
                 <Badge variant={inspectItem.platform === "threads" ? "default" : "rose"}>
-                  {inspectItem.platform === "threads" ? "Threads" : "Instagram"}
+                  {inspectItem.platform === "threads" ? "Threads" : inspectItem.platform === "youtube" ? "YouTube" : "Instagram"}
                 </Badge>
                 <span className="truncate text-sm font-semibold text-zinc-900">{inspectItem.author}</span>
                 <span className="text-xs text-zinc-400 tabular-nums">{inspectItem.saved_date}</span>

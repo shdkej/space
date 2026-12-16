@@ -4,12 +4,14 @@ import {
   Bookmark,
   Bot,
   Check,
+  Clapperboard,
   Clock,
   Copy,
   Maximize2,
   RefreshCw,
   Sparkles,
   StickyNote,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +26,8 @@ interface IdeaCardProps {
   isActive?: boolean;
   isBusy?: boolean;
   isClefRunning?: boolean;
+  affinityBonus?: number;
+  reelRoomUrl?: string;
   onTriage: (item: SnsItem, status: TriageStatus) => void;
   onSaveMemo: (item: SnsItem, memo: string) => void;
   onRunClef: (item: SnsItem) => void;
@@ -46,6 +50,8 @@ export const IdeaCard = React.memo(function IdeaCard({
   isActive = false,
   isBusy = false,
   isClefRunning = false,
+  affinityBonus = 0,
+  reelRoomUrl = "https://reel.oracle.shdkej.com/",
   onTriage,
   onSaveMemo,
   onRunClef,
@@ -72,6 +78,7 @@ export const IdeaCard = React.memo(function IdeaCard({
   );
 
   const isThreads = item.platform === "threads";
+  const isYouTube = item.platform === "youtube";
   const isAgent = item.source_origin === "에이전트";
   const clef = item.clef;
 
@@ -96,10 +103,12 @@ export const IdeaCard = React.memo(function IdeaCard({
                 "inline-flex h-5 items-center rounded-md px-2 text-[11px] font-semibold tracking-tight",
                 isThreads
                   ? "bg-zinc-900 text-white"
+                  : isYouTube
+                  ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200/80"
                   : "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/70"
               )}
             >
-              {isThreads ? "Threads" : "Instagram"}
+              {isThreads ? "Threads" : isYouTube ? "YouTube" : "Instagram"}
             </span>
             <span className="truncate text-xs font-medium text-zinc-600" title={item.author}>
               {item.author}
@@ -161,6 +170,12 @@ export const IdeaCard = React.memo(function IdeaCard({
                       추천 <strong className="font-semibold text-zinc-700">{clef.suggest}</strong>
                     </span>
                   )}
+                  {affinityBonus > 0 && item.triage_status === "미판별" && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                      <TrendingUp className="h-3 w-3" />
+                      취향 유사
+                    </span>
+                  )}
                 </>
               ) : (
                 <Button
@@ -201,6 +216,7 @@ export const IdeaCard = React.memo(function IdeaCard({
                 {isAgent ? <Bot className="h-3 w-3" /> : <Bookmark className="h-3 w-3" />}
                 {isAgent ? "자동수집" : "내 저장"}
               </button>
+              {item.views && <span>조회 {item.views}</span>}
               {item.likes && <span>좋아요 {item.likes}</span>}
               {item.comments && <span>댓글 {item.comments}</span>}
               <span>{item.saved_date}</span>
@@ -241,50 +257,88 @@ export const IdeaCard = React.memo(function IdeaCard({
             </p>
           </div>
 
-          {/* Clef Multi-Factor Signals (신선도 · 1인 제작 · 추천 포맷 · 노이즈) */}
-          {clef && (clef.originality || clef.effort || clef.best_format || clef.noise) && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
-              {clef.originality && (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium",
-                    clef.originality_code === "fresh"
-                      ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700"
-                      : clef.originality_code === "cliche"
-                      ? "border-zinc-200 bg-zinc-100/80 text-zinc-400"
-                      : "border-zinc-200/80 bg-white text-zinc-600"
+          {/* Clef Multi-Factor Signals + Reelroom Grounded Evidence */}
+          {clef && (clef.originality || clef.effort || clef.best_format || clef.noise || clef.fit_reason || clef.evidence_quote) && (
+            <div className="space-y-2">
+              {(clef.fit_reason || clef.evidence_quote) && (
+                <div className="space-y-1 rounded-xl border border-zinc-200/70 bg-white px-3.5 py-2.5 text-xs">
+                  {clef.fit_reason && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-zinc-700">
+                      <span
+                        className={cn(
+                          "rounded px-1.5 py-0.5 text-[10.5px] font-semibold",
+                          clef.fit_reason_code === "low_evidence"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-zinc-100 text-zinc-600"
+                        )}
+                      >
+                        {clef.fit_reason_code === "low_evidence" ? "근거 부족" : "판정 근거"}
+                      </span>
+                      <span>{clef.fit_reason}</span>
+                    </div>
                   )}
-                >
-                  <span className="text-zinc-400 font-normal">신선도</span>
-                  {clef.originality}
-                </span>
-              )}
-              {clef.effort && (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium",
-                    clef.effort_code === "quick"
-                      ? "border-sky-200/80 bg-sky-50/70 text-sky-700"
-                      : clef.effort_code === "high"
-                      ? "border-amber-200/80 bg-amber-50/70 text-amber-700"
-                      : "border-zinc-200/80 bg-white text-zinc-600"
+                  {clef.evidence_quote && (
+                    <p className="border-l-2 border-zinc-300 pl-2.5 text-[11.5px] text-zinc-500">
+                      “{clef.evidence_quote}”
+                    </p>
                   )}
-                >
-                  <span className="text-zinc-400 font-normal">제작</span>
-                  {clef.effort}
-                </span>
+                </div>
               )}
-              {clef.best_format && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200/80 bg-white px-2 py-0.5 font-medium text-zinc-700">
-                  <span className="text-zinc-400 font-normal">추천포맷</span>
-                  {clef.best_format}
-                </span>
-              )}
-              {clef.noise_code === "bait" && (
-                <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-700">
-                  홍보·미끼 주의
-                </span>
-              )}
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                {clef.originality && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium",
+                      clef.originality_code === "fresh"
+                        ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700"
+                        : clef.originality_code === "cliche"
+                        ? "border-zinc-200 bg-zinc-100/80 text-zinc-400"
+                        : "border-zinc-200/80 bg-white text-zinc-600"
+                    )}
+                  >
+                    <span className="text-zinc-400 font-normal">신선도</span>
+                    {clef.originality}
+                  </span>
+                )}
+                {clef.effort && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium",
+                      clef.effort_code === "quick"
+                        ? "border-sky-200/80 bg-sky-50/70 text-sky-700"
+                        : clef.effort_code === "high"
+                        ? "border-amber-200/80 bg-amber-50/70 text-amber-700"
+                        : "border-zinc-200/80 bg-white text-zinc-600"
+                    )}
+                  >
+                    <span className="text-zinc-400 font-normal">제작</span>
+                    {clef.effort}
+                  </span>
+                )}
+                {clef.best_format && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200/80 bg-white px-2 py-0.5 font-medium text-zinc-700">
+                    <span className="text-zinc-400 font-normal">추천포맷</span>
+                    {clef.best_format}
+                  </span>
+                )}
+                {clef.click && clef.click_code !== "unclear" && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200/80 bg-white px-2 py-0.5 text-zinc-600">
+                    <span className="text-zinc-400 font-normal">클릭</span>
+                    {clef.click}
+                  </span>
+                )}
+                {clef.risk && clef.risk_code && clef.risk_code !== "none" && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50/70 px-2 py-0.5 font-medium text-amber-800">
+                    이탈: {clef.risk}
+                  </span>
+                )}
+                {clef.noise_code === "bait" && (
+                  <span className="inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-700">
+                    홍보·미끼 주의
+                  </span>
+                )}
+              </div>
             </div>
           )}
 
@@ -428,6 +482,15 @@ export const IdeaCard = React.memo(function IdeaCard({
               <Copy className="h-3.5 w-3.5" />
               복사
             </Button>
+            {(item.triage_status === "채택" || isYouTube) && (
+              <Button variant="ghost" size="xs" asChild className="text-zinc-600 hover:text-zinc-950">
+                <a href={reelRoomUrl} target="_blank" rel="noopener noreferrer" title="릴룸에서 대본·영상 제작">
+                  <Clapperboard className="h-3.5 w-3.5" />
+                  릴룸
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              </Button>
+            )}
             {item.notion_url && (
               <Button variant="ghost" size="xs" asChild className="text-zinc-500">
                 <a href={item.notion_url} target="_blank" rel="noopener noreferrer">

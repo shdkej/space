@@ -1,6 +1,8 @@
 import * as React from "react";
 import {
   ArrowUpRight,
+  Bookmark,
+  Bot,
   Check,
   Clock,
   Copy,
@@ -29,6 +31,7 @@ interface IdeaCardProps {
   onCopy: (item: SnsItem) => void;
   onFilterCategory: (category: string) => void;
   onFilterTopic: (topic: string) => void;
+  onFilterSource: (source: "에이전트" | "수동저장") => void;
 }
 
 const FIT_STYLE: Record<string, "emerald" | "amber" | "outline"> = {
@@ -50,6 +53,7 @@ export const IdeaCard = React.memo(function IdeaCard({
   onCopy,
   onFilterCategory,
   onFilterTopic,
+  onFilterSource,
 }: IdeaCardProps) {
   const [memoOpen, setMemoOpen] = React.useState(false);
   const [memoDraft, setMemoDraft] = React.useState(item.memo || "");
@@ -68,6 +72,7 @@ export const IdeaCard = React.memo(function IdeaCard({
   );
 
   const isThreads = item.platform === "threads";
+  const isAgent = item.source_origin === "에이전트";
   const clef = item.clef;
 
   return (
@@ -183,6 +188,19 @@ export const IdeaCard = React.memo(function IdeaCard({
             </div>
 
             <div className="flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+              <button
+                type="button"
+                onClick={() => onFilterSource(isAgent ? "에이전트" : "수동저장")}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition",
+                  isAgent
+                    ? "border-sky-200/80 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100"
+                )}
+              >
+                {isAgent ? <Bot className="h-3 w-3" /> : <Bookmark className="h-3 w-3" />}
+                {isAgent ? "자동수집" : "내 저장"}
+              </button>
               {item.likes && <span>좋아요 {item.likes}</span>}
               {item.comments && <span>댓글 {item.comments}</span>}
               <span>{item.saved_date}</span>

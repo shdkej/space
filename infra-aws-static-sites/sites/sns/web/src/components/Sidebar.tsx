@@ -26,6 +26,8 @@ interface SidebarProps {
   onClefFitChange: (v: string) => void;
   platform: string;
   onPlatformChange: (v: string) => void;
+  sourceOrigin: string;
+  onSourceOriginChange: (v: string) => void;
   category: string;
   onCategoryChange: (v: string) => void;
   format: string;
@@ -65,6 +67,8 @@ export function Sidebar({
   onClefFitChange,
   platform,
   onPlatformChange,
+  sourceOrigin,
+  onSourceOriginChange,
   category,
   onCategoryChange,
   format,
@@ -116,6 +120,8 @@ export function Sidebar({
 
   const threadsCount = items.filter((x) => x.platform === "threads").length;
   const instaCount = items.filter((x) => x.platform === "instagram").length;
+  const agentCount = items.filter((x) => x.source_origin === "에이전트").length;
+  const manualCount = total - agentCount;
 
   return (
     <>
@@ -212,6 +218,36 @@ export function Sidebar({
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Source Origin: 전체 · 자동수집 · 내 저장 */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold text-zinc-400">수집 출처</span>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100/80 p-1">
+              {[
+                { id: "all", label: "전체", count: total },
+                { id: "에이전트", label: "자동수집", count: agentCount },
+                { id: "수동저장", label: "내 저장", count: manualCount },
+              ].map((opt) => {
+                const active = sourceOrigin === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onSourceOriginChange(opt.id)}
+                    className={cn(
+                      "flex flex-col items-center rounded-md py-1.5 text-[11px] font-medium transition",
+                      active
+                        ? "bg-white text-zinc-950 shadow-sm"
+                        : "text-zinc-500 hover:text-zinc-900"
+                    )}
+                  >
+                    <span>{opt.label}</span>
+                    <span className="text-[10px] text-zinc-400 tabular-nums">{opt.count}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

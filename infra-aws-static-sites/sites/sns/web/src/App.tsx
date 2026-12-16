@@ -61,6 +61,7 @@ export function App() {
   const [query, setQuery] = React.useState("");
   const [topic, setTopic] = React.useState("all");
   const [clefFit, setClefFit] = React.useState("all");
+  const [sourceOrigin, setSourceOrigin] = React.useState("all");
   const [platform, setPlatform] = React.useState("all");
   const [category, setCategory] = React.useState("all");
   const [format, setFormat] = React.useState("all");
@@ -213,6 +214,10 @@ export function App() {
       if (queueTab !== "전체" && it.triage_status !== queueTab) return false;
       if (topic !== "all" && (it.clef?.topic || "기타") !== topic) return false;
       if (clefFit !== "all" && it.clef?.fit !== clefFit) return false;
+      if (sourceOrigin !== "all") {
+        const origin = it.source_origin === "에이전트" ? "에이전트" : "수동저장";
+        if (origin !== sourceOrigin) return false;
+      }
       if (platform !== "all" && it.platform !== platform) return false;
       if (category !== "all" && it.category !== category) return false;
       if (format !== "all" && it.format !== format) return false;
@@ -255,12 +260,13 @@ export function App() {
       sorted.sort((a, b) => b.saved_date.localeCompare(a.saved_date));
     }
     return sorted;
-  }, [items, queueTab, query, topic, clefFit, platform, category, format, embedOnly, clefAdoptOnly, sortBy]);
+  }, [items, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, sortBy]);
 
   const resetFilters = React.useCallback(() => {
     setQuery("");
     setTopic("all");
     setClefFit("all");
+    setSourceOrigin("all");
     setPlatform("all");
     setCategory("all");
     setFormat("all");
@@ -486,6 +492,12 @@ export function App() {
   // Active filter chips
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (topic !== "all") activeChips.push({ key: "topic", label: `주제: ${topic}`, clear: () => setTopic("all") });
+  if (sourceOrigin !== "all")
+    activeChips.push({
+      key: "source",
+      label: sourceOrigin === "에이전트" ? "자동수집" : "내 저장",
+      clear: () => setSourceOrigin("all"),
+    });
   if (clefFit !== "all")
     activeChips.push({
       key: "fit",
@@ -759,6 +771,7 @@ export function App() {
                     onCopy={handleCopyItem}
                     onFilterCategory={(cat) => setCategory((cur) => (cur === cat ? "all" : cat))}
                     onFilterTopic={(tp) => setTopic((cur) => (cur === tp ? "all" : tp))}
+                    onFilterSource={(src) => setSourceOrigin((cur) => (cur === src ? "all" : src))}
                   />
                 ))}
               </div>
@@ -781,6 +794,8 @@ export function App() {
           onClefFitChange={setClefFit}
           platform={platform}
           onPlatformChange={setPlatform}
+          sourceOrigin={sourceOrigin}
+          onSourceOriginChange={setSourceOrigin}
           category={category}
           onCategoryChange={setCategory}
           format={format}

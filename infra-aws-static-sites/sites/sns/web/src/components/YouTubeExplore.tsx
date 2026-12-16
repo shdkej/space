@@ -3,7 +3,10 @@ import {
   ArrowUpRight,
   BookmarkPlus,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clapperboard,
+  Film,
   Flame,
   Loader2,
   Play,
@@ -12,6 +15,7 @@ import {
   Star,
   TrendingUp,
 } from "lucide-react";
+import { IgReelsSection } from "@/components/IgReelsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -65,6 +69,7 @@ export function YouTubeExplore({
   const [reelRoomUrl, setReelRoomUrl] = React.useState("https://reel.oracle.shdkej.com/");
   const [loading, setLoading] = React.useState(true);
   const [searching, setSearching] = React.useState(false);
+  const [ytCollapsed, setYtCollapsed] = React.useState(false);
 
   // Search form
   const [queryInput, setQueryInput] = React.useState("");
@@ -286,42 +291,97 @@ export function YouTubeExplore({
   const counts = board?.counts || { total: 0, high: 0, medium: 0, low: 0 };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
-      {/* Top Search + Criteria Bar */}
-      <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex h-6 items-center gap-1 rounded-md bg-red-50 px-2 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-200/70">
-                <Play className="h-3 w-3 fill-current" />
-                YouTube 100 탐색
-              </span>
-              <span className="text-xs text-zinc-400">
-                S3 임시 보드 (고른 영상만 Notion 소재함에 저장)
-              </span>
+    <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
+      {/* Quick Section Anchor Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <a
+            href="#section-ig"
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50/80 px-3 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+          >
+            <Film className="h-3.5 w-3.5" />
+            Instagram 릴스
+          </a>
+          <a
+            href="#section-yt"
+            className="inline-flex items-center gap-1.5 rounded-full border border-red-200/80 bg-red-50/80 px-3 py-1 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            YouTube ({counts.total})
+          </a>
+        </div>
+        <span className="text-xs text-zinc-400">
+          탐색 결과는 S3 보드에만 저장 · 고른 항목만 Notion 소재함으로 승격
+        </span>
+      </div>
+
+      {/* Top Section: Instagram Reels Exploration + Live Apify Quota */}
+      <IgReelsSection
+        ownerPin={ownerPin}
+        pinVerified={pinVerified}
+        onRequirePin={onRequirePin}
+        onPromoted={onPromoted}
+        showToast={showToast}
+        criteriaPageUrl={criteriaPageUrl}
+        reelRoomUrl={reelRoomUrl}
+      />
+
+      {/* Bottom Section: YouTube 100 Exploration */}
+      <section id="section-yt" className="space-y-4">
+        <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-6 items-center gap-1 rounded-md bg-red-50 px-2 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-200/70">
+                  <Play className="h-3 w-3 fill-current" />
+                  YouTube 100 탐색
+                </span>
+                <span className="text-xs text-zinc-400">
+                  최근 90일 인기 영상 · 구독자 대비 배수 ({counts.total}건)
+                </span>
+              </div>
+              {!ytCollapsed && (
+                <p className="mt-1.5 text-xs text-zinc-500">
+                  최근 90일 인기 영상을 최대 100건 수집해 25건씩 병렬 Clef 분류합니다. 채택 이력과 비슷한 후보를 같은 적합도 내에서 자동 부스팅합니다.
+                </p>
+              )}
             </div>
-            <p className="mt-1.5 text-xs text-zinc-500">
-              최근 90일 인기 영상을 최대 100건 수집해 25건씩 병렬 Clef 분류합니다. 채택 이력과 비슷한 후보를 같은 적합도 내에서 자동 부스팅합니다.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {criteriaPageUrl && (
+            <div className="flex items-center gap-2">
+              {criteriaPageUrl && (
+                <Button variant="outline" size="xs" asChild>
+                  <a href={criteriaPageUrl} target="_blank" rel="noopener noreferrer">
+                    판별 기준 ↗
+                  </a>
+                </Button>
+              )}
               <Button variant="outline" size="xs" asChild>
-                <a href={criteriaPageUrl} target="_blank" rel="noopener noreferrer">
-                  Notion 판별 기준 ↗
+                <a href={reelRoomUrl} target="_blank" rel="noopener noreferrer">
+                  <Clapperboard className="h-3.5 w-3.5" />
+                  릴룸 열기 ↗
                 </a>
               </Button>
-            )}
-            <Button variant="outline" size="xs" asChild>
-              <a href={reelRoomUrl} target="_blank" rel="noopener noreferrer">
-                <Clapperboard className="h-3.5 w-3.5" />
-                릴룸 열기 ↗
-              </a>
-            </Button>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setYtCollapsed((v) => !v)}
+                className="text-zinc-500"
+              >
+                {ytCollapsed ? (
+                  <>
+                    펼치기 <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    접기 <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
-        </div>
 
-        <form onSubmit={handleSearch} className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto]">
+          {!ytCollapsed && (
+            <>
+              <form onSubmit={handleSearch} className="mt-4 grid grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
@@ -405,10 +465,12 @@ export function YouTubeExplore({
             </div>
           )}
         </div>
-      </div>
+            </>
+          )}
+        </div>
 
       {/* KPI + Filter Strip */}
-      {board && counts.total > 0 && (
+      {!ytCollapsed && board && counts.total > 0 && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -504,7 +566,7 @@ export function YouTubeExplore({
       )}
 
       {/* Main 2-column Split: Left Grid + Right Sticky Inspector */}
-      {loading ? (
+      {!ytCollapsed && (loading ? (
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
           <div className="h-[460px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
           <div className="h-[460px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
@@ -811,7 +873,8 @@ export function YouTubeExplore({
             </div>
           )}
         </div>
-      )}
+      ))}
+      </section>
     </div>
   );
 }

@@ -7,7 +7,6 @@ import {
   KeyRound,
   LayoutGrid,
   PanelRight,
-  Play,
   Rows3,
   Search,
   Sparkles,
@@ -627,12 +626,12 @@ export function App() {
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition",
                 workspaceMode === "youtube"
-                  ? "bg-white text-red-700 shadow-sm"
+                  ? "bg-white text-zinc-950 shadow-sm"
                   : "text-zinc-500 hover:text-zinc-900"
               )}
             >
-              <Play className="h-3 w-3 fill-current" />
-              YT 100 탐색
+              <Sparkles className="h-3 w-3 text-rose-600" />
+              소재 탐색
             </button>
           </div>
 

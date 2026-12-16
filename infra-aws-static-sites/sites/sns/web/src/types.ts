@@ -138,3 +138,69 @@ export interface YouTubeDaySummary {
   high_count: number;
   updated_at: string;
 }
+
+export interface ApifyQuota {
+  used_usd: number;
+  limit_usd: number;
+  remaining_usd: number;
+  pct: number;
+  est_runs_30: number;
+  cycle_end: string;
+  checked_at?: string;
+}
+
+export interface IgCandidate {
+  shortcode: string;
+  url: string;
+  title: string;
+  caption: string;
+  author: string;
+  published_at: string;
+  thumbnail: string;
+  is_reel: boolean;
+  duration: string;
+  duration_sec: number;
+  views: number;
+  likes: number;
+  comments: number;
+  followers?: number | null;
+  outlier_ratio?: number | null;
+  engagement_ratio?: number | null;
+  triage?: YouTubeTriage | null;
+  review?: ClefVerdict | null;
+  draft_script?: string;
+  promoted_id?: string;
+  affinity?: number;
+  lifted?: boolean;
+}
+
+export interface IgBoard {
+  board_id?: string;
+  day: string;
+  query: string;
+  mode?: string;
+  audience: string;
+  criteria_len?: number;
+  updated_at: string;
+  selected?: string | null;
+  items: IgCandidate[];
+  counts: {
+    total: number;
+    reels?: number;
+    scored?: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  feedback_picks?: number;
+  lifted_count?: number;
+}
+
+export interface IgBoardSummary {
+  board_id: string;
+  day: string;
+  query: string;
+  count: number;
+  high_count: number;
+  updated_at: string;
+}

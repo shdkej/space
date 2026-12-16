@@ -22,5 +22,15 @@ python3 scripts/sync-notion.py --run-clef --write-notion
 aws s3 cp dist/data/items.json s3://static-sns-aws-shdkej-com/data/items.json --cache-control "no-cache, max-age=0"
 ```
 
-- 수집 주제·계정 설정: `scripts/sources.json` (`미니멀라이프 · AI · 비즈니스`)
+## 일일 자동 수집 · Clef 판정 · S3 동기화 (매일 07:00 KST)
+```bash
+# 드라이런 (Notion 미기록)
+python3 scripts/collect-daily.py --dry-run --limit 6
+
+# 전체 파이프라인 실행 (수집 -> Clef 사전 필터 -> Notion 적재 -> S3 items.json 갱신)
+bash scripts/daily-sync.sh
+```
+
+- 수집 대상 설정: `scripts/sources.json` (`미니멀라이프 · AI · 비즈니스` 키워드/해시태그 + 추적 Threads/Instagram 계정 로테이션, 기본 일일 상한 10건)
+- 크론 등록: 매일 `07:00` KST `scripts/daily-sync.sh` 실행, 로그 `~/.local/state/sns-daily-collect/cron.log`, 최근 실행 영수증 `~/.local/state/sns-daily-collect/last-collect.json`
 - GitHub Actions(`.github/workflows/static-site-aws-template.yml`)는 `sns.aws.shdkej.com` 정적 자산 배포 시 `data/items.json`을 제외해 라이브 판별·Clef 상태를 보존합니다.

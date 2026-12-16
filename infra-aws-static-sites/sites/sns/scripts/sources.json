@@ -1,53 +1,58 @@
 {
   "focus_topics": ["미니멀라이프", "AI", "비즈니스"],
-  "daily_cap": 15,
+  "daily_cap": 10,
   "keywords": {
     "미니멀라이프": [
-      "미니멀라이프 물건 정리 루틴",
-      "미니멀리스트 소비 기준",
-      "여백 인테리어 작은 집 정리"
+      "미니멀라이프",
+      "미니멀리스트 정리",
+      "물건 비우기 루틴"
     ],
     "AI": [
-      "클로드 워크플로우 에이전트 자동화",
-      "로컬 AI 옵시디언 바이브코딩",
-      "AI 1인 개발 프롬프트 실전"
+      "클로드 워크플로우",
+      "바이브코딩 에이전트",
+      "AI 자동화 실전"
     ],
     "비즈니스": [
-      "1인 개발자 수익화 검증 랜딩페이지",
-      "솔로프리너 콘텐츠 후킹 CTA 전략",
-      "소상공인 브랜드 바이럴 사례"
+      "1인 개발자 수익화",
+      "솔로프리너 마케팅",
+      "콘텐츠 후킹 전략"
     ]
+  },
+  "instagram_hashtags": {
+    "미니멀라이프": ["미니멀라이프", "미니멀리스트", "집정리"],
+    "AI": ["클로드", "바이브코딩", "ai자동화"],
+    "비즈니스": ["1인창업", "콘텐츠마케팅", "솔로프리너"]
   },
   "accounts": {
     "threads": [
-      "@slamslam__",
-      "@soo_sang_han",
-      "@ifthatmakesyouhappy",
-      "@stashby.me",
-      "@bokmanhi",
-      "@chasehunterdimond",
-      "@flowerplan2050",
-      "@choi.openai",
-      "@happeninvalley",
-      "@cowboy76",
-      "@nunddigo",
-      "@limsangjin12",
-      "@biggerthanseoul.ai",
-      "@ddg.kang",
-      "@dalgom.bami",
-      "@tuberithm"
+      "slamslam__",
+      "soo_sang_han",
+      "ifthatmakesyouhappy",
+      "stashby.me",
+      "bokmanhi",
+      "chasehunterdimond",
+      "flowerplan2050",
+      "choi.openai",
+      "happeninvalley",
+      "cowboy76",
+      "nunddigo",
+      "limsangjin12",
+      "biggerthanseoul.ai",
+      "ddg.kang",
+      "dalgom.bami",
+      "tuberithm"
     ],
     "instagram": [
-      "@ordinaryn.life",
-      "@prompt_what",
-      "@ai.yeongseon",
-      "@d0ngmag",
-      "@normalpoet_kch",
-      "@haehxh",
-      "@kryntixstudio",
-      "@juliendesigncraft",
-      "@nofol.mag",
-      "@wornnii"
+      "ordinaryn.life",
+      "prompt_what",
+      "ai.yeongseon",
+      "d0ngmag",
+      "normalpoet_kch",
+      "haehxh",
+      "kryntixstudio",
+      "juliendesigncraft",
+      "nofol.mag",
+      "wornnii"
     ]
   }
 }

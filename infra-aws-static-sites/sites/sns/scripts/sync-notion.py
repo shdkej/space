@@ -130,8 +130,15 @@ def get_notion_token() -> str:
 
 
 def get_clef_credentials() -> tuple[str, str]:
-    acc = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    tok = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    env = load_dotenv(Path.home() / ".env")
+    acc = (os.environ.get("CLOUDFLARE_ACCOUNT_ID") or env.get("CLOUDFLARE_ACCOUNT_ID") or "").strip()
+    tok = (
+        os.environ.get("CLOUDFLARE_WORKERS_AI_API_TOKEN")
+        or os.environ.get("CLOUDFLARE_API_TOKEN")
+        or env.get("CLOUDFLARE_WORKERS_AI_API_TOKEN")
+        or env.get("CLOUDFLARE_API_TOKEN")
+        or ""
+    ).strip()
     if acc and tok:
         return acc, tok
     aws_bin = "/home/sam/.local/bin/aws" if Path("/home/sam/.local/bin/aws").exists() else "aws"

@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Daily SNS idea collector for 미니멀라이프 · AI · 비즈니스.
+
+Sources (both keyword/hashtag discovery AND tracked accounts):
+  - Threads: Apify webdata_labs~threads-scraper (posts from tracked accounts + keyword search)
+  - Instagram: Apify apify~instagram-scraper (posts/reels from tracked accounts + hashtag search)
+
+Pipeline:
+  1. Discover fresh Threads & Instagram posts (rotating subset each day to stay well inside Apify free tier).
+  2. Deduplicate against existing Notion DB ('소셜 미디어 콘텐츠') canonical URLs.
+  3. Verify live public embeddability via official tokenless Meta oEmbed.
+  4. Synthesize grounded Korean 제목/내용/요약/특징/카테고리 via Cloudflare Workers AI Llama 3.3 70B.
+  5. Score & pre-filter via Cloudflare Clef (@cf/cloudflare/clef), keeping high/medium fit on focus topics.
+  6. Insert up to daily_cap items into Notion with 상태='미판별', 수집 출처='에이전트'.
+
+Usage:
+  python3 scripts/collect-daily.py --dry-run --limit 5
+  python3 scripts/collect-daily.py
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import importlib.util
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+_spec = importlib.util.spec_from_file_location("sync_notion", SCRIPT_DIR / "sync-notion.py")
+assert _spec and _spec.loader
+sn = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(sn)
+
+DEFAULT_SOURCES = SCRIPT_DIR / "sources.json"
+THREADS_ACTOR = "webdata_labs~threads-scraper"
+INSTAGRAM_ACTOR = "apify~instagram-scraper"
+LLM_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+
+def load_env() -> dict[str, str]:
+    env = sn.load_dotenv(Path.home() / ".env")
+    for k, v in os.environ.items():
+        env.setdefault(k, v)
+    return env
+
+
+def get_cf_creds(env: dict[str, str]) -> tuple[str, str]:
+    acc = env.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    tok = env.get("CLOUDFLARE_WORKERS_AI_API_TOKEN", "").strip() or env.get("CLOUDFLARE_API_TOKEN", "").strip()
+    if acc and tok:
+        return acc, tok
+    return sn.get_clef_credentials()
+
+
+def run_apify_actor(actor: str, payload: dict, token: str, max_wait: int = 90) -> list[dict]:
+    """Start an Apify actor run, poll until completion, and return dataset items."""
+    start_req = urllib.request.Request(
+        f"https://api.apify.com/v2/acts/{actor}/runs?token={token}",
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(start_req, timeout=20) as resp:
+        run = json.loads(resp.read().decode("utf-8"))["data"]
+    run_id = run["id"]
+    deadline = time.time() + max_wait
+    status = run.get("status", "RUNNING")
+    dataset_id = run.get("defaultDatasetId", "")
+
+    while status in ("READY", "RUNNING") and time.time() < deadline:
+        time.sleep(3)
+        with urllib.request.urlopen(
+            f"https://api.apify.com/v2/actor-runs/{run_id}?token={token}", timeout=15
+        ) as resp:
+            run = json.loads(resp.read().decode("utf-8"))["data"]
+        status = run.get("status", "")
+        dataset_id = run.get("defaultDatasetId", dataset_id)
+
+    if status != "SUCCEEDED" or not dataset_id:
+        print(f"  WARN: Apify {actor} ended with status={status}", file=sys.stderr)
+        return []
+
+    with urllib.request.urlopen(
+        f"https://api.apify.com/v2/datasets/{dataset_id}/items?token={token}&limit=60", timeout=20
+    ) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def collect_threads(sources: dict, day_seed: int, apify_token: str) -> list[dict]:
+    results: list[dict] = []
+
+    # A. Rotating tracked Threads accounts (4 accounts/day, latest 3 posts each)
+    accounts = [a.lstrip("@") for a in sources.get("accounts", {}).get("threads", [])]
+    if accounts:
+        start = (day_seed * 4) % len(accounts)
+        picked = [accounts[(start + i) % len(accounts)] for i in range(min(4, len(accounts)))]
+        print(f"Threads tracked accounts: {picked}")
+        try:
+            rows = run_apify_actor(
+                THREADS_ACTOR,
+                {"usernames": picked, "maxPosts": 3, "mode": "posts", "includeProfile": False},
+                apify_token,
+            )
+            results.extend(rows)
+        except Exception as err:
+            print(f"  WARN: Threads account scrape failed: {err}", file=sys.stderr)
+
+    # B. Threads keyword search (1 query per focus topic)
+    kw_map = sources.get("keywords", {})
+    search_queries = []
+    for topic in ("미니멀라이프", "AI", "비즈니스"):
+        phrases = kw_map.get(topic) or []
+        if phrases:
+            search_queries.append(phrases[day_seed % len(phrases)])
+    if search_queries:
+        print(f"Threads keyword search: {search_queries}")
+        try:
+            rows = run_apify_actor(
+                THREADS_ACTOR,
+                {"searchQueries": search_queries, "maxPosts": 5, "mode": "search", "includeProfile": False},
+                apify_token,
+            )
+            results.extend(rows)
+        except Exception as err:
+            print(f"  WARN: Threads search failed: {err}", file=sys.stderr)
+
+    candidates: list[dict] = []
+    for row in results:
+        if row.get("type") == "profile" or row.get("isReply") or row.get("isRepost"):
+            continue
+        url = (row.get("url") or "").strip()
+        text = (row.get("text") or "").strip()
+        if not url or not re.search(r"threads\.(?:com|net)/@[^/]+/post/", url):
+            continue
+        if len(text) < 25:
+            continue
+        canon = sn.canonicalize(url, "threads")
+        user = (row.get("username") or "").lstrip("@")
+        candidates.append({
+            "platform": "threads",
+            "canonical_url": canon,
+            "author": f"@{user}" if user else "Threads",
+            "format": "텍스트",
+            "raw_text": text[:1200],
+            "likes": str(row.get("likeCount") or "") if row.get("likeCount") else "",
+            "comments": str(row.get("replyCount") or "") if row.get("replyCount") else "",
+            "published_at": str(row.get("date") or "")[:10],
+        })
+    return candidates
+
+
+def collect_instagram(sources: dict, day_seed: int, apify_token: str) -> list[dict]:
+    direct_urls: list[str] = []
+
+    # A. Rotating tracked Instagram accounts (3 accounts/day)
+    accounts = [a.lstrip("@") for a in sources.get("accounts", {}).get("instagram", [])]
+    if accounts:
+        start = (day_seed * 3) % len(accounts)
+        picked = [accounts[(start + i) % len(accounts)] for i in range(min(3, len(accounts)))]
+        print(f"Instagram tracked accounts: {picked}")
+        direct_urls.extend(f"https://www.instagram.com/{u}/" for u in picked)
+
+    # B. Rotating hashtag per focus topic (1 tag per topic)
+    tag_map = sources.get("instagram_hashtags", {})
+    picked_tags = []
+    for topic in ("미니멀라이프", "AI", "비즈니스"):
+        tags = tag_map.get(topic) or []
+        if tags:
+            tag = tags[day_seed % len(tags)].lstrip("#")
+            picked_tags.append(tag)
+            direct_urls.append(f"https://www.instagram.com/explore/tags/{urllib.parse.quote(tag)}/")
+    if picked_tags:
+        print(f"Instagram hashtags: {picked_tags}")
+
+    if not direct_urls:
+        return []
+
+    try:
+        rows = run_apify_actor(
+            INSTAGRAM_ACTOR,
+            {
+                "directUrls": direct_urls,
+                "resultsType": "posts",
+                "resultsLimit": 3,
+                "addParentData": False,
+            },
+            apify_token,
+            max_wait=110,
+        )
+    except Exception as err:
+        print(f"  WARN: Instagram scrape failed: {err}", file=sys.stderr)
+        return []
+
+    candidates: list[dict] = []
+    for row in rows:
+        url = (row.get("url") or "").strip()
+        short = (row.get("shortCode") or "").strip()
+        is_video = row.get("type") == "Video" or bool(row.get("videoUrl"))
+        if not url and short:
+            url = f"https://www.instagram.com/{'reel' if is_video else 'p'}/{short}/"
+        if not url or not re.search(r"instagram\.com/(?:p|reel)/", url):
+            continue
+        caption = (row.get("caption") or "").strip()
+        if len(caption) < 20:
+            continue
+        canon = sn.canonicalize(url, "instagram")
+        user = (row.get("ownerUsername") or "").lstrip("@")
+        candidates.append({
+            "platform": "instagram",
+            "canonical_url": canon,
+            "author": f"@{user}" if user else "Instagram",
+            "format": "릴스" if ("/reel/" in canon or is_video) else "카드뉴스",
+            "raw_text": caption[:1200],
+            "likes": str(row.get("likesCount") or "") if row.get("likesCount") and row.get("likesCount") > 0 else "",
+            "comments": str(row.get("commentsCount") or "") if row.get("commentsCount") and row.get("commentsCount") > 0 else "",
+            "published_at": str(row.get("timestamp") or "")[:10],
+        })
+    return candidates
+
+
+def fetch_existing_notion_urls(notion_token: str, db_id: str) -> set[str]:
+    existing: set[str] = set()
+    cursor = None
+    while True:
+        payload: dict = {"page_size": 100}
+        if cursor:
+            payload["start_cursor"] = cursor
+        res = sn.notion_req(notion_token, "POST", f"databases/{db_id}/query", payload)
+        for row in res.get("results", []):
+            url = (row.get("properties", {}).get("URL", {}).get("url") or "").strip()
+            if not url:
+                continue
+            ul = url.lower()
+            if "threads." in ul:
+                existing.add(sn.canonicalize(url, "threads"))
+            elif "instagram." in ul:
+                existing.add(sn.canonicalize(url, "instagram"))
+            existing.add(url)
+        if not res.get("has_more"):
+            break
+        cursor = res.get("next_cursor")
+    return existing
+
+
+def synthesize_korean_meta(cand: dict, cf_account: str, cf_token: str) -> dict:
+    snippet = (
+        f"플랫폼: {cand['platform']}\n"
+        f"작성자: {cand['author']}\n"
+        f"형식: {cand['format']}\n"
+        f"본문:\n{cand['raw_text'][:900]}"
+    )
+    system_prompt = (
+        "너는 미니멀라이프·AI·비즈니스 콘텐츠 크리에이터를 돕는 소재 큐레이터다. "
+        "주어진 실제 SNS 게시물 본문만 근거로 삼아(없는 사실을 지어내지 말 것) 반드시 JSON 객체만 출력하라. "
+        "키: title(간결한 한국어 제목 45자 이내), content(게시물 핵심 내용 1~2문장), "
+        "summary(콘텐츠 소재로 활용할 핵심 인사이트 1문장), traits('A · B' 형식의 포맷/후킹 특징 2개), "
+        "category(다음 중 하나만: 미니멀라이프, AI, 비즈니스, 디자인·웹·공간, 콘텐츠·마케팅, 1인개발·창업, 라이프·에세이)."
+    )
+    req = urllib.request.Request(
+        f"https://api.cloudflare.com/client/v4/accounts/{cf_account}/ai/run/{LLM_MODEL}",
+        data=json.dumps({
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": snippet},
+            ],
+            "max_tokens": 360,
+            "temperature": 0.2,
+        }).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {cf_token}",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+        raw_out = res.get("result", {}).get("response", "")
+        if isinstance(raw_out, dict):
+            parsed = raw_out
+        else:
+            m = re.search(r"\{.*\}", str(raw_out), re.S)
+            parsed = json.loads(m.group(0)) if m else {}
+        if parsed.get("title") and parsed.get("summary"):
+            return parsed
+    except Exception:
+        pass
+
+    first_line = cand["raw_text"].splitlines()[0][:55]
+    return {
+        "title": first_line or f"{cand['author']} 게시물",
+        "content": cand["raw_text"][:220],
+        "summary": first_line[:110] or "SNS 수집 소재",
+        "traits": f"{'Threads' if cand['platform'] == 'threads' else 'Instagram'} · {cand['format']}",
+        "category": "비즈니스",
+    }
+
+
+def insert_notion_page(item: dict, notion_token: str, db_id: str) -> str:
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    plat_ko = "쓰레드" if item["platform"] == "threads" else "인스타그램"
+    content_type = "동영상" if item["format"] == "릴스" else ("텍스트" if item["platform"] == "threads" else "사진")
+    props: dict = {
+        "제목": {"title": [{"type": "text", "text": {"content": item["title"][:180]}}]},
+        "URL": {"url": item["canonical_url"]},
+        "플랫폼": {"select": {"name": plat_ko}},
+        "콘텐츠 타입": {"select": {"name": content_type}},
+        "카테고리": {"multi_select": [{"name": item["category"]}]},
+        "저장 이유": {"rich_text": [{"type": "text", "text": {"content": item["content"][:1900]}}]},
+        "요약": {"rich_text": [{"type": "text", "text": {"content": item["summary"][:1900]}}]},
+        "특징": {"rich_text": [{"type": "text", "text": {"content": item["traits"][:1900]}}]},
+        "Clef 판정": {"rich_text": [{"type": "text", "text": {"content": sn.format_clef_text(item["clef"])}}]},
+        "상태": {"select": {"name": "미판별"}},
+        "수집 출처": {"select": {"name": "에이전트"}},
+        "원본 생성일": {"date": {"start": now_iso}},
+    }
+    if item.get("published_at") and re.fullmatch(r"\d{4}-\d{2}-\d{2}", item["published_at"]):
+        props["작성일"] = {"date": {"start": item["published_at"]}}
+    res = sn.notion_req(notion_token, "POST", "pages", {"parent": {"database_id": db_id}, "properties": props})
+    return res.get("id", "")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sources", type=Path, default=DEFAULT_SOURCES)
+    parser.add_argument("--db-id", default=sn.DEFAULT_DB_ID)
+    parser.add_argument("--limit", type=int, default=None, help="Override daily_cap")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--receipt", type=Path, default=None)
+    args = parser.parse_args()
+
+    env = load_env()
+    apify_token = env.get("APIFY_TOKEN", "").strip()
+    if not apify_token:
+        raise SystemExit("APIFY_TOKEN is required")
+    notion_token = sn.get_notion_token()
+    cf_account, cf_token = get_cf_creds(env)
+
+    sources = json.loads(args.sources.read_text(encoding="utf-8"))
+    daily_cap = args.limit if args.limit is not None else int(sources.get("daily_cap", 10))
+    day_seed = datetime.now(timezone.utc).toordinal()
+
+    # 1. Discover Threads + Instagram concurrently
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        fut_th = ex.submit(collect_threads, sources, day_seed, apify_token)
+        fut_ig = ex.submit(collect_instagram, sources, day_seed, apify_token)
+        raw_cands = fut_th.result() + fut_ig.result()
+
+    # Deduplicate within batch
+    by_url: dict[str, dict] = {}
+    for c in raw_cands:
+        by_url.setdefault(c["canonical_url"], c)
+    discovered = list(by_url.values())
+    print(f"Discovered {len(discovered)} unique posts (Threads={sum(1 for x in discovered if x['platform']=='threads')}, IG={sum(1 for x in discovered if x['platform']=='instagram')}).")
+
+    # 2. Deduplicate against live Notion DB
+    existing = fetch_existing_notion_urls(notion_token, args.db_id)
+    fresh = [c for c in discovered if c["canonical_url"] not in existing]
+    print(f"After Notion dedup: {len(fresh)} new candidates.")
+
+    # 3. Verify live public embeddability via Meta oEmbed
+    def check_oembed(c: dict) -> dict | None:
+        ok, _ = sn.fetch_oembed(c["canonical_url"], c["platform"])
+        return c if ok else None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        verified = [x for x in ex.map(check_oembed, fresh[:35]) if x is not None]
+    print(f"Embeddable via oEmbed: {len(verified)}/{min(len(fresh), 35)}")
+
+    # 4. Synthesize Korean metadata + Clef pre-filter
+    def analyze(c: dict) -> dict | None:
+        meta = synthesize_korean_meta(c, cf_account, cf_token)
+        c.update({
+            "title": meta["title"],
+            "content": meta["content"],
+            "summary": meta["summary"],
+            "traits": meta["traits"],
+            "category": meta["category"],
+        })
+        verdict = sn.evaluate_clef(c, cf_account, cf_token)
+        if not verdict:
+            return None
+        c["clef"] = verdict
+        return c
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        analyzed = [x for x in ex.map(analyze, verified) if x is not None]
+
+    # Keep only high/medium fit on focus topics (미니멀라이프, AI, 비즈니스)
+    kept = [
+        x for x in analyzed
+        if x["clef"]["fit"] in ("high", "medium") and x["clef"]["topic"] in ("미니멀라이프", "AI", "비즈니스")
+    ]
+    kept.sort(key=lambda x: (1 if x["clef"]["fit"] == "high" else 0, x["clef"].get("fit_prob", 0)), reverse=True)
+    selected = kept[:daily_cap]
+    print(f"Clef pre-filter kept {len(kept)}/{len(analyzed)} -> selected {len(selected)} (cap={daily_cap}).")
+
+    inserted: list[dict] = []
+    for item in selected:
+        if args.dry_run:
+            print(f"  [DRY-RUN] {item['platform'][:2].upper()} | {item['clef']['topic']} | 적합:{item['clef']['fit_label']}({int(item['clef']['fit_prob']*100)}%) | {item['title']} -> {item['canonical_url']}")
+            inserted.append({"canonical_url": item["canonical_url"], "title": item["title"], "clef": item["clef"], "dry_run": True})
+        else:
+            page_id = insert_notion_page(item, notion_token, args.db_id)
+            print(f"  [ADDED] {page_id} | {item['clef']['topic']} | 적합:{item['clef']['fit_label']} | {item['title']}")
+            inserted.append({"page_id": page_id, "canonical_url": item["canonical_url"], "title": item["title"], "clef": item["clef"]})
+
+    receipt = {
+        "ran_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "dry_run": args.dry_run,
+        "discovered": len(discovered),
+        "fresh": len(fresh),
+        "verified_embeddable": len(verified),
+        "clef_kept": len(kept),
+        "inserted_count": len(inserted),
+        "inserted": inserted,
+    }
+    if args.receipt:
+        args.receipt.parent.mkdir(parents=True, exist_ok=True)
+        args.receipt.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

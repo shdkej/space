@@ -820,8 +820,8 @@ export function YouTubeExplore({
                     표시할 Instagram 항목이 없습니다. 위 검색창에서 <strong>#해시태그</strong>나 <strong>@계정</strong>을 탐색해 보세요.
                   </div>
                 ) : (
-                  <div className="thin-scroll max-h-[540px] overflow-y-auto pr-1">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="thin-scroll max-h-[640px] overflow-y-auto pr-1">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                       {filteredIg.map((it) => {
                         const isSelected = selection?.kind === "ig" && selection.id === it.shortcode;
                         const isTodayPick = igBoard?.selected === it.shortcode;
@@ -839,13 +839,13 @@ export function YouTubeExplore({
                                 : "border-zinc-200/80 hover:border-zinc-300 hover:shadow-sm"
                             )}
                           >
-                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
+                            <div className="relative aspect-[9/16] w-full overflow-hidden bg-zinc-950">
                               {thumbFailed ? (
                                 <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-zinc-900 via-zinc-800 to-rose-950 p-3 text-white">
                                   <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
                                     {it.is_reel ? "Instagram Reel" : "Instagram Post"}
                                   </span>
-                                  <p className="text-xs leading-snug text-zinc-100 line-clamp-3">{it.title}</p>
+                                  <p className="text-xs leading-snug text-zinc-100 line-clamp-5">{it.title}</p>
                                 </div>
                               ) : (
                                 <img
@@ -854,7 +854,7 @@ export function YouTubeExplore({
                                   loading="lazy"
                                   referrerPolicy="no-referrer"
                                   onError={() => setBrokenThumbs((prev) => new Set(prev).add(it.shortcode))}
-                                  className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
+                                  className="h-full w-full object-contain transition duration-200 group-hover:scale-[1.02]"
                                 />
                               )}
                               <div className="absolute left-2 top-2 flex flex-wrap gap-1">
@@ -1086,7 +1086,7 @@ export function YouTubeExplore({
           </div>
 
           {/* RIGHT COLUMN: ONE Shared Sticky Video Player & Inspector */}
-          <div className="sticky top-[4.5rem] rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
+          <div className="thin-scroll sticky top-[4.5rem] max-h-[calc(100vh-5.2rem)] overflow-y-auto rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
             {!activeIg && !activeYt ? (
               <div className="flex h-[420px] flex-col items-center justify-center text-center text-xs text-zinc-400">
                 <p>왼쪽 Instagram 또는 YouTube 목록에서</p>
@@ -1096,13 +1096,16 @@ export function YouTubeExplore({
               <>
                 {/* Shared Player Stage */}
                 {activeIg ? (
-                  <div className="relative h-[340px] w-full overflow-hidden rounded-xl border border-zinc-200/70 bg-zinc-50">
+                  <div className="flex w-full justify-center rounded-xl border border-zinc-200/70 bg-zinc-50/70 py-1.5">
                     <iframe
                       key={`ig-${activeIg.shortcode}`}
                       src={`https://www.instagram.com/${activeIg.is_reel ? "reel" : "p"}/${activeIg.shortcode}/embed/`}
                       title={activeIg.title}
                       allowFullScreen
-                      className="h-full w-full border-0"
+                      className={cn(
+                        "w-[340px] max-w-full rounded-lg border-0 bg-white",
+                        activeIg.is_reel ? "h-[720px]" : "h-[540px]"
+                      )}
                     />
                   </div>
                 ) : activeYt ? (

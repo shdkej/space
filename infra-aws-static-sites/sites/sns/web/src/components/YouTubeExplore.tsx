@@ -71,6 +71,58 @@ const FIT_BADGE: Record<string, { label: string; cls: string }> = {
   low: { label: "낮음", cls: "border-zinc-200 bg-zinc-100 text-zinc-500" },
 };
 
+/** Auto-scales Instagram vertical /embed/ iframe to fit 100% inside a fixed-height stage with zero clipping. */
+function ScaledIgEmbed({
+  shortcode,
+  isReel,
+  title,
+}: {
+  shortcode: string;
+  isReel: boolean;
+  title: string;
+}) {
+  const stageRef = React.useRef<HTMLDivElement>(null);
+  const [scale, setScale] = React.useState(0.75);
+  const nativeW = 332;
+  const nativeH = isReel ? 690 : 540;
+
+  React.useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const recalc = () => {
+      const w = Math.max(200, el.clientWidth - 12);
+      const h = Math.max(240, el.clientHeight - 12);
+      setScale(Math.min(1, w / nativeW, h / nativeH));
+    };
+    recalc();
+    const ro = new ResizeObserver(recalc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [nativeW, nativeH]);
+
+  return (
+    <div ref={stageRef} className="flex h-full w-full items-center justify-center overflow-hidden p-1.5">
+      <div
+        className="relative overflow-hidden rounded-lg bg-white shadow-sm"
+        style={{ width: Math.round(nativeW * scale), height: Math.round(nativeH * scale) }}
+      >
+        <iframe
+          key={`ig-${shortcode}`}
+          src={`https://www.instagram.com/${isReel ? "reel" : "p"}/${shortcode}/embed/`}
+          title={title}
+          allowFullScreen
+          className="origin-top-left border-0 bg-white"
+          style={{
+            width: nativeW,
+            height: nativeH,
+            transform: `scale(${scale.toFixed(4)})`,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function YouTubeExplore({
   ownerPin,
   pinVerified,
@@ -1085,43 +1137,52 @@ export function YouTubeExplore({
             </section>
           </div>
 
-          {/* RIGHT COLUMN: ONE Shared Sticky Video Player & Inspector */}
-          <div className="thin-scroll sticky top-[4.5rem] max-h-[calc(100vh-5.2rem)] overflow-y-auto rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
+          {/* RIGHT COLUMN: ONE Fixed-Height Full-Viewport Sticky Inspector (zero jump across IG / Shorts / YT) */}
+          <div className="sticky top-[4.5rem] flex h-[calc(100vh-5.2rem)] min-h-[620px] flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
             {!activeIg && !activeYt ? (
-              <div className="flex h-[420px] flex-col items-center justify-center text-center text-xs text-zinc-400">
+              <div className="flex flex-1 flex-col items-center justify-center text-center text-xs text-zinc-400">
                 <p>왼쪽 Instagram 또는 YouTube 목록에서</p>
                 <p className="mt-1">항목을 선택하면 여기서 바로 재생·검토합니다.</p>
               </div>
             ) : (
               <>
-                {/* Shared Player Stage */}
-                {activeIg ? (
-                  <div className="flex w-full justify-center rounded-xl border border-zinc-200/70 bg-zinc-50/70 py-1.5">
-                    <iframe
-                      key={`ig-${activeIg.shortcode}`}
-                      src={`https://www.instagram.com/${activeIg.is_reel ? "reel" : "p"}/${activeIg.shortcode}/embed/`}
+                {/* Fixed-Height Shared Player Stage (identical height for IG Reel, YT Short, and 16:9 YT) */}
+                <div className="flex h-[56%] min-h-[360px] max-h-[580px] w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-zinc-950">
+                  {activeIg ? (
+                    <ScaledIgEmbed
+                      shortcode={activeIg.shortcode}
+                      isReel={activeIg.is_reel}
                       title={activeIg.title}
-                      allowFullScreen
-                      className={cn(
-                        "w-[340px] max-w-full rounded-lg border-0 bg-white",
-                        activeIg.is_reel ? "h-[720px]" : "h-[540px]"
-                      )}
                     />
-                  </div>
-                ) : activeYt ? (
-                  <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-950">
-                    <iframe
-                      key={`yt-${activeYt.video_id}`}
-                      src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
-                      title={activeYt.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="h-full w-full border-0"
-                    />
-                  </div>
-                ) : null}
+                  ) : activeYt ? (
+                    activeYt.is_short ? (
+                      <div className="h-full aspect-[9/16] max-w-full overflow-hidden">
+                        <iframe
+                          key={`yt-${activeYt.video_id}`}
+                          src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
+                          title={activeYt.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="h-full w-full border-0"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-full aspect-video max-h-full overflow-hidden">
+                        <iframe
+                          key={`yt-${activeYt.video_id}`}
+                          src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
+                          title={activeYt.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="h-full w-full border-0"
+                        />
+                      </div>
+                    )
+                  ) : null}
+                </div>
 
-                <div className="mt-3.5 space-y-3">
+                {/* Scrollable Middle Metadata & Deep Review */}
+                <div className="thin-scroll mt-3 flex-1 min-h-0 space-y-2.5 overflow-y-auto pr-1">
                   {/* Badges */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
@@ -1286,9 +1347,11 @@ export function YouTubeExplore({
                       </div>
                     )}
                   </div>
+                </div>
 
-                  {/* Shared Actions */}
-                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                {/* Pinned Bottom Actions (always visible, never jumps) */}
+                <div className="mt-3 shrink-0 space-y-2 border-t border-zinc-100 pt-3">
+                  <div className="grid grid-cols-2 gap-2">
                     <Button variant="outline" size="sm" disabled={promoteBusy} onClick={() => handlePromote(false)}>
                       {activePromoted ? (
                         <>

@@ -41,6 +41,11 @@ function formatViews(n: number): string {
   return String(n);
 }
 
+function formatRatio(r?: number | null): string {
+  if (r == null || Number.isNaN(r)) return "";
+  return r >= 10 ? `${Math.round(r)}x` : `${r.toFixed(1)}x`;
+}
+
 const FIT_BADGE: Record<string, { label: string; cls: string }> = {
   high: { label: "높음", cls: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   medium: { label: "보통", cls: "border-amber-200 bg-amber-50 text-amber-700" },
@@ -71,7 +76,9 @@ export function YouTubeExplore({
   // Board local filters
   const [fitFilter, setFitFilter] = React.useState<"all" | "high" | "medium" | "low">("all");
   const [shortsOnly, setShortsOnly] = React.useState(false);
+  const [outlierOnly, setOutlierOnly] = React.useState(false);
   const [liftedOnly, setLiftedOnly] = React.useState(false);
+  const [ytSort, setYtSort] = React.useState<"default" | "outlier" | "views">("default");
   const [localSearch, setLocalSearch] = React.useState("");
 
   // Inspector state
@@ -114,12 +121,18 @@ export function YouTubeExplore({
     setScriptDraft(activeVideo?.draft_script || "");
   }, [activeVideo?.video_id, activeVideo?.draft_script]);
 
+  const outlierCount = React.useMemo(
+    () => (board?.items || []).filter((x) => (x.outlier_ratio || 0) >= 3).length,
+    [board]
+  );
+
   const filteredItems = React.useMemo(() => {
     const items = board?.items || [];
     const q = localSearch.trim().toLowerCase();
-    return items.filter((it) => {
+    const list = items.filter((it) => {
       if (fitFilter !== "all" && it.triage?.fit !== fitFilter) return false;
       if (shortsOnly && !it.is_short) return false;
+      if (outlierOnly && (it.outlier_ratio || 0) < 3) return false;
       if (liftedOnly && !it.lifted) return false;
       if (q) {
         const hay = `${it.title} ${it.channel} ${it.description} ${it.triage?.reason || ""}`.toLowerCase();
@@ -127,7 +140,14 @@ export function YouTubeExplore({
       }
       return true;
     });
-  }, [board, fitFilter, shortsOnly, liftedOnly, localSearch]);
+    if (ytSort === "outlier") {
+      return [...list].sort((a, b) => (b.outlier_ratio || -1) - (a.outlier_ratio || -1) || b.views - a.views);
+    }
+    if (ytSort === "views") {
+      return [...list].sort((a, b) => b.views - a.views);
+    }
+    return list;
+  }, [board, fitFilter, shortsOnly, outlierOnly, liftedOnly, ytSort, localSearch]);
 
   const handleSearch = async (e?: React.FormEvent, overrideQuery?: string) => {
     e?.preventDefault();
@@ -428,6 +448,22 @@ export function YouTubeExplore({
               쇼츠만 (≤65초)
             </button>
 
+            {outlierCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setOutlierOnly((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition",
+                  outlierOnly
+                    ? "border-amber-600 bg-amber-50 text-amber-800"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
+                )}
+              >
+                <Flame className="h-3 w-3" />
+                3x+ 아웃라이어 ({outlierCount})
+              </button>
+            )}
+
             {(board.lifted_count || 0) > 0 && (
               <button
                 type="button"
@@ -445,13 +481,25 @@ export function YouTubeExplore({
             )}
           </div>
 
-          <input
-            type="search"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="결과 내 검색..."
-            className="h-8 w-52 rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
-          />
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="유튜브 정렬 기준"
+              value={ytSort}
+              onChange={(e) => setYtSort(e.target.value as "default" | "outlier" | "views")}
+              className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
+            >
+              <option value="default">Clef · 취향순</option>
+              <option value="outlier">구독대비 배수순 (Outlier)</option>
+              <option value="views">조회수순</option>
+            </select>
+            <input
+              type="search"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="결과 내 검색..."
+              className="h-8 w-44 rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+            />
+          </div>
         </div>
       )}
 
@@ -506,6 +554,12 @@ export function YouTubeExplore({
                           {fitInfo.label}
                         </span>
                       )}
+                      {(video.outlier_ratio || 0) >= 3 && (
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/95 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                          <Flame className="h-2.5 w-2.5" />
+                          {formatRatio(video.outlier_ratio)}
+                        </span>
+                      )}
                       {video.lifted && (
                         <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-600/95 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                           <TrendingUp className="h-2.5 w-2.5" />
@@ -550,10 +604,12 @@ export function YouTubeExplore({
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-zinc-400 tabular-nums">
-                      <span className="truncate max-w-[55%]">{video.channel}</span>
-                      <span>
-                        조회 {formatViews(video.views)} · {video.published_at.slice(5)}
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400 tabular-nums">
+                      <span className="truncate max-w-[44%]">{video.channel}</span>
+                      <span className="truncate">
+                        조회 {formatViews(video.views)}
+                        {video.subscribers ? ` · 구독 ${formatViews(video.subscribers)}` : ""}
+                        {video.outlier_ratio != null ? ` (${formatRatio(video.outlier_ratio)})` : ""}
                       </span>
                     </div>
                   </div>
@@ -619,8 +675,21 @@ export function YouTubeExplore({
                     {activeVideo.title}
                   </h2>
                   <p className="mt-1 text-xs text-zinc-500 tabular-nums">
-                    {activeVideo.channel} · 조회 {formatViews(activeVideo.views)} · 좋아요{" "}
-                    {formatViews(activeVideo.likes)} · {activeVideo.published_at}
+                    {activeVideo.channel} · 조회 {formatViews(activeVideo.views)}
+                    {activeVideo.subscribers ? ` · 구독 ${formatViews(activeVideo.subscribers)}` : ""}
+                    {activeVideo.outlier_ratio != null && (
+                      <span
+                        className={cn(
+                          "ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold",
+                          activeVideo.outlier_ratio >= 3
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-zinc-100 text-zinc-700"
+                        )}
+                      >
+                        구독대비 {formatRatio(activeVideo.outlier_ratio)}
+                      </span>
+                    )}
+                    {" · "}좋아요 {formatViews(activeVideo.likes)} · {activeVideo.published_at}
                   </p>
                 </div>
 

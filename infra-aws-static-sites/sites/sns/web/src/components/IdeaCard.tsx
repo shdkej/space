@@ -217,6 +217,24 @@ export const IdeaCard = React.memo(function IdeaCard({
                 {isAgent ? "자동수집" : "내 저장"}
               </button>
               {item.views && <span>조회 {item.views}</span>}
+              {item.followers && <span>{isYouTube ? "구독" : "팔로워"} {item.followers}</span>}
+              {item.outlier_ratio != null && (
+                <span
+                  className={cn(
+                    "rounded px-1.5 py-0.5 text-[10.5px] font-semibold",
+                    item.outlier_ratio >= 3
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-zinc-100 text-zinc-700"
+                  )}
+                >
+                  {item.outlier_ratio >= 10 ? `${Math.round(item.outlier_ratio)}x` : `${item.outlier_ratio.toFixed(1)}x`}
+                </span>
+              )}
+              {item.outlier_ratio == null && item.engagement_ratio != null && (
+                <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700">
+                  ER {item.engagement_ratio}%
+                </span>
+              )}
               {item.likes && <span>좋아요 {item.likes}</span>}
               {item.comments && <span>댓글 {item.comments}</span>}
               <span>{item.saved_date}</span>

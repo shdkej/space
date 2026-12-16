@@ -47,6 +47,9 @@ export interface SnsItem {
   category: string;
   format: string;
   views?: string;
+  followers?: string;
+  outlier_ratio?: number | null;
+  engagement_ratio?: number | null;
   likes: string;
   comments: string;
   captions?: string;
@@ -86,6 +89,7 @@ export interface YouTubeCandidate {
   url: string;
   title: string;
   channel: string;
+  channel_id?: string;
   published_at: string;
   description: string;
   thumbnail: string;
@@ -93,6 +97,8 @@ export interface YouTubeCandidate {
   duration_sec: number;
   is_short: boolean;
   views: number;
+  subscribers?: number | null;
+  outlier_ratio?: number | null;
   likes: number;
   comments: number;
   triage?: YouTubeTriage | null;

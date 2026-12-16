@@ -110,7 +110,7 @@ def collect_threads(sources: dict, day_seed: int, apify_token: str) -> list[dict
         try:
             rows = run_apify_actor(
                 THREADS_ACTOR,
-                {"usernames": picked, "maxPosts": 3, "mode": "posts", "includeProfile": False},
+                {"usernames": picked, "maxPosts": 3, "mode": "posts", "includeProfile": True},
                 apify_token,
             )
             results.extend(rows)
@@ -136,6 +136,14 @@ def collect_threads(sources: dict, day_seed: int, apify_token: str) -> list[dict
         except Exception as err:
             print(f"  WARN: Threads search failed: {err}", file=sys.stderr)
 
+    followers_by_user: dict[str, int] = {}
+    for row in results:
+        if row.get("type") == "profile":
+            uname = (row.get("username") or "").lstrip("@").lower()
+            fc = row.get("followerCount") or row.get("followersCount") or row.get("followers")
+            if uname and str(fc or "").isdigit() and int(fc) > 0:
+                followers_by_user[uname] = int(fc)
+
     candidates: list[dict] = []
     for row in results:
         if row.get("type") == "profile" or row.get("isReply") or row.get("isRepost"):
@@ -148,13 +156,18 @@ def collect_threads(sources: dict, day_seed: int, apify_token: str) -> list[dict
             continue
         canon = sn.canonicalize(url, "threads")
         user = (row.get("username") or "").lstrip("@")
+        like_cnt = int(row["likeCount"]) if str(row.get("likeCount", "")).isdigit() else 0
+        foll = followers_by_user.get(user.lower())
+        er = round(like_cnt / foll * 100, 2) if (foll and foll > 0 and like_cnt > 0) else None
         candidates.append({
             "platform": "threads",
             "canonical_url": canon,
             "author": f"@{user}" if user else "Threads",
             "format": "텍스트",
             "raw_text": text[:1200],
-            "likes": str(row.get("likeCount") or "") if row.get("likeCount") else "",
+            "followers": f"{foll:,}" if foll else "",
+            "engagement_ratio": er,
+            "likes": str(like_cnt) if like_cnt else "",
             "comments": str(row.get("replyCount") or "") if row.get("replyCount") else "",
             "published_at": str(row.get("date") or "")[:10],
         })
@@ -194,7 +207,7 @@ def collect_instagram(sources: dict, day_seed: int, apify_token: str) -> list[di
                 "directUrls": direct_urls,
                 "resultsType": "posts",
                 "resultsLimit": 3,
-                "addParentData": False,
+                "addParentData": True,
             },
             apify_token,
             max_wait=110,
@@ -217,13 +230,24 @@ def collect_instagram(sources: dict, day_seed: int, apify_token: str) -> list[di
             continue
         canon = sn.canonicalize(url, "instagram")
         user = (row.get("ownerUsername") or "").lstrip("@")
+        parent = row.get("parent") if isinstance(row.get("parent"), dict) else {}
+        raw_foll = row.get("ownerFollowersCount") or parent.get("followersCount") or row.get("followersCount")
+        foll = int(raw_foll) if str(raw_foll or "").isdigit() and int(raw_foll) > 0 else None
+        like_cnt = int(row["likesCount"]) if (isinstance(row.get("likesCount"), int) and row["likesCount"] > 0) else 0
+        play_cnt = int(row["videoPlayCount"]) if (isinstance(row.get("videoPlayCount"), int) and row["videoPlayCount"] > 0) else 0
+        outlier = round(play_cnt / foll, 2) if (foll and play_cnt > 0) else None
+        er = round(like_cnt / foll * 100, 2) if (foll and like_cnt > 0) else None
         candidates.append({
             "platform": "instagram",
             "canonical_url": canon,
             "author": f"@{user}" if user else "Instagram",
             "format": "릴스" if ("/reel/" in canon or is_video) else "카드뉴스",
             "raw_text": caption[:1200],
-            "likes": str(row.get("likesCount") or "") if row.get("likesCount") and row.get("likesCount") > 0 else "",
+            "views": f"{play_cnt:,}" if play_cnt else "",
+            "followers": f"{foll:,}" if foll else "",
+            "outlier_ratio": outlier,
+            "engagement_ratio": er,
+            "likes": str(like_cnt) if like_cnt else "",
             "comments": str(row.get("commentsCount") or "") if row.get("commentsCount") and row.get("commentsCount") > 0 else "",
             "published_at": str(row.get("timestamp") or "")[:10],
         })
@@ -322,6 +346,19 @@ def collect_youtube(sources: dict, day_seed: int, yt_key: str) -> list[dict]:
         print(f"  WARN: YouTube video hydration failed: {err}", file=sys.stderr)
         return []
 
+    ch_ids = list({((r.get("snippet") or {}).get("channelId") or "").strip() for r in rows} - {""})
+    subs_map: dict[str, int] = {}
+    if ch_ids:
+        try:
+            cqs = urllib.parse.urlencode({"part": "statistics", "id": ",".join(ch_ids[:50]), "key": yt_key})
+            with urllib.request.urlopen(f"https://www.googleapis.com/youtube/v3/channels?{cqs}", timeout=10) as resp:
+                for crow in json.loads(resp.read().decode("utf-8")).get("items", []):
+                    cst = crow.get("statistics") or {}
+                    if not cst.get("hiddenSubscriberCount") and str(cst.get("subscriberCount", "")).isdigit():
+                        subs_map[crow["id"]] = int(cst["subscriberCount"])
+        except Exception:
+            pass
+
     candidates: list[dict] = []
     for row in rows:
         vid = row.get("id", "")
@@ -333,9 +370,12 @@ def collect_youtube(sources: dict, day_seed: int, yt_key: str) -> list[dict]:
         title = html_mod.unescape(snip.get("title") or "").strip()
         desc = (snip.get("description") or "").strip()
         channel = html_mod.unescape(snip.get("channelTitle") or "YouTube").strip()
+        ch_id = (snip.get("channelId") or "").strip()
         captions = fetch_youtube_captions_30s(vid)
         raw_text = f"{title}\n\n[첫 30초 자막]\n{captions}\n\n[설명]\n{desc[:500]}" if captions else f"{title}\n\n{desc[:900]}"
         views = int(stats["viewCount"]) if str(stats.get("viewCount", "")).isdigit() else 0
+        subs = subs_map.get(ch_id)
+        outlier = round(views / subs, 2) if (subs and subs > 0 and views > 0) else None
         candidates.append({
             "platform": "youtube",
             "canonical_url": f"https://www.youtube.com/watch?v={vid}",
@@ -345,6 +385,8 @@ def collect_youtube(sources: dict, day_seed: int, yt_key: str) -> list[dict]:
             "raw_text": raw_text[:1400],
             "captions": captions,
             "views": f"{views:,}" if views else "",
+            "followers": f"{subs:,}" if subs else "",
+            "outlier_ratio": outlier,
             "likes": str(stats.get("likeCount") or ""),
             "comments": str(stats.get("commentCount") or ""),
             "published_at": str(snip.get("publishedAt") or "")[:10],

@@ -340,12 +340,19 @@ def evaluate_clef(
         state["captions_30s"] = str(item["captions"])[:1000]
     if evidence:
         state["lines"] = evidence
-    if item.get("likes") or item.get("comments") or item.get("views"):
-        state["engagement"] = {
+    if item.get("likes") or item.get("comments") or item.get("views") or item.get("followers"):
+        eng_payload: dict = {
             "views": item.get("views", ""),
             "likes": item.get("likes", ""),
             "comments": item.get("comments", ""),
         }
+        if item.get("followers"):
+            eng_payload["followers"] = item["followers"]
+        if item.get("outlier_ratio") is not None:
+            eng_payload["outlier_ratio"] = f"{item['outlier_ratio']}x"
+        if item.get("engagement_ratio") is not None:
+            eng_payload["engagement_rate"] = f"{item['engagement_ratio']}%"
+        state["engagement"] = eng_payload
     if criteria_doc:
         state["criteria_doc"] = criteria_doc
     if user_feedback and (user_feedback.get("adopted_examples") or user_feedback.get("passed_examples")):
@@ -703,6 +710,9 @@ def build_clean_item(raw: dict, curated_map: dict[str, dict], existing_map: dict
         "category": category,
         "format": fmt,
         "views": prev.get("views", ""),
+        "followers": prev.get("followers", ""),
+        "outlier_ratio": prev.get("outlier_ratio"),
+        "engagement_ratio": prev.get("engagement_ratio"),
         "likes": eng.get("likes", "") or prev.get("likes", ""),
         "comments": eng.get("comments", "") or prev.get("comments", ""),
         "captions": prev.get("captions", ""),

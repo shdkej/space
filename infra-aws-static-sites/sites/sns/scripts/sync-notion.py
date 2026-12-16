@@ -508,7 +508,7 @@ def extract_prop(prop: dict):
 
 def normalize_triage_status(raw_status: str) -> str:
     s = (raw_status or "").strip()
-    if s in ("채택", "보류", "패스", "미판별"):
+    if s in ("채택", "보류", "패스", "제외", "미판별"):
         return s
     return "미판별"
 
@@ -905,6 +905,7 @@ def main() -> None:
             "adopted": sum(1 for x in deduped if x["triage_status"] == "채택"),
             "held": sum(1 for x in deduped if x["triage_status"] == "보류"),
             "passed": sum(1 for x in deduped if x["triage_status"] == "패스"),
+            "excluded": sum(1 for x in deduped if x["triage_status"] == "제외"),
         },
         "items": deduped,
     }

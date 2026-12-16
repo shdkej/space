@@ -18,6 +18,8 @@ const buttonVariants = cva(
         holdActive: "bg-amber-500 text-white border border-amber-500 hover:bg-amber-600 shadow-sm",
         pass: "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900",
         passActive: "bg-zinc-800 text-white border border-zinc-800 hover:bg-zinc-900 shadow-sm",
+        exclude: "border border-slate-200/90 bg-slate-50/60 text-slate-500 hover:bg-slate-100 hover:text-slate-800",
+        excludeActive: "bg-slate-600 text-white border border-slate-600 hover:bg-slate-700 shadow-sm",
         clef: "border border-violet-200 bg-violet-50/70 text-violet-700 hover:bg-violet-100/80",
       },
       size: {

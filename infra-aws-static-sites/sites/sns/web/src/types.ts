@@ -1,5 +1,5 @@
 export type Platform = "threads" | "instagram" | "youtube";
-export type TriageStatus = "미판별" | "채택" | "보류" | "패스";
+export type TriageStatus = "미판별" | "채택" | "보류" | "패스" | "제외";
 
 export interface ClefVerdict {
   topic: string;

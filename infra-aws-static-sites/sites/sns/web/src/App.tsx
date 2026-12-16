@@ -4,6 +4,7 @@ import {
   Check,
   Clock,
   Copy,
+  EyeOff,
   KeyRound,
   LayoutGrid,
   PanelRight,
@@ -27,12 +28,13 @@ const PIN_STORAGE_KEY = "sns-owner-pin-v1";
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
 
-type QueueTab = "미판별" | "채택" | "보류" | "패스" | "전체";
+type QueueTab = "미판별" | "채택" | "보류" | "패스" | "제외" | "전체";
 const QUEUE_TABS: { id: QueueTab; label: string; dot?: string }[] = [
   { id: "미판별", label: "미판별", dot: "bg-zinc-400" },
   { id: "채택", label: "채택", dot: "bg-emerald-500" },
   { id: "보류", label: "보류", dot: "bg-amber-400" },
   { id: "패스", label: "패스", dot: "bg-zinc-700" },
+  { id: "제외", label: "제외", dot: "bg-slate-400" },
   { id: "전체", label: "전체" },
 ];
 
@@ -216,7 +218,7 @@ export function App() {
 
   // Queue counts
   const queueCounts = React.useMemo(() => {
-    const c: Record<QueueTab, number> = { 미판별: 0, 채택: 0, 보류: 0, 패스: 0, 전체: items.length };
+    const c: Record<QueueTab, number> = { 미판별: 0, 채택: 0, 보류: 0, 패스: 0, 제외: 0, 전체: items.length };
     for (const it of items) {
       const s = it.triage_status || "미판별";
       if (s in c) c[s as QueueTab] += 1;
@@ -1035,6 +1037,15 @@ export function App() {
                     >
                       <X className="h-3.5 w-3.5" />
                       패스
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={inspectItem.triage_status === "제외" ? "excludeActive" : "exclude"}
+                      onClick={() => mutateTriage(inspectItem, { status: "제외" })}
+                      title="다른 주제로 저장한 항목 제외 (Clef 학습 미반영)"
+                    >
+                      <EyeOff className="h-3.5 w-3.5" />
+                      제외
                     </Button>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => handleCopyItem(inspectItem)}>

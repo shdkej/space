@@ -7,6 +7,7 @@ import {
   Clapperboard,
   Clock,
   Copy,
+  EyeOff,
   Maximize2,
   RefreshCw,
   Sparkles,
@@ -478,6 +479,18 @@ export const IdeaCard = React.memo(function IdeaCard({
             >
               <X className="h-3.5 w-3.5" />
               패스
+            </Button>
+            <Button
+              size="sm"
+              disabled={isBusy}
+              variant={item.triage_status === "제외" ? "excludeActive" : "exclude"}
+              onClick={() =>
+                onTriage(item, item.triage_status === "제외" ? "미판별" : "제외")
+              }
+              title="다른 주제로 저장한 항목 제외 (Clef 학습 미반영)"
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              제외
             </Button>
           </div>
 

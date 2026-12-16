@@ -17,6 +17,9 @@ export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:${PATH:-}"
 
 echo "[$(date -u +%FT%TZ)] Starting SNS daily collect & sync"
 
+# 0. Pull latest live items.json from S3 first so Lambda-promoted metrics (followers/outlier_ratio/clef) are preserved
+"$AWS_BIN" s3 cp "s3://$BUCKET/data/items.json" "$SITE_DIR/dist/data/items.json" >/dev/null 2>&1 || true
+
 # 1. Discover & insert new candidates into Notion (status=미판별, source=에이전트)
 "$PYTHON_BIN" "$SCRIPT_DIR/collect-daily.py" \
   --sources "$SCRIPT_DIR/sources.json" \

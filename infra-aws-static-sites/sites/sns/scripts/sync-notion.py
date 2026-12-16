@@ -833,6 +833,18 @@ def main() -> None:
         prev_data = json.loads(args.output.read_text(encoding="utf-8"))
         for x in prev_data.get("items", []):
             existing_map[x["canonical_url"]] = x
+    metrics_cache_path = Path.home() / ".local/state/sns-daily-collect/metrics-cache.json"
+    if metrics_cache_path.exists():
+        try:
+            mcache = json.loads(metrics_cache_path.read_text(encoding="utf-8"))
+            for url_k, mrow in mcache.items():
+                merged = dict(existing_map.get(url_k, {}))
+                for fk in ("author", "views", "followers", "outlier_ratio", "engagement_ratio", "likes", "comments", "captions", "clef"):
+                    if mrow.get(fk) is not None and mrow.get(fk) != "" and not merged.get(fk):
+                        merged[fk] = mrow[fk]
+                existing_map[url_k] = merged
+        except Exception:
+            pass
 
     raw_items = json.loads(args.from_raw.read_text(encoding="utf-8")) if args.from_raw else fetch_from_notion(args.db_id)
 

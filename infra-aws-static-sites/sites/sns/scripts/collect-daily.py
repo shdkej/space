@@ -586,6 +586,14 @@ def main() -> None:
     print(f"Clef pre-filter kept {len(kept)}/{len(analyzed)} -> selected {len(selected)} (cap={daily_cap}).")
 
     inserted: list[dict] = []
+    metrics_cache_path = (args.receipt.parent / "metrics-cache.json") if args.receipt else (Path.home() / ".local/state/sns-daily-collect/metrics-cache.json")
+    metrics_cache: dict[str, dict] = {}
+    if not args.dry_run and metrics_cache_path.exists():
+        try:
+            metrics_cache = json.loads(metrics_cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            metrics_cache = {}
+
     for item in selected:
         if args.dry_run:
             print(f"  [DRY-RUN] {item['platform'][:2].upper()} | {item['clef']['topic']} | 적합:{item['clef']['fit_label']}({int(item['clef']['fit_prob']*100)}%) | {item['title']} -> {item['canonical_url']}")
@@ -593,7 +601,30 @@ def main() -> None:
         else:
             page_id = insert_notion_page(item, notion_token, args.db_id)
             print(f"  [ADDED] {page_id} | {item['clef']['topic']} | 적합:{item['clef']['fit_label']} | {item['title']}")
-            inserted.append({"page_id": page_id, "canonical_url": item["canonical_url"], "title": item["title"], "clef": item["clef"]})
+            metrics_cache[item["canonical_url"]] = {
+                "author": item.get("author", ""),
+                "views": item.get("views", ""),
+                "followers": item.get("followers", ""),
+                "outlier_ratio": item.get("outlier_ratio"),
+                "engagement_ratio": item.get("engagement_ratio"),
+                "likes": item.get("likes", ""),
+                "comments": item.get("comments", ""),
+                "captions": item.get("captions", ""),
+                "clef": item.get("clef"),
+            }
+            inserted.append({
+                "page_id": page_id,
+                "canonical_url": item["canonical_url"],
+                "title": item["title"],
+                "followers": item.get("followers", ""),
+                "outlier_ratio": item.get("outlier_ratio"),
+                "engagement_ratio": item.get("engagement_ratio"),
+                "clef": item["clef"],
+            })
+
+    if not args.dry_run and metrics_cache:
+        metrics_cache_path.parent.mkdir(parents=True, exist_ok=True)
+        metrics_cache_path.write_text(json.dumps(metrics_cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     receipt = {
         "ran_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

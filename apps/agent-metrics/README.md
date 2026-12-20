@@ -6,6 +6,10 @@
 
 ## 배포와 확인
 
+### 2026-12-20 이미지 보관 중단 상태
+
+사용자 요청으로 `shdkej/agent-metrics`의 Actions 이미지 결과물 22개를 모두 삭제하고 이미지 빌드 워크플로를 수동 비활성화했습니다. 운영 Pod와 SQLite 데이터는 유지하며 2026-12-20 확인 당시 health revision은 `0422f7f596ae4321908cd4f65ae7e86fd012cfb9`였습니다. GHCR 이미지는 CLI에 패키지 조회·삭제 권한이 없어 미정리 상태입니다. 아래 배포·롤백 절차는 **현재 실행 불가**합니다. 노드 이미지가 사라지면 OCI artifact로 다시 가져올 수 없으므로, 후속 배포나 복구 전에 워크플로 재활성화·재빌드 또는 별도 GHCR 접근 경로를 승인·검증해야 합니다.
+
 1. 소스 테스트·브라우저 검증 후 main push. GitHub Actions가 source SHA의 arm64 이미지를 GHCR와 비공개 OCI artifact로 함께 만듭니다.
 2. 이미지 빌드 성공과 SHA를 확인하고 소스의 `scripts/import-image.sh <Actions run ID> <source SHA>`를 실행합니다. 현재 클러스터에는 비공개 GHCR pull 자격증명이 없으므로, 인증된 Actions artifact의 **동일 이미지**를 oracle-arm-1의 containerd에 가져옵니다. 임시 importer Pod는 종료 후 삭제합니다. `IfNotPresent`이므로 노드 이미지가 제거되면 재가져오기가 필요합니다. 새로 빌드하거나 소스·이미지를 공개하지 않습니다.
 3. `deployment.yaml`의 두 이미지 참조를 갱신합니다. 세 앱 manifest와 Argo Application을 `kubectl apply --dry-run=server`로 확인하고 Space main에 push합니다.

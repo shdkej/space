@@ -95,10 +95,9 @@
     <li>사용자가 설정에서 직접 <strong>OpenAI 또는 Google Gemini API 키</strong>를 입력한 경우에 한해, 해당 키는 기기 내 iOS Keychain에만 암호화 저장되며 회고 생성 시 요약된 생활 통계가 사용자가 선택한 AI 제공자(OpenAI 또는 Google)로 직접 전송됩니다. 개발자 서버를 경유하지 않습니다.</li>
   </ul>
 
-  <h2>3. 광고, 인앱 결제 및 데이터 삭제</h2>
+  <h2>3. 광고 및 데이터 삭제</h2>
   <ul>
-    <li><strong>비개인화 광고 (Google AdMob):</strong> 무료 버전에서는 회고 갱신 시 자연스러운 전환 지점에 한해 제한된 빈도로 <strong>비개인화(Non-Personalized, <code>npa=1</code>) 전면 광고</strong>를 표시합니다. Gather는 Apple 건강(HealthKit), 스크린타임, 사진, 캘린더, 식사·소비 기록 등 사용자의 개인 기록을 광고에 절대 사용하지 않으며, 타사 앱·웹사이트 간 행동 추적(IDFA)을 수행하지 않습니다. 다만 Google AdMob SDK는 광고 게재, 빈도 제한 및 부정 클릭 방지를 위해 기기·네트워크 정보(IP 주소, 기기 모델, 광고 상호작용 등)를 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 개인정보처리방침</a>에 따라 처리할 수 있습니다.</li>
-    <li><strong>평생 이용권 (Apple 인앱 결제):</strong> 설정에서 1회 결제 평생 이용권을 구매하면 앱 내 모든 광고가 영구적으로 제거되며, 결제는 Apple App Store(StoreKit)에서 안전하게 처리됩니다. 가족 공유 및 구매 복원을 지원합니다.</li>
+    <li><strong>비개인화 광고 (Google AdMob):</strong> Gather는 무료 앱 운영을 위해 화면 하단 배너 및 자연스러운 전환 지점(회고 갱신·수집 완료·사진 정리·내보내기 직후, 빈도 제한 적용)에 <strong>비개인화(Non-Personalized, <code>npa=1</code>) 광고</strong>를 표시합니다. Gather는 Apple 건강(HealthKit), 스크린타임, 사진, 캘린더, 식사·소비 기록 등 사용자의 개인 기록을 광고에 절대 사용하지 않으며, 타사 앱·웹사이트 간 행동 추적(IDFA)을 수행하지 않습니다. 다만 Google AdMob SDK는 광고 게재, 빈도 제한 및 부정 클릭 방지를 위해 기기·네트워크 정보(IP 주소, 기기 모델, 광고 상호작용 등)를 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 개인정보처리방침</a>에 따라 처리할 수 있습니다.</li>
     <li><strong>데이터 보관 및 삭제:</strong> 모든 기록은 앱 내 스와이프 삭제, API 키 삭제, 앱 삭제 또는 iOS iCloud 저장 공간 관리를 통해 언제든지 직접 삭제할 수 있습니다.</li>
   </ul>
 
@@ -127,10 +126,9 @@
   <h2>2. AI Retrospective &amp; Optional BYOK API Keys</h2>
   <p>By default, retrospectives run locally using Apple on-device Foundation Models or the built-in statistical engine. Only if you manually add your own OpenAI or Google Gemini API key in Settings (stored encrypted in your device's iOS Keychain, never synced to developer servers), your summarized period metrics are sent directly from your device to your chosen AI provider to generate text.</p>
 
-  <h2>3. Advertising, In-App Purchases &amp; Data Deletion</h2>
+  <h2>3. Advertising &amp; Data Deletion</h2>
   <ul>
-    <li><strong>Non-Personalized Ads (Google AdMob):</strong> The free version displays frequency-capped <strong>non-personalized (<code>npa=1</code>) interstitial ads</strong> only at natural transition points (such as refreshing a retrospective). Gather never shares Apple Health (HealthKit), Screen Time, Photos, Calendar, meal, or expense data with advertisers, and does not perform cross-app tracking (IDFA). Google AdMob may process technical device and network data (such as IP address, device model, and ad interactions) for ad delivery and fraud prevention under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</li>
-    <li><strong>Lifetime Pass (Apple In-App Purchase):</strong> Purchasing the optional one-time Lifetime Pass permanently removes all ads. Billing and Family Sharing are handled securely by Apple App Store (StoreKit).</li>
+    <li><strong>Non-Personalized Ads (Google AdMob):</strong> Gather is free to use and displays <strong>non-personalized (<code>npa=1</code>) banner and frequency-capped interstitial ads</strong> at natural transition points. Gather never shares Apple Health (HealthKit), Screen Time, Photos, Calendar, meal, or expense data with advertisers, and does not perform cross-app tracking (IDFA). Google AdMob may process technical device and network data (such as IP address, device model, and ad interactions) for ad delivery and fraud prevention under the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</li>
     <li><strong>Data Deletion:</strong> You can delete any entry inside Gather, delete saved API keys in Settings, or remove all synced data via iOS iCloud settings at any time.</li>
   </ul>
   <p>Contact: <a href="mailto:sam@minimalcollector.com">sam@minimalcollector.com</a></p>

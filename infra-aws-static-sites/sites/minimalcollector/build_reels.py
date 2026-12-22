@@ -45,6 +45,15 @@ for episode in episodes:
                 raise FileNotFoundError(episode[key])
         content += f'<video controls preload="none" src="reels/{escape(episode["video"])}"></video>'
     content += "".join(f"<p>{escape(p)}</p>" for p in episode["paragraphs"])
+    en = episode.get("en")
+    if en:
+        content += f'<section lang="en"><h3>English · {escape(en["title"])}</h3>'
+        if en.get("video"):
+            for key in ("video", "poster"):
+                if not (DIST / "reels" / en[key]).is_file():
+                    raise FileNotFoundError(en[key])
+            content += f'<video controls preload="none" src="reels/{escape(en["video"])}"></video>'
+        content += "".join(f"<p>{escape(p)}</p>" for p in en["paragraphs"]) + "</section>"
     content += "<h3>사진·영상·음원 크레디트</h3>"
     for credit in episode.get("credits", []):
         parts = [escape(credit["text"])]

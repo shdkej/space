@@ -40,7 +40,21 @@
         "label": "CC0"
       }
     ],
-    "featured": true
+    "featured": true,
+    "en": {
+      "category": "Objects",
+      "subject": "Richard Sapper’s Tizio",
+      "title": "A designer with no room for two lamps on his desk found a way",
+      "paragraphs": [
+        "Richard Sapper was a German industrial designer who started out at Mercedes-Benz and later advised IBM on industrial design.",
+        "1. Start with the desk. I want room to spread out a sheet of paper, and I want light in the middle of it. Tizio’s base sits at the edge. Only the arm reaches across.",
+        "2. Look at what Sapper leaves in view. The slender arms and exposed joints give Tizio the feel of a little machine. I can tell where to put my hand just by looking at the bend.",
+        "3. Move it. My eyes tell me where the arm pivots. My fingertips tell me exactly where the light will land. There’s pleasure in figuring that out for myself.",
+        "I first noticed Tizio because I liked its silhouette. Making this video, I realized that the line I liked so much was the solution to a problem."
+      ],
+      "video": "01-tizio-en.mp4",
+      "poster": "01-tizio-en.webp"
+    }
   },
   {
     "number": 2,
@@ -98,7 +112,20 @@
         "license": "https://creativecommons.org/publicdomain/zero/1.0/",
         "label": "CC0"
       }
-    ]
+    ],
+    "en": {
+      "category": "People",
+      "subject": "Dieter Rams’s Braun T3 and Vitsœ 606",
+      "title": "You can tell when someone thought it through before you",
+      "paragraphs": [
+        "I stopped at two things while looking at the work of German industrial designer Dieter Rams: the round dial of a radio and a shelf with drawers. Rams said, “Less, but better.”",
+        "1. The moment I saw the Braun T3, I wanted to turn the dial. I’d never seen it before, yet I could tell where my hand should go.",
+        "2. I liked the Vitsœ 606 even more after seeing it side by side in different homes. When you move, you can take your shelves and rehang them on the new wall. (I really want these.)",
+        "What stays with me is that you can take your shelves with you when you move. What I learned from Rams is the attitude of making things people can keep using for years."
+      ],
+      "video": "02-rams-t3-606-en.mp4",
+      "poster": "02-rams-t3-606-en.webp"
+    }
   },
   {
     "number": 3,
@@ -149,7 +176,20 @@
         "license": "https://creativecommons.org/publicdomain/zero/1.0/",
         "label": "CC0"
       }
-    ]
+    ],
+    "en": {
+      "category": "People",
+      "subject": "Álvaro Siza",
+      "title": "What an architect who built with the rocks teaches about constraints",
+      "paragraphs": [
+        "On the Portuguese coast, Siza built low concrete walls between the rocks at Leça. The shape of the shoreline gave the pool its outline. What I kept looking at in the photos was the rocks at the water’s edge: they hold the water, and they are also the view for the people swimming.",
+        "Years later, when Siza spoke about extending the Serralves Museum, he said the old trees in the park had helped design the building. “If I don’t have restrictions, it can be too vague.”",
+        "Three things I take from his work: 1. Before removing an obstacle, look at what it already does. 2. Let the place change the plan. 3. Look for the form that could only emerge from those particular constraints.",
+        "Which of my constraints could I build with?"
+      ],
+      "video": "03-siza-en.mp4",
+      "poster": "03-siza-en.webp"
+    }
   },
   {
     "number": 4,
@@ -200,7 +240,18 @@
         "license": "https://creativecommons.org/publicdomain/zero/1.0/",
         "label": "CC0"
       }
-    ]
+    ],
+    "en": {
+      "category": "Objects",
+      "subject": "Danish Craftsmen",
+      "title": "Did the mood of this room come from the chair?",
+      "paragraphs": [
+        "With Danish furniture, I look at one chair and soon find myself looking at the whole room. Finn Juhl’s house photo did that to me: the wall packed with books, sunlight from the window, the chairs around the table, all of it.",
+        "1. With Hans Wegner’s Wishbone chair, by another Danish designer, I got a close look at that feeling. A single strand of wood bends from the backrest into the armrests, and a Y-shaped piece in the middle supports the curve. Up close, you can see the hand-woven paper cord, strand by strand.",
+        "2. Looking at the room again, my eyes go to the floor between the chairs and the empty space under the table. Next time I make something, I don’t want to stop at admiring the finished piece. I want to put it where it will actually sit and step back.",
+        "(The video narration and subtitles are in Korean. An English video is coming.)"
+      ]
+    }
   },
   {
     "number": 5,
@@ -211,15 +262,10 @@
       "의지로 폰을 참기보다, 책·퍼즐·노트를 손 닿는 곳에 쌓아 두는 ‘브레인 스태킹’이 요즘 미국 유튜브와 틱톡에서 유행입니다.",
       "유튜버 JULES!가 매일 45분씩 5가지를 7일 해 보니 머리는 맑아졌지만, 매일 같은 목록과 타이머는 부담이 됐다고 해요.",
       "꿀팁 세 가지. 새로 사지 말고 집에 있는 것부터 쌓기, 45분 대신 15분만 하고 만족할 때 멈추기, 폰 놓던 자리에 딱 2~3개만 올려 두기.",
-      "저는 새로 사지 않고, 읽다 둔 책 한 권과 공책 하나만 책상 모서리에 올려 두는 것부터 해 보려 합니다.",
-      "English version · Collecting Minimalism 5/100",
-      "Instead of fighting your phone with willpower, people are piling books, puzzles, and notebooks within arm’s reach. It’s called “Brain Stacking.”",
-      "YouTuber JULES! tried 5 items for 45 minutes a day for 7 days. Her head felt clearer, though rigid daily items and a timer got heavy.",
-      "3 tips: 1) Buy nothing new, stack what you own. 2) Skip 45 minutes, start with 15 and stop when you’re satisfied. 3) Put just 2–3 items where your phone sits.",
-      "I’m starting with zero purchases — just a half-read book and a spare notebook sitting on the corner of my desk."
+      "저는 새로 사지 않고, 읽다 둔 책 한 권과 공책 하나만 책상 모서리에 올려 두는 것부터 해 보려 합니다."
     ],
-    "video": "05-brain-stacking-en.mp4",
-    "poster": "05-brain-stacking-en.webp",
+    "video": "05-brain-stacking.mp4",
+    "poster": "05-brain-stacking.webp",
     "credits": [
       {
         "text": "영상 컷 · JULES!(@heyjulesifer) ‘i tried brain stacking for 7 days to fix my attention span’ 본편 화면 캡처(2026-12-17). 인용·해설 목적으로 출처를 표기했습니다.",
@@ -229,6 +275,19 @@
         "text": "YouTube ‘brain stacking’ 검색 결과 화면 캡처(2026-12-17 관측, 조회수는 캡처 시점 기준).",
         "source": "https://www.youtube.com/results?search_query=brain+stacking"
       }
-    ]
+    ],
+    "en": {
+      "category": "Habits",
+      "subject": "Brain Stacking",
+      "title": "What if you stack things within reach instead of the phone?",
+      "paragraphs": [
+        "Instead of fighting your phone with willpower, people are piling books, puzzles, and notebooks within arm’s reach. It’s called “Brain Stacking.”",
+        "YouTuber JULES! tried 5 items for 45 minutes a day for 7 days. Her head felt clearer, though rigid daily items and a timer got heavy.",
+        "3 tips: 1) Buy nothing new, stack what you own. 2) Skip 45 minutes, start with 15 and stop when you’re satisfied. 3) Put just 2–3 items where your phone sits.",
+        "I’m starting with zero purchases — just a half-read book and a spare notebook sitting on the corner of my desk."
+      ],
+      "video": "05-brain-stacking-en.mp4",
+      "poster": "05-brain-stacking-en.webp"
+    }
   }
 ]

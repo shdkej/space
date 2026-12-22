@@ -101,30 +101,48 @@ function visitScene(path, replace = false) {
   renderScene();
 }
 
-function showReel(episode) {
-  if (episode === currentEpisode && reelView.open) return;
-  currentEpisode = episode;
+let reelLang = 'ko';
+
+function renderReel(episode) {
+  const en = reelLang === 'en' && episode.en;
+  const view = en ? {...episode, ...episode.en} : episode;
   const screen = reelView.querySelector('.screen');
   screen.querySelector('video')?.pause();
   screen.replaceChildren();
-  if (episode.video) {
+  if (view.video) {
     const video = document.createElement('video');
     video.controls = video.playsInline = true;
     video.preload = 'none';
-    video.poster = 'reels/' + episode.poster;
-    video.src = 'reels/' + episode.video;
-    video.setAttribute('aria-label', episode.subject + ' 릴스');
+    video.poster = 'reels/' + view.poster;
+    video.src = 'reels/' + view.video;
+    video.setAttribute('aria-label', view.subject + (en ? ' reel' : ' 릴스'));
     screen.append(video);
   }
-  reelView.querySelector('.reel-meta').textContent = '미니멀 모으기 ' + String(episode.number).padStart(2, '0') + ' / ' + episode.category;
-  reelView.querySelector('h2').textContent = episode.title;
-  reelView.querySelector('h3').textContent = episode.subject;
-  reelView.querySelector('.reel-text').replaceChildren(...episode.paragraphs.map(p => element('p', '', p)));
+  const tabs = reelView.querySelector('.reel-lang');
+  tabs.hidden = !episode.en;
+  for (const tab of tabs.querySelectorAll('[role="tab"]')) {
+    const selected = tab.dataset.lang === (en ? 'en' : 'ko');
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    tab.onclick = () => { reelLang = tab.dataset.lang; renderReel(episode); };
+    tab.onkeydown = event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      reelLang = tab.dataset.lang === 'ko' ? 'en' : 'ko';
+      renderReel(episode);
+      tabs.querySelector('[aria-selected="true"]').focus();
+    };
+  }
+  reelView.querySelector('.reel-copy').lang = en ? 'en' : 'ko';
+  reelView.querySelector('.reel-meta').textContent = (en ? 'Collecting Minimalism ' : '미니멀 모으기 ') + String(episode.number).padStart(2, '0') + ' / ' + view.category;
+  reelView.querySelector('h2').textContent = view.title;
+  reelView.querySelector('h3').textContent = view.subject;
+  reelView.querySelector('.reel-text').replaceChildren(...view.paragraphs.map(p => element('p', '', p)));
   const footer = reelView.querySelector('footer');
-  footer.replaceChildren(element('h4', '', '사진·영상·음원 크레디트'));
+  footer.replaceChildren(element('h4', '', en ? 'Photo, video and audio credits' : '사진·영상·음원 크레디트'));
   for (const credit of episode.credits || []) {
     const line = element('p', '', credit.text);
-    for (const [url, label] of [[credit.source, '원본 자료'], [credit.license, credit.label]]) {
+    for (const [url, label] of [[credit.source, en ? 'Source' : '원본 자료'], [credit.license, credit.label]]) {
       if (!url) continue;
       const link = element('a', '', label);
       link.href = url;
@@ -132,6 +150,12 @@ function showReel(episode) {
     }
     footer.append(line);
   }
+}
+
+function showReel(episode) {
+  if (episode === currentEpisode && reelView.open) return;
+  currentEpisode = episode;
+  renderReel(episode);
   const index = episodes.indexOf(episode);
   for (const [selector, next] of [['.reel-prev', index - 1], ['.reel-next', index + 1]]) {
     const button = reelView.querySelector(selector);

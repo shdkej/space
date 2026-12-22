@@ -8,6 +8,11 @@ body:has(.reel-view[open]){overflow:hidden}
 .screen video{display:block;width:min(100%,56.25cqh);height:min(100%,177.7778cqw);min-width:0;min-height:0;object-fit:contain}
 .reel-copy{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:clamp(24px,4vw,48px);line-height:1.8;word-break:keep-all;overflow-wrap:anywhere}
 .reel-copy h2{margin:4px 0 20px;font:500 clamp(26px,3vw,40px)/1.25 Georgia,"Batang",serif;letter-spacing:-.045em}
+.reel-lang{display:flex;gap:6px;margin:0 0 14px}
+.reel-lang button{font:500 13px/1 Arial,sans-serif;min-height:36px;padding:0 14px;border:1px solid #a8aaa1;background:transparent;color:inherit;cursor:pointer;border-radius:2px}
+.reel-lang button[aria-selected="true"]{background:#272725;color:#fff;border-color:#272725}
+.reel-lang button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.reel-copy[lang="en"]{word-break:normal}
 .reel-meta,.reel-copy footer{color:var(--muted);font-size:12px}
 .reel-copy h3{font-size:16px}.reel-text{font-size:15px}
 @media(max-width:640px) and (orientation:portrait){.reel-spread{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,58fr) minmax(0,42fr)}.reel-copy{padding:16px 20px}}

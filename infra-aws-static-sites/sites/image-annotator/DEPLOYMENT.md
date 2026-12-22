@@ -67,3 +67,11 @@
 - 기존 전체 이미지 사이트 workflow의 `s3 sync --delete`는 다른 작성자 소유 객체를 삭제할 위험이 있어 실행하지 않았다. 대신 `image-annotator-home-release.yml`이 CloudFront alias·원본, 기존 `/sort/`·변환기 객체와 공개 루트의 현재 내용을 확인한 뒤 `index.html`·`styles.css` 두 객체만 업로드한다. 기존 두 객체를 실행 중 보관하고 오류 시 복원·재조회·무효화를 시도하며, 공유 concurrency `images-image-converter-release`를 사용한다.
 - 전용 [Action 45139835636](https://github.com/shdkej/space/actions/runs/45139835636)은 성공했고 CloudFront 무효화가 끝난 뒤 운영 HTML/CSS가 소스와 byte 단위로 일치했다. `/`, `/sort/`, `/tools/image-converter/` 모두 HTTP 200. 실제 ego lite 브라우저의 900px·390px 첫 화면에서 두 링크가 표시되고 가로 넘침 없이 각각 클릭해 대상 화면의 URL·제목을 확인했다.
 - 새로운 방문자 수·사용자 전환율은 측정하지 않았다. 두 차례 사전 검증 Action은 쓰기 전에 각각 요약 API의 루트 객체 정보 부재와 기존 역할의 `GetDistributionConfig` 권한 부재로 멈췄으며 권한을 확대하지 않았다. 롤백 경로는 코드 검토만 했고 실제 장애 복구 실행은 시험하지 않았다.
+
+## 사진 삭제·카테고리·모바일 확대 · 2026-12-22
+
+- 화면 source: Space main `03de4c7ca43806ddeb3f38a8076f07db798e6e04`, [자동 배포 50942657422](https://github.com/shdkej/space/actions/runs/50942657422) 성공. 운영 `index.html`·`app.js`·`styles.css`가 소스와 byte 단위로 일치했고 `/sort/`·`/tools/image-converter/`는 200이다.
+- Lambda source: `image-annotator-api` `da2dbed2b5290d081229b59ba9de66238fd7810f`. Terraform state가 이 PC에 없어 AWS CLI로 코드만 교체했다. 환경 변수·IAM은 바꾸지 않았고 release JSON은 `codex/clef-image-sorter` `809ecd2`에 반영했다. `/api/sort/health`의 revision은 이제 ZIP 안의 `REVISION`을 읽는다. 환경 변수 `SOURCE_REVISION`은 이전 값으로 남아 있다.
+- 검증: 서비스 테스트 36개 통과. 390px 터치 화면에서 두 번 누르기·카테고리 필터·카테고리 저장·삭제·틀린 코드를 확인했다. 저장과 삭제 성공 경로는 쓰기를 가로챈 로컬 서버에서만 실행했다. 운영에서는 틀린 코드가 401로 거절되는 것까지 확인했다.
+- 남은 확인: 실제 삭제 코드로 운영 사진을 지우는 것과 실제 iPhone 확인은 하지 않았다.
+- 복구: Lambda는 artifact `image-annotator/a5e0da8d154c26e141e6be70ac61bc73d5953420.zip`으로, 화면은 `06fab75`의 `dist/`로 되돌린다. 되돌린 Lambda는 `status=deleted` 작업을 숨기지 않는다.

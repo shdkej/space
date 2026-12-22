@@ -2,8 +2,9 @@ const CACHE_KEY = "image-annotator:gallery:v2";
 const KEEP_KEY = "image-annotator:kept:v1";
 const DELETE_CODE_KEY = "image-annotator:delete-code:v1";
 const UNCLASSIFIED = "분류 대기";
+const USE_PREFIX = "use:";
 const DOUBLE_TAP_MS = 280;
-const state = { categories: [], category: "", images: [], annotations: new Map(), topics: new Map(), kept: new Set(), selected: null, query: "", view: "gallery", keptOnly: false };
+const state = { categories: [], uses: [], category: "", images: [], annotations: new Map(), topics: new Map(), kept: new Set(), selected: null, query: "", view: "gallery", keptOnly: false };
 const gallery = document.querySelector("#gallery");
 const mapView = document.querySelector("#map-view");
 const status = document.querySelector("#status");
@@ -14,6 +15,8 @@ const noteInput = document.querySelector("#note-input");
 const noteTitle = document.querySelector("#note-title");
 const noteImage = document.querySelector("#note-image");
 const noteCategory = document.querySelector("#note-category");
+const noteUses = document.querySelector("#note-uses");
+const noteUseList = document.querySelector("#note-use-list");
 const categoryFilter = document.querySelector("#category-filter");
 const deleteOpen = document.querySelector("#delete-open");
 const deletePanel = document.querySelector("#delete-panel");
@@ -47,6 +50,7 @@ async function load() {
     state.annotations = new Map(cached.annotations || []);
     state.topics = new Map(cached.topics || []);
     state.categories = cached.categories || [];
+    state.uses = cached.uses || [];
     status.textContent = `${state.images.length}장의 이미지 · 캐시에서 먼저 표시했어요`;
     renderGallery();
   } else {
@@ -54,7 +58,7 @@ async function load() {
   }
 
   try {
-    const [images, categories] = await Promise.all([fetchAllImages(), fetchCategories()]);
+    const [images, settings] = await Promise.all([fetchAllImages(), fetchSettings()]);
     const [annotations, topics] = await Promise.all([
       fetchByKeys("annotations", images),
       fetchByKeys("topics", images).catch((error) => { console.warn("image_topics_unavailable", error); return new Map(); }),
@@ -62,7 +66,7 @@ async function load() {
     state.images = sortImages(images);
     state.annotations = annotations;
     state.topics = topics;
-    if (categories) state.categories = categories;
+    if (settings) { state.categories = settings.categories || []; state.uses = settings.uses || []; }
     writeCache();
     status.textContent = `${state.images.length}장의 이미지 · 최신 상태`;
     renderGallery();
@@ -97,22 +101,32 @@ async function fetchByKeys(name, images) {
   return new Map(pages.flatMap((page) => page[name] || []).map((item) => [item.image_key, item]));
 }
 
-async function fetchCategories() {
-  try { return (await getJSON("/api/sort/settings", { cache: "no-store" })).categories || []; }
+async function fetchSettings() {
+  try { return await getJSON("/api/sort/settings", { cache: "no-store" }); }
   catch (error) { console.warn("categories_unavailable", error); return null; }
 }
 
 function topicOf(key) { return state.topics.get(key)?.topic || UNCLASSIFIED; }
-function matchesCategory(image) { return !state.category || topicOf(image.key) === state.category; }
+// Uses are stored with the other judgment tags; settings decide which of them are uses.
+function usesOf(key) { return (state.topics.get(key)?.judgment_tags || []).filter((tag) => state.uses.includes(tag)); }
+function matchesCategory(image) {
+  if (!state.category) return true;
+  return state.category.startsWith(USE_PREFIX) ? usesOf(image.key).includes(state.category.slice(USE_PREFIX.length)) : topicOf(image.key) === state.category;
+}
 function renderCurrentView() { if (state.view === "map") renderMap(); else renderGallery(); }
 
 function renderCategoryFilter() {
   const counts = new Map();
   state.images.forEach((image) => counts.set(topicOf(image.key), (counts.get(topicOf(image.key)) || 0) + 1));
   const option = (name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)} (${counts.get(name) || 0})</option>`;
+  const useCounts = new Map();
+  state.images.forEach((image) => usesOf(image.key).forEach((name) => useCounts.set(name, (useCounts.get(name) || 0) + 1)));
+  const useOption = (name) => `<option value="${USE_PREFIX}${escapeHTML(name)}">${escapeHTML(name)} (${useCounts.get(name) || 0})</option>`;
   const older = [...counts.keys()].filter((name) => name !== UNCLASSIFIED && !state.categories.includes(name)).sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, "ko"));
-  if (state.category && state.category !== UNCLASSIFIED && !state.categories.includes(state.category) && !counts.has(state.category)) state.category = "";
-  categoryFilter.innerHTML = `<option value="">전체 (${state.images.length})</option>${state.categories.map(option).join("")}${option(UNCLASSIFIED)}${older.length ? `<optgroup label="이전 분류">${older.map(option).join("")}</optgroup>` : ""}`;
+  const isUse = state.category.startsWith(USE_PREFIX);
+  if (isUse && !state.uses.includes(state.category.slice(USE_PREFIX.length))) state.category = "";
+  if (!isUse && state.category && state.category !== UNCLASSIFIED && !state.categories.includes(state.category) && !counts.has(state.category)) state.category = "";
+  categoryFilter.innerHTML = `<option value="">전체 (${state.images.length})</option><optgroup label="주제">${state.categories.map(option).join("")}${option(UNCLASSIFIED)}</optgroup>${state.uses.length ? `<optgroup label="용도">${state.uses.map(useOption).join("")}</optgroup>` : ""}${older.length ? `<optgroup label="이전 분류">${older.map(option).join("")}</optgroup>` : ""}`;
   categoryFilter.value = state.category;
 }
 
@@ -141,8 +155,9 @@ function renderCard(image) {
     const selected = state.selected?.key === image.key ? " selected" : "";
     const noteMarkup = note.trim() ? `<div class="image-meta"><div class="annotation-preview">${escapeHTML(note)}</div></div>` : "";
     const subjectTags = topic?.subject_tags || topic?.tags || [];
-    const judgmentTags = topic?.judgment_tags || [];
-    const topicMarkup = topic ? `<div class="image-topics"><span>주제 · ${escapeHTML(topic.topic)}</span>${subjectTags.length ? `<span>내용 · ${subjectTags.map(escapeHTML).join(" · ")}</span>` : ""}${judgmentTags.length ? `<span>판단 · ${judgmentTags.map(escapeHTML).join(" · ")}</span>` : ""}</div>` : "";
+    const uses = usesOf(image.key);
+    const judgmentTags = (topic?.judgment_tags || []).filter((tag) => !uses.includes(tag));
+    const topicMarkup = topic ? `<div class="image-topics"><span>주제 · ${escapeHTML(topic.topic)}</span>${subjectTags.length ? `<span>내용 · ${subjectTags.map(escapeHTML).join(" · ")}</span>` : ""}${uses.length ? `<span>용도 · ${uses.map(escapeHTML).join(" · ")}</span>` : ""}${judgmentTags.length ? `<span>판단 · ${judgmentTags.map(escapeHTML).join(" · ")}</span>` : ""}</div>` : "";
     return `<article class="image-object${selected}" data-key="${escapeHTML(image.key)}" tabindex="0" role="button" aria-label="${escapeHTML(image.key)} 이미지 · 한 번 눌러 링크 복사, 두 번 눌러 사진 정리">
       <div class="image-frame"><img src="${escapeHTML(image.url)}" alt="${escapeHTML(image.key)}" loading="lazy" />
         <div class="image-overlay"><time class="image-date" datetime="${escapeHTML(image.uploaded || "")}">${formatDate(image.uploaded)}</time></div>
@@ -264,22 +279,29 @@ function renderNoteCategory(image) {
   const names = current && !state.categories.includes(current) ? [current, ...state.categories] : state.categories;
   noteCategory.innerHTML = `${current ? "" : `<option value="">${UNCLASSIFIED}</option>`}${names.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
   noteCategory.value = current;
+  const picked = usesOf(image.key);
+  noteUses.hidden = !state.uses.length;
+  noteUseList.innerHTML = state.uses.map((name) => `<label><input type="checkbox" value="${escapeHTML(name)}"${picked.includes(name) ? " checked" : ""} /><span>${escapeHTML(name)}</span></label>`).join("");
 }
 
-async function saveCategory(image, category) {
+// uses is null when the user did not touch them, so suggestions waiting in the sorter are kept.
+async function saveCategory(image, category, uses) {
+  const old = state.topics.get(image.key) || {};
+  const withUses = (names) => [...(old.judgment_tags || []).filter((tag) => !state.uses.includes(tag)), ...names];
+  let judgmentTags = uses ? withUses(uses) : old.judgment_tags || [];
   const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(image.key));
   const id = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 32);
   try {
-    const { photo } = await getJSON(`/api/sort/photos/${id}`, json("PATCH", { category }));
+    const { photo } = await getJSON(`/api/sort/photos/${id}`, json("PATCH", uses ? { category, uses } : { category }));
     if (photo.status === "sync_error") throw new Error(photo.error);
+    if (photo.uses) judgmentTags = withUses(photo.uses);
   } catch (error) {
     if (error.status !== 404) throw error;
     // Not imported into the sorter yet: write the shared topic and keep its other fields.
-    const old = state.topics.get(image.key) || {};
-    await getJSON("/api/topics", json("POST", { image_key: image.key, topic: category, tags: old.tags || [], subject_tags: old.subject_tags || old.tags || [], judgment_tags: old.judgment_tags || [], summary: old.summary || "", confidence: null, source: "manual" }));
+    await getJSON("/api/topics", json("POST", { image_key: image.key, topic: category, tags: old.tags || [], subject_tags: old.subject_tags || old.tags || [], judgment_tags: judgmentTags, summary: old.summary || "", confidence: null, source: "manual" }));
   }
-  state.topics.set(image.key, { ...state.topics.get(image.key), image_key: image.key, topic: category, source: "manual" });
+  state.topics.set(image.key, { ...state.topics.get(image.key), image_key: image.key, topic: category, judgment_tags: judgmentTags, source: "manual" });
 }
 
 function readDeleteCode() { try { return localStorage.getItem(DELETE_CODE_KEY) || ""; } catch { return ""; } }
@@ -368,7 +390,10 @@ async function saveNote() {
     const payload = await getJSON("/api/annotations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image_key: image.key, note }) });
     state.annotations.set(image.key, payload.annotation);
     const category = noteCategory.value;
-    if (category && category !== state.topics.get(image.key)?.topic) await saveCategory(image, category);
+    const uses = [...noteUseList.querySelectorAll("input:checked")].map((input) => input.value);
+    const usesChanged = uses.join("\n") !== state.uses.filter((name) => usesOf(image.key).includes(name)).join("\n");
+    if (!category && uses.length) { noteSaveMessage.textContent = "용도를 저장하려면 카테고리도 골라 주세요"; return; }
+    if (category && (usesChanged || category !== state.topics.get(image.key)?.topic)) await saveCategory(image, category, usesChanged ? uses : null);
     writeCache();
     noteSaveMessage.textContent = "저장했어요";
     renderGalleryPreservingScroll();
@@ -382,7 +407,7 @@ function dateValue(value) { const time = Date.parse(value || ""); return Number.
 function formatMonth(value) { return value ? new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long" }).format(new Date(value)) : "날짜 없음"; }
 function formatDate(value) { return value ? new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll(". ", ".").replace(/\.$/, "") : ""; }
 function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch { return null; } }
-function writeCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ images: state.images, annotations: [...state.annotations.entries()], topics: [...state.topics.entries()], categories: state.categories, savedAt: Date.now() })); } catch { /* private browsing or quota limits */ } }
+function writeCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ images: state.images, annotations: [...state.annotations.entries()], topics: [...state.topics.entries()], categories: state.categories, uses: state.uses, savedAt: Date.now() })); } catch { /* private browsing or quota limits */ } }
 function readKept() { try { return new Set(JSON.parse(localStorage.getItem(KEEP_KEY) || "[]")); } catch { return new Set(); } }
 function writeKept() { try { localStorage.setItem(KEEP_KEY, JSON.stringify([...state.kept])); } catch { /* private browsing or quota limits */ } }
 function toggleKept(key) { if (state.kept.has(key)) state.kept.delete(key); else state.kept.add(key); writeKept(); renderMap(); }

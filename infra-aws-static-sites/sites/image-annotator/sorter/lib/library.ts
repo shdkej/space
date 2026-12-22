@@ -11,9 +11,9 @@ export async function loadPhotos(request:(url:string)=>Promise<{photos:Photo[];c
  return [...photos.values()].sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id));
 }
 export function exportPhotos(photos:Photo[],filter:string) {
- return photos.filter(p=>filter.startsWith('category:')?p.category===filter.slice(9):filter==='review'?p.status==='review':filter==='pending'?['pending','error','processing'].includes(p.status):true);
+ return photos.filter(p=>filter.startsWith('category:')?p.category===filter.slice(9):filter.startsWith('use:')?!!p.uses?.includes(filter.slice(4)):filter==='review'?p.status==='review':filter==='pending'?['pending','error','processing'].includes(p.status):true);
 }
 export function buildCsv(photos:Photo[]) {
- const rows:unknown[][]=[['파일명','이미지 키','분류','내용 태그','상태','모델 확신도','모델'],...photos.map(p=>[p.name,p.original_key,p.category,JSON.parse(p.tags||'[]').join(', '),p.status,p.confidence,p.model])];
+ const rows:unknown[][]=[['파일명','이미지 키','주제','용도','내용 태그','상태','주제 확률','모델'],...photos.map(p=>[p.name,p.original_key,p.category,(p.uses||[]).join(', '),JSON.parse(p.tags||'[]').join(', '),p.status,p.confidence,p.model])];
  return '\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
 }

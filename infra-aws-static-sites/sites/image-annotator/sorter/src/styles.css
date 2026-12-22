@@ -28,3 +28,12 @@ dialog{border:1px solid var(--line);padding:0;background:var(--surface);color:va
 .category-name{display:flex;align-items:center;gap:6px;margin-bottom:6px}.category-name input:not([type=range]){flex:1;min-width:0;margin:0;font-weight:550}.category-rows textarea{display:block;line-height:1.6}
 /* Prevent double-tap and focus zoom on phones; pinch zoom stays available. */
 html{touch-action:manipulation}@media(max-width:760px),(pointer:coarse){.search-box input,.setting-section input:not([type=range]),.setting-section textarea,.detail-info select,.mobile-folder select{font-size:16px}}
+
+.use-picker { margin:16px 0; padding:0; border:0; display:grid; gap:2px; }
+.use-picker legend { padding:0; margin-bottom:6px; font-size:13px; }
+.detail-info .use-picker label { display:flex; align-items:center; justify-content:flex-start; font-weight:400; gap:10px; min-height:44px; margin:0; font-size:14px; cursor:pointer; }
+.use-picker input { width:18px; height:18px; flex:none; margin:0; }
+.use-picker b { margin-left:auto; font-weight:400; opacity:.65; }
+.tag-line .use-tag { font-weight:600; }
+.settings-note { margin:0 0 20px; }
+@media(min-width:761px) { .sidebar { overflow-y:auto; } .sidebar .folder-nav { flex:none; overflow:visible; } }

@@ -122,3 +122,9 @@ html { touch-action:manipulation; }
 /* iOS zooms into focused fields smaller than 16px. */
 @media (max-width:860px), (pointer:coarse) { .search input, .category-filter select, .note-category, .note-input, .delete-code { font-size:16px; } }
 @media (max-width:860px) { .category-filter { width:100%; } .category-filter select { flex:1; width:auto; } }
+
+.note-uses { margin:0 0 16px; padding:0; border:0; min-width:0; }
+.note-uses legend { padding:0; }
+.note-uses > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:0 12px; }
+.note-uses label { display:flex; align-items:center; gap:10px; min-height:44px; font-size:14px; color:var(--ink); cursor:pointer; }
+.note-uses input { width:18px; height:18px; flex:none; margin:0; accent-color:#d7aa16; }

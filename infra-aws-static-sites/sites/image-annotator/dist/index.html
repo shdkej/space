@@ -45,10 +45,11 @@
     </main>
     <dialog class="note-dialog" id="note-dialog" aria-labelledby="note-title">
       <form class="note-form" id="note-form" method="dialog">
-        <div class="dialog-head"><div><p class="dialog-kicker">IMAGE NOTE</p><h2 id="note-title">사진 정리</h2><p class="dialog-description">카테고리를 고르고, 남겨둘 맥락을 짧게 적어두세요.</p></div><button class="dialog-close" id="dialog-close" type="button" aria-label="사진 정리 창 닫기">×</button></div>
+        <div class="dialog-head"><div><p class="dialog-kicker">IMAGE NOTE</p><h2 id="note-title">사진 정리</h2><p class="dialog-description">카테고리와 용도를 고르고, 남겨둘 맥락을 짧게 적어두세요.</p></div><button class="dialog-close" id="dialog-close" type="button" aria-label="사진 정리 창 닫기">×</button></div>
         <img class="dialog-image" id="note-image" alt="" />
         <label class="note-label" for="note-category">카테고리</label>
         <select class="note-category" id="note-category"></select>
+        <fieldset class="note-uses" id="note-uses"><legend class="note-label">용도 (여러 개 가능)</legend><div id="note-use-list"></div></fieldset>
         <label class="note-label" for="note-input">주석</label>
         <textarea class="note-input" id="note-input" maxlength="10000" placeholder="왜 남겼는지, 어디에 쓸지, 다음에 기억할 것을 적어보세요."></textarea>
         <div class="save-row"><span class="save-message" id="note-save-message" aria-live="polite"></span><button class="save-button" type="submit">저장</button></div>

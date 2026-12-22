@@ -23,6 +23,7 @@
 
       <section class="toolbar" aria-label="이미지 필터와 보기 방식">
         <label class="search"><span>찾기</span><input id="search" type="search" placeholder="파일 경로 또는 주석으로 찾기" /></label>
+        <label class="category-filter"><span>카테고리</span><select id="category-filter"><option value="">전체</option></select></label>
         <div class="toolbar-actions">
           <div class="view-switcher" role="tablist" aria-label="보기 방식">
             <button class="view-button is-active" type="button" role="tab" aria-selected="true" data-view="gallery">목록</button>
@@ -34,7 +35,7 @@
 
       <div class="library-meta">
         <div class="status" id="status" aria-live="polite">이미지를 불러오는 중</div>
-        <p class="interaction-hint">한 번 누르면 링크 복사 · 두 번 누르면 메모</p>
+        <p class="interaction-hint">한 번 누르면 링크 복사 · 두 번 누르면 메모·카테고리·삭제</p>
       </div>
 
       <section class="content-grid">
@@ -44,11 +45,20 @@
     </main>
     <dialog class="note-dialog" id="note-dialog" aria-labelledby="note-title">
       <form class="note-form" id="note-form" method="dialog">
-        <div class="dialog-head"><div><p class="dialog-kicker">IMAGE NOTE</p><h2 id="note-title">주석 수정</h2><p class="dialog-description">이 사진에 남겨둘 맥락을 짧게 적어두세요.</p></div><button class="dialog-close" id="dialog-close" type="button" aria-label="주석 창 닫기">×</button></div>
+        <div class="dialog-head"><div><p class="dialog-kicker">IMAGE NOTE</p><h2 id="note-title">사진 정리</h2><p class="dialog-description">카테고리를 고르고, 남겨둘 맥락을 짧게 적어두세요.</p></div><button class="dialog-close" id="dialog-close" type="button" aria-label="사진 정리 창 닫기">×</button></div>
         <img class="dialog-image" id="note-image" alt="" />
+        <label class="note-label" for="note-category">카테고리</label>
+        <select class="note-category" id="note-category"></select>
         <label class="note-label" for="note-input">주석</label>
         <textarea class="note-input" id="note-input" maxlength="10000" placeholder="왜 남겼는지, 어디에 쓸지, 다음에 기억할 것을 적어보세요."></textarea>
-        <div class="save-row"><span class="save-message" id="note-save-message" aria-live="polite"></span><button class="save-button" type="submit">주석 저장</button></div>
+        <div class="save-row"><span class="save-message" id="note-save-message" aria-live="polite"></span><button class="save-button" type="submit">저장</button></div>
+        <div class="delete-row"><button class="delete-open" id="delete-open" type="button">사진 삭제</button></div>
+        <div class="delete-panel" id="delete-panel" hidden>
+          <p>이 사진을 보관함에서 삭제할까요? 원본은 휴지통 폴더로 옮겨집니다.</p>
+          <div id="delete-code-field"><label class="note-label" for="delete-code">삭제 코드</label><input class="delete-code" id="delete-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" /><p class="delete-hint">한 번 확인되면 이 브라우저에 저장됩니다.</p></div>
+          <p class="delete-message" id="delete-message" role="alert"></p>
+          <div class="delete-actions"><button class="quiet-button" id="delete-cancel" type="button">취소</button><button class="delete-confirm" id="delete-confirm" type="button">삭제하기</button></div>
+        </div>
       </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

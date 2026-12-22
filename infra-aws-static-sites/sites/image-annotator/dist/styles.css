@@ -98,3 +98,27 @@ h1 { margin:0; font-size:clamp(28px, 4vw, 38px); line-height:1.2; letter-spacing
 .converter-action:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
 .library-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; padding:0 0 20px; }
 @media (max-width:860px) { .topbar-actions { justify-content:flex-start; margin-top:18px; } .topbar-actions .primary-action { margin-top:0; } .search { width:100%; } .library-meta { padding:0 14px 20px; } .toolbar-actions { justify-content:flex-start; } .toolbar-actions #refresh { margin-left:auto; } }
+
+/* Pinch zoom stays available; only double-tap zoom is turned off. */
+html { touch-action:manipulation; }
+.category-filter { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:13px; }
+.category-filter > span { flex:none; }
+.category-filter select, .note-category { min-height:44px; min-width:0; border:1px solid var(--line); border-radius:10px; padding:8px 12px; color:var(--ink); background:#fff; font-size:13px; }
+.category-filter select { width:200px; }
+.note-category { display:block; width:100%; margin-bottom:16px; }
+.category-filter select:focus-visible, .note-category:focus-visible, .delete-code:focus-visible, .delete-open:focus-visible, .delete-confirm:focus-visible { outline:3px solid rgba(215,170,22,.45); outline-offset:2px; }
+.delete-row { margin-top:14px; padding-top:8px; border-top:1px solid var(--line); }
+.delete-open { min-height:44px; border:0; padding:8px 0; color:#9c2f1f; background:transparent; cursor:pointer; font-size:13px; text-decoration:underline; text-underline-offset:4px; }
+.delete-panel { margin-top:14px; padding-top:16px; border-top:1px solid var(--line); font-size:13px; line-height:1.5; }
+.delete-panel p { margin:0 0 12px; }
+.delete-code { width:100%; min-height:44px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; color:var(--ink); background:#fff; }
+.delete-panel .delete-hint { margin:6px 0 12px; color:var(--muted); font-size:12px; }
+.delete-panel .delete-message { color:#9c2f1f; }
+.delete-message:empty { display:none; }
+.delete-actions { display:flex; justify-content:flex-end; gap:10px; }
+.delete-confirm { min-height:44px; border:0; border-radius:999px; padding:10px 17px; color:#fff; background:#9c2f1f; cursor:pointer; }
+.delete-confirm:disabled { cursor:wait; opacity:.6; }
+.delete-row:has(.delete-open[hidden]) { display:none; }
+/* iOS zooms into focused fields smaller than 16px. */
+@media (max-width:860px), (pointer:coarse) { .search input, .category-filter select, .note-category, .note-input, .delete-code { font-size:16px; } }
+@media (max-width:860px) { .category-filter { width:100%; } .category-filter select { flex:1; width:auto; } }

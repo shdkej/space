@@ -1,6 +1,9 @@
 const CACHE_KEY = "image-annotator:gallery:v2";
 const KEEP_KEY = "image-annotator:kept:v1";
-const state = { images: [], annotations: new Map(), topics: new Map(), kept: new Set(), selected: null, query: "", view: "gallery", keptOnly: false };
+const DELETE_CODE_KEY = "image-annotator:delete-code:v1";
+const UNCLASSIFIED = "분류 대기";
+const DOUBLE_TAP_MS = 280;
+const state = { categories: [], category: "", images: [], annotations: new Map(), topics: new Map(), kept: new Set(), selected: null, query: "", view: "gallery", keptOnly: false };
 const gallery = document.querySelector("#gallery");
 const mapView = document.querySelector("#map-view");
 const status = document.querySelector("#status");
@@ -10,16 +13,29 @@ const noteForm = document.querySelector("#note-form");
 const noteInput = document.querySelector("#note-input");
 const noteTitle = document.querySelector("#note-title");
 const noteImage = document.querySelector("#note-image");
+const noteCategory = document.querySelector("#note-category");
+const categoryFilter = document.querySelector("#category-filter");
+const deleteOpen = document.querySelector("#delete-open");
+const deletePanel = document.querySelector("#delete-panel");
+const deleteCodeField = document.querySelector("#delete-code-field");
+const deleteCode = document.querySelector("#delete-code");
+const deleteMessage = document.querySelector("#delete-message");
+const deleteConfirm = document.querySelector("#delete-confirm");
 const noteSaveMessage = document.querySelector("#note-save-message");
 const toast = document.querySelector("#toast");
 let toastTimer;
 
 document.querySelector("#refresh").addEventListener("click", load);
-search.addEventListener("input", (event) => { state.query = event.target.value.trim().toLowerCase(); if (state.view === "map") renderMap(); else renderGallery(); });
+search.addEventListener("input", (event) => { state.query = event.target.value.trim().toLowerCase(); renderCurrentView(); });
+categoryFilter.addEventListener("change", () => { state.category = categoryFilter.value; renderCurrentView(); });
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
 document.querySelector("#dialog-close").addEventListener("click", () => noteDialog.close());
 noteDialog.addEventListener("click", (event) => { if (event.target === noteDialog) noteDialog.close(); });
 noteForm.addEventListener("submit", (event) => { event.preventDefault(); saveNote(); });
+deleteOpen.addEventListener("click", openDeletePanel);
+document.querySelector("#delete-cancel").addEventListener("click", closeDeletePanel);
+deleteConfirm.addEventListener("click", deleteSelected);
+deleteCode.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); deleteSelected(); } });
 window.addEventListener("pageshow", (event) => { if (event.persisted) load(); });
 load();
 
@@ -30,6 +46,7 @@ async function load() {
     state.images = sortImages(cached.images);
     state.annotations = new Map(cached.annotations || []);
     state.topics = new Map(cached.topics || []);
+    state.categories = cached.categories || [];
     status.textContent = `${state.images.length}장의 이미지 · 캐시에서 먼저 표시했어요`;
     renderGallery();
   } else {
@@ -37,23 +54,15 @@ async function load() {
   }
 
   try {
-    const payload = await getJSON("/api/images?limit=100", { cache: "no-store" });
-    state.images = sortImages(payload.images || []);
-    if (state.images.length) {
-      const keys = state.images.map((image) => encodeURIComponent(image.key)).join(",");
-      const notePayload = await getJSON(`/api/annotations?keys=${keys}`, { cache: "no-store" });
-      state.annotations = new Map((notePayload.annotations || []).map((item) => [item.image_key, item]));
-      try {
-        const topicPayload = await getJSON(`/api/topics?keys=${keys}`, { cache: "no-store" });
-        state.topics = new Map((topicPayload.topics || []).map((item) => [item.image_key, item]));
-      } catch (topicError) {
-        state.topics = new Map();
-        console.warn("image_topics_unavailable", topicError);
-      }
-    } else {
-      state.annotations = new Map();
-      state.topics = new Map();
-    }
+    const [images, categories] = await Promise.all([fetchAllImages(), fetchCategories()]);
+    const [annotations, topics] = await Promise.all([
+      fetchByKeys("annotations", images),
+      fetchByKeys("topics", images).catch((error) => { console.warn("image_topics_unavailable", error); return new Map(); }),
+    ]);
+    state.images = sortImages(images);
+    state.annotations = annotations;
+    state.topics = topics;
+    if (categories) state.categories = categories;
     writeCache();
     status.textContent = `${state.images.length}장의 이미지 · 최신 상태`;
     renderGallery();
@@ -68,10 +77,50 @@ async function load() {
   }
 }
 
+async function fetchAllImages() {
+  const images = new Map();
+  const seen = new Set();
+  let cursor = "";
+  do {
+    seen.add(cursor);
+    const page = await getJSON(`/api/images?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { cache: "no-store" });
+    (page.images || []).forEach((image) => images.set(image.key, image));
+    cursor = page.cursor || "";
+  } while (cursor && !seen.has(cursor));
+  return [...images.values()];
+}
+
+async function fetchByKeys(name, images) {
+  const chunks = [];
+  for (let start = 0; start < images.length; start += 100) chunks.push(images.slice(start, start + 100));
+  const pages = await Promise.all(chunks.map((chunk) => getJSON(`/api/${name}?keys=${chunk.map((image) => encodeURIComponent(image.key)).join(",")}`, { cache: "no-store" })));
+  return new Map(pages.flatMap((page) => page[name] || []).map((item) => [item.image_key, item]));
+}
+
+async function fetchCategories() {
+  try { return (await getJSON("/api/sort/settings", { cache: "no-store" })).categories || []; }
+  catch (error) { console.warn("categories_unavailable", error); return null; }
+}
+
+function topicOf(key) { return state.topics.get(key)?.topic || UNCLASSIFIED; }
+function matchesCategory(image) { return !state.category || topicOf(image.key) === state.category; }
+function renderCurrentView() { if (state.view === "map") renderMap(); else renderGallery(); }
+
+function renderCategoryFilter() {
+  const counts = new Map();
+  state.images.forEach((image) => counts.set(topicOf(image.key), (counts.get(topicOf(image.key)) || 0) + 1));
+  const option = (name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)} (${counts.get(name) || 0})</option>`;
+  const older = [...counts.keys()].filter((name) => name !== UNCLASSIFIED && !state.categories.includes(name)).sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, "ko"));
+  if (state.category && state.category !== UNCLASSIFIED && !state.categories.includes(state.category) && !counts.has(state.category)) state.category = "";
+  categoryFilter.innerHTML = `<option value="">전체 (${state.images.length})</option>${state.categories.map(option).join("")}${option(UNCLASSIFIED)}${older.length ? `<optgroup label="이전 분류">${older.map(option).join("")}</optgroup>` : ""}`;
+  categoryFilter.value = state.category;
+}
+
 function renderGallery() {
+  renderCategoryFilter();
   const images = state.images.filter((image) => {
     const note = state.annotations.get(image.key)?.note || "";
-    return !state.query || `${image.key} ${note}`.toLowerCase().includes(state.query);
+    return matchesCategory(image) && (!state.query || `${image.key} ${note}`.toLowerCase().includes(state.query));
   });
   if (!images.length) { gallery.innerHTML = `<p class="empty">조건에 맞는 이미지가 없어요.</p>`; return; }
   const groups = new Map();
@@ -94,7 +143,7 @@ function renderCard(image) {
     const subjectTags = topic?.subject_tags || topic?.tags || [];
     const judgmentTags = topic?.judgment_tags || [];
     const topicMarkup = topic ? `<div class="image-topics"><span>주제 · ${escapeHTML(topic.topic)}</span>${subjectTags.length ? `<span>내용 · ${subjectTags.map(escapeHTML).join(" · ")}</span>` : ""}${judgmentTags.length ? `<span>판단 · ${judgmentTags.map(escapeHTML).join(" · ")}</span>` : ""}</div>` : "";
-    return `<article class="image-object${selected}" data-key="${escapeHTML(image.key)}" tabindex="0" role="button" aria-label="${escapeHTML(image.key)} 이미지 · 한 번 눌러 링크 복사, 두 번 눌러 주석 편집">
+    return `<article class="image-object${selected}" data-key="${escapeHTML(image.key)}" tabindex="0" role="button" aria-label="${escapeHTML(image.key)} 이미지 · 한 번 눌러 링크 복사, 두 번 눌러 사진 정리">
       <div class="image-frame"><img src="${escapeHTML(image.url)}" alt="${escapeHTML(image.key)}" loading="lazy" />
         <div class="image-overlay"><time class="image-date" datetime="${escapeHTML(image.uploaded || "")}">${formatDate(image.uploaded)}</time></div>
       </div>
@@ -108,10 +157,11 @@ function bindImageInteractions(root) {
     const image = state.images.find((item) => item.key === node.dataset.key);
     let clickTimer;
     node.addEventListener("click", () => {
-      clearTimeout(clickTimer);
-      clickTimer = setTimeout(() => selectImage(image), 220);
+      // Mobile browsers do not all send dblclick, so detect the second tap here too.
+      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; openEditor(image); return; }
+      clickTimer = setTimeout(() => { clickTimer = null; selectImage(image); }, DOUBLE_TAP_MS);
     });
-    node.addEventListener("dblclick", (event) => { event.preventDefault(); clearTimeout(clickTimer); openEditor(image); });
+    node.addEventListener("dblclick", (event) => { event.preventDefault(); clearTimeout(clickTimer); clickTimer = null; openEditor(image); });
     node.addEventListener("keydown", (event) => {
       if (event.key === "Enter") { event.preventDefault(); openEditor(image); }
       if (event.key === " ") { event.preventDefault(); selectImage(image); }
@@ -120,6 +170,7 @@ function bindImageInteractions(root) {
 }
 
 function renderMap() {
+  renderCategoryFilter();
   const images = filteredImages();
   if (!images.length) { mapView.innerHTML = `<p class="empty">조건에 맞는 이미지가 없어요.</p>`; return; }
   const groups = new Map();
@@ -152,7 +203,7 @@ function renderMap() {
 function renderMapNode(image) {
   const tilt = ((hashKey(image.key) % 7) - 3) * 0.8;
   const kept = state.kept.has(image.key);
-  return `<article class="image-object map-node${state.selected?.key === image.key ? " selected" : ""}" style="--tilt:${tilt}deg" data-key="${escapeHTML(image.key)}" tabindex="0" role="button" aria-label="${escapeHTML(image.key)} 이미지 · 한 번 눌러 링크 복사, 두 번 눌러 주석 편집">
+  return `<article class="image-object map-node${state.selected?.key === image.key ? " selected" : ""}" style="--tilt:${tilt}deg" data-key="${escapeHTML(image.key)}" tabindex="0" role="button" aria-label="${escapeHTML(image.key)} 이미지 · 한 번 눌러 링크 복사, 두 번 눌러 사진 정리">
     <div class="image-frame"><img src="${escapeHTML(image.url)}" alt="${escapeHTML(image.key)}" loading="lazy" /><button class="keep-toggle${kept ? " is-kept" : ""}" type="button" data-key="${escapeHTML(image.key)}" aria-label="${kept ? "남기기 해제" : "사진 남기기"}" aria-pressed="${kept}">${kept ? "남김" : "남기기"}</button></div>
     ${state.annotations.get(image.key)?.note?.trim() ? `<div class="map-note">${escapeHTML(state.annotations.get(image.key).note)}</div>` : ""}
   </article>`;
@@ -165,7 +216,7 @@ function filteredImages() {
     const classification = state.topics.get(image.key);
     const tags = [...(classification?.subject_tags || classification?.tags || []), ...(classification?.judgment_tags || [])].join(" ");
     const matchesQuery = !state.query || `${image.key} ${note} ${topic} ${tags}`.toLowerCase().includes(state.query);
-    return matchesQuery && (!state.keptOnly || state.kept.has(image.key));
+    return matchesQuery && matchesCategory(image) && (!state.keptOnly || state.kept.has(image.key));
   });
 }
 
@@ -192,17 +243,89 @@ function selectImage(image) {
 }
 
 function openEditor(image) {
-  if (!image) return;
+  if (!image || noteDialog.open) return;
   state.selected = image;
   updateSelectedUI(document);
   const note = state.annotations.get(image.key)?.note || "";
-  noteTitle.textContent = "주석 수정";
+  noteTitle.textContent = "사진 정리";
+  renderNoteCategory(image);
+  closeDeletePanel();
   noteImage.src = image.url;
   noteImage.alt = image.key;
   noteInput.value = note;
   noteSaveMessage.textContent = "";
-  if (!noteDialog.open) noteDialog.showModal();
-  requestAnimationFrame(() => noteInput.focus({ preventScroll: true }));
+  noteDialog.showModal();
+  // Focusing a field opens the on-screen keyboard, so only do it with a mouse or trackpad.
+  if (window.matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => noteInput.focus({ preventScroll: true }));
+}
+
+function renderNoteCategory(image) {
+  const current = state.topics.get(image.key)?.topic || "";
+  const names = current && !state.categories.includes(current) ? [current, ...state.categories] : state.categories;
+  noteCategory.innerHTML = `${current ? "" : `<option value="">${UNCLASSIFIED}</option>`}${names.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
+  noteCategory.value = current;
+}
+
+async function saveCategory(image, category) {
+  const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(image.key));
+  const id = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, 32);
+  try {
+    const { photo } = await getJSON(`/api/sort/photos/${id}`, json("PATCH", { category }));
+    if (photo.status === "sync_error") throw new Error(photo.error);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    // Not imported into the sorter yet: write the shared topic and keep its other fields.
+    const old = state.topics.get(image.key) || {};
+    await getJSON("/api/topics", json("POST", { image_key: image.key, topic: category, tags: old.tags || [], subject_tags: old.subject_tags || old.tags || [], judgment_tags: old.judgment_tags || [], summary: old.summary || "", confidence: null, source: "manual" }));
+  }
+  state.topics.set(image.key, { ...state.topics.get(image.key), image_key: image.key, topic: category, source: "manual" });
+}
+
+function readDeleteCode() { try { return localStorage.getItem(DELETE_CODE_KEY) || ""; } catch { return ""; } }
+function writeDeleteCode(code) { try { if (code) localStorage.setItem(DELETE_CODE_KEY, code); else localStorage.removeItem(DELETE_CODE_KEY); } catch { /* private browsing */ } }
+
+function openDeletePanel() {
+  deleteMessage.textContent = "";
+  deleteCode.value = "";
+  deleteCodeField.hidden = Boolean(readDeleteCode());
+  deleteOpen.hidden = true;
+  deletePanel.hidden = false;
+  deletePanel.scrollIntoView({ block: "nearest" });
+}
+
+function closeDeletePanel() { deletePanel.hidden = true; deleteOpen.hidden = false; deleteCode.value = ""; }
+
+async function deleteSelected() {
+  const image = state.selected;
+  if (!image || deleteConfirm.disabled) return;
+  const code = readDeleteCode() || deleteCode.value.trim();
+  if (!code) { deleteMessage.textContent = "삭제 코드를 입력해 주세요."; deleteCode.focus(); return; }
+  deleteConfirm.disabled = true;
+  deleteMessage.textContent = "삭제하는 중";
+  try {
+    await getJSON("/api/images/delete", { method: "POST", headers: { "Content-Type": "application/json", "X-Image-Delete-Token": code }, body: JSON.stringify({ image_key: image.key }) });
+    writeDeleteCode(code);
+    state.images = state.images.filter((item) => item.key !== image.key);
+    state.annotations.delete(image.key);
+    state.topics.delete(image.key);
+    if (state.kept.delete(image.key)) writeKept();
+    if (state.selected?.key === image.key) state.selected = null;
+    writeCache();
+    status.textContent = `${state.images.length}장의 이미지 · 최신 상태`;
+    noteDialog.close();
+    renderGalleryPreservingScroll();
+    showToast("사진을 삭제했어요.");
+  } catch (error) {
+    if (error.status === 401) {
+      writeDeleteCode("");
+      deleteCodeField.hidden = false;
+      deleteMessage.textContent = "삭제 코드가 맞지 않아요. 다시 입력해 주세요.";
+    } else {
+      deleteMessage.textContent = "삭제하지 못했어요. 잠시 후 다시 시도해 주세요.";
+      console.error(error);
+    }
+  } finally { deleteConfirm.disabled = false; }
 }
 
 async function copyImageLink(image) {
@@ -244,6 +367,8 @@ async function saveNote() {
   try {
     const payload = await getJSON("/api/annotations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image_key: image.key, note }) });
     state.annotations.set(image.key, payload.annotation);
+    const category = noteCategory.value;
+    if (category && category !== state.topics.get(image.key)?.topic) await saveCategory(image, category);
     writeCache();
     noteSaveMessage.textContent = "저장했어요";
     renderGalleryPreservingScroll();
@@ -257,12 +382,12 @@ function dateValue(value) { const time = Date.parse(value || ""); return Number.
 function formatMonth(value) { return value ? new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long" }).format(new Date(value)) : "날짜 없음"; }
 function formatDate(value) { return value ? new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)).replaceAll(". ", ".").replace(/\.$/, "") : ""; }
 function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch { return null; } }
-function writeCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ images: state.images, annotations: [...state.annotations.entries()], topics: [...state.topics.entries()], savedAt: Date.now() })); } catch { /* private browsing or quota limits */ } }
+function writeCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ images: state.images, annotations: [...state.annotations.entries()], topics: [...state.topics.entries()], categories: state.categories, savedAt: Date.now() })); } catch { /* private browsing or quota limits */ } }
 function readKept() { try { return new Set(JSON.parse(localStorage.getItem(KEEP_KEY) || "[]")); } catch { return new Set(); } }
 function writeKept() { try { localStorage.setItem(KEEP_KEY, JSON.stringify([...state.kept])); } catch { /* private browsing or quota limits */ } }
 function toggleKept(key) { if (state.kept.has(key)) state.kept.delete(key); else state.kept.add(key); writeKept(); renderMap(); }
 function renderGalleryPreservingScroll() { const x = window.scrollX; const y = window.scrollY; renderGallery(); requestAnimationFrame(() => window.scrollTo({ left: x, top: y, behavior: "auto" })); }
 function updateSelectedUI(root) { root.querySelectorAll?.(".image-object").forEach((node) => node.classList.toggle("selected", node.dataset.key === state.selected?.key)); }
 function hashKey(value) { return [...String(value)].reduce((hash, char) => ((hash << 5) - hash + char.charCodeAt(0)) | 0, 0) >>> 0; }
-async function getJSON(url, options) { const response = await fetch(url, options); const payload = await response.json(); if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`); return payload; }
+async function getJSON(url, options) { const response = await fetch(url, options); const payload = await response.json(); if (!response.ok) throw Object.assign(new Error(payload.error || `HTTP ${response.status}`), { status: response.status }); return payload; }
 function escapeHTML(value) { return String(value).replace(/[&<>'"]/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "'":"&#39;", '"':"&quot;" }[char])); }

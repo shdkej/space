@@ -75,3 +75,11 @@
 - 검증: 서비스 테스트 36개 통과. 390px 터치 화면에서 두 번 누르기·카테고리 필터·카테고리 저장·삭제·틀린 코드를 확인했다. 저장과 삭제 성공 경로는 쓰기를 가로챈 로컬 서버에서만 실행했다. 운영에서는 틀린 코드가 401로 거절되는 것까지 확인했다.
 - 남은 확인: 실제 삭제 코드로 운영 사진을 지우는 것과 실제 iPhone 확인은 하지 않았다.
 - 복구: Lambda는 artifact `image-annotator/a5e0da8d154c26e141e6be70ac61bc73d5953420.zip`으로, 화면은 `06fab75`의 `dist/`로 되돌린다. 되돌린 Lambda는 `status=deleted` 작업을 숨기지 않는다.
+
+## 카테고리별 설명 · 2026-12-22
+
+- 화면 source: Space main `c4faabc4016e18ad1d63f25e25d8290478adc449`, [자동 배포 50945036821](https://github.com/shdkej/space/actions/runs/50945036821) 성공. 운영 `/sort/` HTML·JS·CSS가 소스와 byte 단위로 일치했다.
+- Lambda source: `image-annotator-api` `e788a2ba51637722787c38d7e97c0217207142d7`. AWS CLI로 코드만 교체했고 환경 변수·IAM은 바꾸지 않았다. release JSON은 `codex/clef-image-sorter` `c03e94a`에 반영했다.
+- 검증: 서비스 테스트 39개, 화면 테스트 14개 통과. 설명 입력·저장·재조회는 쓰기를 가로챈 로컬 서버에서 390px 화면으로 확인했다. 운영에서는 15개 설명 칸 표시와 값을 바꾸지 않은 저장을 확인했고 분류명·검토 기준은 그대로다.
+- 남은 확인: 설명을 넣은 실제 Clef 분류는 유료 호출이라 실행하지 않았다. 설명이 분류 정확도를 높이는지는 아직 측정하지 않았다.
+- 복구: Lambda는 artifact `image-annotator/da2dbed2b5290d081229b59ba9de66238fd7810f.zip`으로, 화면은 `867e7c9`의 `dist/`로 되돌린다. 되돌린 Lambda에서 설정을 저장하면 설명이 지워진다.

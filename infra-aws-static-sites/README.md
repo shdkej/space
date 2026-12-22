@@ -77,9 +77,9 @@ That registry is the source for Terraform app creation and the Status page's
 the Status board.
 
 Status web is built in [shdkej/status-dashboard](https://github.com/shdkej/status-dashboard).
-For a new version, tag the project commit with `status-<commit>` and download
-`status-web-release` from that Actions run. Copy the built archive into a Space
-GitHub Release tagged `status-<full-project-commit>` and update
+For a new version, build the pushed project commit from a clean worktree with
+`./scripts/build-release.sh`. The project's Actions artifact is not used.
+Upload `release/status-web.tar.gz` and its checksum to a Space release tagged `status-<full-project-commit>` and update
 `sites/status/release.json` with the full commit and archive SHA-256.
 The release tag in Space identifies the artifact and its source revision.
 The release asset contains the public static site.

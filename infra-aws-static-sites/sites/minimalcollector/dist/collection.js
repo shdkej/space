@@ -201,5 +201,34 @@ const episodes = [
         "label": "CC0"
       }
     ]
+  },
+  {
+    "number": 5,
+    "category": "생활 습관",
+    "subject": "브레인 스태킹 (Brain Stacking)",
+    "title": "폰 대신 손이 가는 물건을 눈앞에 쌓아 두면",
+    "paragraphs": [
+      "의지로 폰을 참기보다, 책·퍼즐·노트를 손 닿는 곳에 쌓아 두는 ‘브레인 스태킹’이 요즘 미국 유튜브와 틱톡에서 유행입니다.",
+      "유튜버 JULES!가 매일 45분씩 5가지를 7일 해 보니 머리는 맑아졌지만, 매일 같은 목록과 타이머는 부담이 됐다고 해요.",
+      "꿀팁 세 가지. 새로 사지 말고 집에 있는 것부터 쌓기, 45분 대신 15분만 하고 만족할 때 멈추기, 폰 놓던 자리에 딱 2~3개만 올려 두기.",
+      "저는 새로 사지 않고, 읽다 둔 책 한 권과 공책 하나만 책상 모서리에 올려 두는 것부터 해 보려 합니다.",
+      "English version · Collecting Minimalism 5/100",
+      "Instead of fighting your phone with willpower, people are piling books, puzzles, and notebooks within arm’s reach. It’s called “Brain Stacking.”",
+      "YouTuber JULES! tried 5 items for 45 minutes a day for 7 days. Her head felt clearer, though rigid daily items and a timer got heavy.",
+      "3 tips: 1) Buy nothing new, stack what you own. 2) Skip 45 minutes, start with 15 and stop when you’re satisfied. 3) Put just 2–3 items where your phone sits.",
+      "I’m starting with zero purchases — just a half-read book and a spare notebook sitting on the corner of my desk."
+    ],
+    "video": "05-brain-stacking-en.mp4",
+    "poster": "05-brain-stacking-en.webp",
+    "credits": [
+      {
+        "text": "영상 컷 · JULES!(@heyjulesifer) ‘i tried brain stacking for 7 days to fix my attention span’ 본편 화면 캡처(2026-12-17). 인용·해설 목적으로 출처를 표기했습니다.",
+        "source": "https://www.youtube.com/watch?v=ih0W3CYBAss"
+      },
+      {
+        "text": "YouTube ‘brain stacking’ 검색 결과 화면 캡처(2026-12-17 관측, 조회수는 캡처 시점 기준).",
+        "source": "https://www.youtube.com/results?search_query=brain+stacking"
+      }
+    ]
   }
 ];

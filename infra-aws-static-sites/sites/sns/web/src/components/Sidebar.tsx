@@ -13,9 +13,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { SnsItem } from "@/types";
+import { USE_TAGS, type SnsItem } from "@/types";
 
 interface SidebarProps {
+  useTag: string;
+  onUseTagChange: (v: string) => void;
+  unseenOnly: boolean;
+  onUnseenOnlyChange: (v: boolean) => void;
   desktopOpen: boolean;
   mobileOpen: boolean;
   onClose: () => void;
@@ -64,6 +68,10 @@ const FIT_OPTIONS = [
 ] as const;
 
 export function Sidebar({
+  useTag,
+  onUseTagChange,
+  unseenOnly,
+  onUnseenOnlyChange,
   desktopOpen,
   mobileOpen,
   onClose,
@@ -237,6 +245,41 @@ export function Sidebar({
                 </button>
               )}
             </div>
+          </div>
+
+          {/* 용도: 소재 판별(상태)과 별개의 축 */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-semibold text-zinc-400">용도</span>
+            <div className="grid grid-cols-4 gap-1 rounded-lg bg-zinc-100/80 p-1">
+              {["all", ...USE_TAGS].map((id) => {
+                const active = useTag === id;
+                const cnt = id === "all" ? total : items.filter((x) => (x.use_tag || "소재") === id).length;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUseTagChange(id)}
+                    className={cn(
+                      "flex flex-col items-center rounded-md py-1.5 text-[11px] font-medium transition",
+                      active ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+                    )}
+                  >
+                    <span>{id === "all" ? "전체" : id}</span>
+                    <span className="text-[10px] text-zinc-400 tabular-nums">{cnt}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50">
+              <span>안 본 것만</span>
+              <input
+                type="checkbox"
+                checked={unseenOnly}
+                onChange={(e) => onUnseenOnlyChange(e.target.checked)}
+                className="h-3.5 w-3.5 accent-zinc-900"
+              />
+            </label>
           </div>
 
           {/* Source Origin: 전체 · 자동수집 · 내 저장 */}

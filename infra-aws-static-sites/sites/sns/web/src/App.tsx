@@ -22,11 +22,23 @@ import { Sidebar } from "@/components/Sidebar";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { computeAffinityMap } from "@/lib/affinity";
 import { cn } from "@/lib/utils";
-import type { ItemsPayload, SnsItem, TriageStatus } from "@/types";
+import type { ItemsPayload, SnsItem, TriageStatus, UseTag } from "@/types";
 
 const PIN_STORAGE_KEY = "sns-owner-pin-v1";
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
+
+const SEEN_STORAGE_KEY = "sns-seen-v1";
+
+function loadSeen(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_STORAGE_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+type LocalOverride = { triage_status?: TriageStatus; memo?: string; use_tag?: UseTag; use_synced?: boolean };
 
 type QueueTab = "미판별" | "채택" | "보류" | "패스" | "제외" | "전체";
 const QUEUE_TABS: { id: QueueTab; label: string; dot?: string }[] = [
@@ -38,7 +50,7 @@ const QUEUE_TABS: { id: QueueTab; label: string; dot?: string }[] = [
   { id: "전체", label: "전체" },
 ];
 
-function loadLocalOverrides(): Record<string, { triage_status?: TriageStatus; memo?: string }> {
+function loadLocalOverrides(): Record<string, LocalOverride> {
   try {
     return JSON.parse(localStorage.getItem(LOCAL_OVERRIDES_KEY) || "{}");
   } catch {
@@ -46,7 +58,7 @@ function loadLocalOverrides(): Record<string, { triage_status?: TriageStatus; me
   }
 }
 
-function saveLocalOverrides(map: Record<string, { triage_status?: TriageStatus; memo?: string }>) {
+function saveLocalOverrides(map: Record<string, LocalOverride>) {
   try {
     localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(map));
   } catch {
@@ -80,6 +92,27 @@ export function App() {
   const [hideBait, setHideBait] = React.useState(false);
   const [quickOnly, setQuickOnly] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<"newest" | "clef" | "affinity" | "oldest">("newest");
+  const [useTag, setUseTag] = React.useState("소재");
+  const [unseenOnly, setUnseenOnly] = React.useState(false);
+  const [seen, setSeen] = React.useState<Record<string, string>>(loadSeen);
+  const markSeen = React.useCallback((id: string) => {
+    setSeen((prev) => {
+      const next = { ...loadSeen(), ...prev, [id]: new Date().toISOString() };
+      try {
+        localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // 저장이 막히면 이번 화면에서만 표시
+      }
+      return next;
+    });
+  }, []);
+  const handleInspect = React.useCallback(
+    (item: SnsItem) => {
+      markSeen(item.id);
+      setInspectItem(item);
+    },
+    [markSeen]
+  );
   const [layout, setLayout] = React.useState<"focus" | "grid">(() => {
     try {
       return localStorage.getItem(LAYOUT_STORAGE_KEY) === "grid" ? "grid" : "focus";
@@ -149,6 +182,9 @@ export function App() {
           ...it,
           triage_status: (it.triage_status || ov?.triage_status || "미판별") as TriageStatus,
           memo: it.memo || ov?.memo || "",
+          // Notion에 저장된 값은 서버가 용도를 내려주면 서버를 따르고,
+          // 동기화가 용도를 빠뜨렸거나 아직 저장 전(PIN 없음)이면 브라우저 값을 쓴다
+          use_tag: (ov?.use_tag && (!ov.use_synced || !it.use_tag) ? ov.use_tag : it.use_tag) || "소재",
         };
       });
       setItems(merged);
@@ -216,21 +252,24 @@ export function App() {
   // Reelroom-style local 2-gram similarity boost against adopted items
   const affinityMap = React.useMemo(() => computeAffinityMap(items), [items]);
 
-  // Queue counts
+  // Queue counts (선택한 용도 안에서)
   const queueCounts = React.useMemo(() => {
-    const c: Record<QueueTab, number> = { 미판별: 0, 채택: 0, 보류: 0, 패스: 0, 제외: 0, 전체: items.length };
-    for (const it of items) {
+    const scoped = items.filter((it) => useTag === "all" || (it.use_tag || "소재") === useTag);
+    const c: Record<QueueTab, number> = { 미판별: 0, 채택: 0, 보류: 0, 패스: 0, 제외: 0, 전체: scoped.length };
+    for (const it of scoped) {
       const s = it.triage_status || "미판별";
       if (s in c) c[s as QueueTab] += 1;
     }
     return c;
-  }, [items]);
+  }, [items, useTag]);
 
   // Filtered + sorted visible list
   const visibleItems = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = items.filter((it) => {
       if (queueTab !== "전체" && it.triage_status !== queueTab) return false;
+      if (useTag !== "all" && (it.use_tag || "소재") !== useTag) return false;
+      if (unseenOnly && seen[it.id]) return false;
       if (topic !== "all" && (it.clef?.topic || "기타") !== topic) return false;
       if (clefFit !== "all" && it.clef?.fit !== clefFit) return false;
       if (sourceOrigin !== "all") {
@@ -291,7 +330,7 @@ export function App() {
       sorted.sort((a, b) => b.saved_date.localeCompare(a.saved_date));
     }
     return sorted;
-  }, [items, affinityMap, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy]);
+  }, [items, affinityMap, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy, useTag, unseenOnly, seen]);
 
   const resetFilters = React.useCallback(() => {
     setQuery("");
@@ -305,6 +344,8 @@ export function App() {
     setClefAdoptOnly(false);
     setHideBait(false);
     setQuickOnly(false);
+    setUseTag("소재");
+    setUnseenOnly(false);
   }, []);
 
   // Verify PIN submit
@@ -342,29 +383,36 @@ export function App() {
 
   // Triage status & memo update (Notion + S3 via /api/triage, or local preview if PIN not set)
   const mutateTriage = React.useCallback(
-    async (item: SnsItem, patch: { status?: TriageStatus; memo?: string }) => {
+    async (item: SnsItem, patch: { status?: TriageStatus; memo?: string; use_tag?: UseTag }) => {
       const nextStatus = patch.status ?? item.triage_status;
       const nextMemo = patch.memo ?? item.memo;
+      const nextUse = patch.use_tag ?? item.use_tag ?? "소재";
+      markSeen(item.id);
 
       // Optimistic update
       setItems((prev) =>
         prev.map((x) =>
-          x.id === item.id ? { ...x, triage_status: nextStatus, memo: nextMemo } : x
+          x.id === item.id ? { ...x, triage_status: nextStatus, memo: nextMemo, use_tag: nextUse } : x
         )
       );
       if (inspectItem?.id === item.id) {
         setInspectItem((prev) =>
-          prev ? { ...prev, triage_status: nextStatus, memo: nextMemo } : null
+          prev ? { ...prev, triage_status: nextStatus, memo: nextMemo, use_tag: nextUse } : null
         );
       }
 
       if (!pinVerified || !ownerPin) {
         const ov = loadLocalOverrides();
-        ov[item.id] = { triage_status: nextStatus, memo: nextMemo };
+        ov[item.id] = {
+          ...ov[item.id],
+          triage_status: nextStatus,
+          memo: nextMemo,
+          ...(patch.use_tag ? { use_tag: patch.use_tag, use_synced: false } : {}),
+        };
         saveLocalOverrides(ov);
         showToast(
-          patch.status
-            ? `브라우저에 '${nextStatus}' 저장 (Notion 반영은 PIN 연동 필요)`
+          patch.status || patch.use_tag
+            ? `브라우저에 '${patch.status || patch.use_tag}' 저장 (Notion 반영은 PIN 연동 필요)`
             : "브라우저에 메모 저장됨"
         );
         return;
@@ -382,20 +430,29 @@ export function App() {
             id: item.id,
             status: patch.status,
             memo: patch.memo,
+            use_tag: patch.use_tag,
           }),
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.error || `HTTP ${res.status}`);
         }
+        if (patch.use_tag) {
+          const ov = loadLocalOverrides();
+          ov[item.id] = { ...ov[item.id], use_tag: patch.use_tag, use_synced: true };
+          saveLocalOverrides(ov);
+        }
         showToast(
-          patch.status ? `Notion에 '${nextStatus}' 반영 완료` : "Notion에 메모 저장 완료"
+          patch.status || patch.use_tag
+            ? `Notion에 '${patch.status || patch.use_tag}' 반영 완료`
+            : "Notion에 메모 저장 완료"
         );
       } catch (err) {
         // Rollback on failure
         setItems((prev) =>
           prev.map((x) => (x.id === item.id ? item : x))
         );
+        setInspectItem((prev) => (prev?.id === item.id ? item : prev));
         showToast(`저장 실패: ${err instanceof Error ? err.message : "오류"}`);
       } finally {
         setBusyIds((s) => {
@@ -405,7 +462,7 @@ export function App() {
         });
       }
     },
-    [ownerPin, pinVerified, inspectItem, showToast]
+    [ownerPin, pinVerified, inspectItem, showToast, markSeen]
   );
 
   // Live Cloudflare Clef scoring via /api/clef
@@ -551,6 +608,10 @@ export function App() {
 
   // Active filter chips
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (useTag !== "소재")
+    activeChips.push({ key: "useTag", label: `용도: ${useTag === "all" ? "전체" : useTag}`, clear: () => setUseTag("소재") });
+  if (unseenOnly)
+    activeChips.push({ key: "unseen", label: "안 본 것만", clear: () => setUnseenOnly(false) });
   if (topic !== "all") activeChips.push({ key: "topic", label: `주제: ${topic}`, clear: () => setTopic("all") });
   if (sourceOrigin !== "all")
     activeChips.push({
@@ -902,10 +963,12 @@ export function App() {
                     isBusy={busyIds.has(item.id)}
                     isClefRunning={clefRunningIds.has(item.id)}
                     affinityBonus={affinityMap.get(item.id) || 0}
+                    isSeen={!!seen[item.id]}
                     onTriage={(it, status) => mutateTriage(it, { status })}
+                    onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
                     onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
                     onRunClef={(it) => runClefForIds([it.id])}
-                    onInspect={setInspectItem}
+                    onInspect={handleInspect}
                     onCopy={handleCopyItem}
                     onFilterCategory={(cat) => setCategory((cur) => (cur === cat ? "all" : cat))}
                     onFilterTopic={(tp) => setTopic((cur) => (cur === tp ? "all" : tp))}
@@ -946,6 +1009,10 @@ export function App() {
           onHideBaitChange={setHideBait}
           quickOnly={quickOnly}
           onQuickOnlyChange={setQuickOnly}
+          useTag={useTag}
+          onUseTagChange={setUseTag}
+          unseenOnly={unseenOnly}
+          onUnseenOnlyChange={setUnseenOnly}
           onReset={resetFilters}
           onExportAdopted={handleExportAdopted}
           onBatchClef={handleBatchClef}

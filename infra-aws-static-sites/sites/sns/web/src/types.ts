@@ -31,7 +31,11 @@ export interface ClefVerdict {
   scored_at?: string;
 }
 
+export type UseTag = "소재" | "레퍼런스" | "나중에";
+export const USE_TAGS: UseTag[] = ["소재", "레퍼런스", "나중에"];
+
 export interface SnsItem {
+  use_tag?: UseTag;
   id: string;
   platform: Platform;
   canonical_url: string;

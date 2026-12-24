@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmbedStage } from "@/components/EmbedStage";
 import { cn } from "@/lib/utils";
-import type { SnsItem, TriageStatus } from "@/types";
+import { USE_TAGS, type SnsItem, type TriageStatus, type UseTag } from "@/types";
 
 interface IdeaCardProps {
   item: SnsItem;
@@ -29,7 +29,9 @@ interface IdeaCardProps {
   isClefRunning?: boolean;
   affinityBonus?: number;
   reelRoomUrl?: string;
+  isSeen?: boolean;
   onTriage: (item: SnsItem, status: TriageStatus) => void;
+  onUseTag: (item: SnsItem, useTag: UseTag) => void;
   onSaveMemo: (item: SnsItem, memo: string) => void;
   onRunClef: (item: SnsItem) => void;
   onInspect: (item: SnsItem) => void;
@@ -53,7 +55,9 @@ export const IdeaCard = React.memo(function IdeaCard({
   isClefRunning = false,
   affinityBonus = 0,
   reelRoomUrl = "https://reel.oracle.shdkej.com/",
+  isSeen = false,
   onTriage,
+  onUseTag,
   onSaveMemo,
   onRunClef,
   onInspect,
@@ -121,6 +125,11 @@ export const IdeaCard = React.memo(function IdeaCard({
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            {isSeen && (
+              <span className="inline-flex h-5 items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 text-[11px] font-medium text-zinc-600">
+                확인함
+              </span>
+            )}
             <button
               type="button"
               onClick={() => onInspect(item)}
@@ -497,6 +506,27 @@ export const IdeaCard = React.memo(function IdeaCard({
               <EyeOff className="h-3.5 w-3.5" />
               제외
             </Button>
+          </div>
+
+          <div role="group" aria-label="용도" className="flex items-center gap-0.5 rounded-lg bg-zinc-100/80 p-0.5">
+            {USE_TAGS.map((tag) => {
+              const active = (item.use_tag || "소재") === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  disabled={isBusy}
+                  aria-pressed={active}
+                  onClick={() => !active && onUseTag(item, tag)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-[11px] font-medium transition disabled:opacity-50",
+                    active ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+                  )}
+                >
+                  {tag}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1">

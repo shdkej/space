@@ -2,7 +2,7 @@
 
 웹 소스, 테스트, 디자인 문서는 [Status 대시보드 저장소](https://github.com/shdkej/status-dashboard)에 있습니다. Space는 `release.json`에 고정한 웹 릴리스를 `status.aws.shdkej.com`에 배포합니다. 릴리스 승격·재배포·롤백은 [정적 사이트 배포 문서](../../README.md)를 따릅니다.
 
-`status.json`은 이 저장소의 사이트 레지스트리에서 생성합니다. 기존 `system-dashboard` 수집기 서브모듈은 자체 런타임 게시 경로를 사용합니다. `scripts/`에는 수동 원천 점검용 analytics 수집 스크립트만 남아 있습니다. `@every.policy` 지표를 전달하던 SAM-PC 예약 작업 `Status Metrics Analytics Refresh`는 2026-12-24 사용자 요청으로 삭제했습니다.
+`status.json`은 이 저장소의 사이트 레지스트리에서 생성합니다. 기존 `system-dashboard` 수집기 서브모듈은 자체 런타임 게시 경로를 사용합니다. `scripts/`에는 PostHog·GA4 수동 점검용 `collect-analytics.py`와 공용 모듈만 남아 있습니다. `@every.policy` 지표를 전달하던 SAM-PC 예약 작업 `Status Metrics Analytics Refresh`는 2026-12-24 사용자 요청으로 전용 스크립트(`refresh-analytics.py` 등)와 함께 삭제했습니다.
 
 ### KL 반영 맵 피드(`promotion-index.json`) — 2026-12-14
 

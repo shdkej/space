@@ -23,7 +23,7 @@ python3 scripts/sync-notion.py --run-clef --write-notion
 aws s3 cp dist/data/items.json s3://static-sns-aws-shdkej-com/data/items.json --cache-control "no-cache, max-age=0"
 ```
 
-## 일일 자동 수집 · Clef 판정 · S3 동기화 (매일 07:00 KST)
+## 일일 자동 수집 · Clef 판정 · S3 동기화 (매일 09:10 KST)
 ```bash
 # 드라이런 (Notion 미기록)
 python3 scripts/collect-daily.py --dry-run --limit 6
@@ -33,5 +33,6 @@ bash scripts/daily-sync.sh
 ```
 
 - 수집 대상 설정: `scripts/sources.json` (`미니멀라이프 · AI · 비즈니스` 키워드/해시태그 + 추적 Threads/Instagram 계정 로테이션, 기본 일일 상한 10건)
-- 크론 등록: 매일 `07:00` KST `scripts/daily-sync.sh` 실행, 로그 `~/.local/state/sns-daily-collect/cron.log`, 최근 실행 영수증 `~/.local/state/sns-daily-collect/last-collect.json`
+- 크론 등록: 매일 `09:10` KST `scripts/daily-sync.sh` 실행(Cloudflare 무료 한도가 09:00 KST에 초기화된 직후), 로그 `~/.local/state/sns-daily-collect/cron.log`, 최근 실행 영수증 `~/.local/state/sns-daily-collect/last-collect.json`
+- Clef 오류는 로그에 `[CLEF ERROR]`로 남습니다. 후보가 있는데 판정이 0건이면 노션·S3 동기화까지 마친 뒤 `FAILED`와 종료 코드 1로 끝나고, 영수증의 `clef_scored`·`clef_failed`로 건수를 확인합니다.
 - GitHub Actions(`.github/workflows/static-site-aws-template.yml`)는 `sns.aws.shdkej.com` 정적 자산 배포 시 `data/items.json`을 제외해 라이브 판별·Clef 상태를 보존합니다.

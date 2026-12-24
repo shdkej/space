@@ -317,6 +317,10 @@ def split_evidence_lines(text: str, max_lines: int = 8) -> dict[str, str]:
     return {f"line_{i}": line for i, line in enumerate(parts[:max_lines])}
 
 
+def log_clef_error(message: str) -> None:
+    print(f"[CLEF ERROR] {message}", flush=True)
+
+
 def evaluate_clef(
     item: dict,
     account: str,
@@ -386,6 +390,7 @@ def evaluate_clef(
             res = json.loads(resp.read().decode("utf-8"))
         answers = res.get("result", {}).get("answers", {})
         if not answers:
+            log_clef_error(f"empty answers: {json.dumps(res, ensure_ascii=False)[:300]}")
             return None
         topic_c = answers["topic"]["choice"]
         fit_c = answers["fit"]["choice"]
@@ -427,7 +432,13 @@ def evaluate_clef(
             "confidence": round(float(answers["fit"].get("confidence", 0)), 3),
             "scored_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
-    except Exception:
+    except urllib.error.HTTPError as err:
+        # 429 also covers the daily free allocation, which resets at 00:00 UTC (09:00 KST).
+        detail = " ".join(err.read(2000).decode("utf-8", errors="replace").split())[:300]
+        log_clef_error(f"HTTP {err.code}: {detail}")
+        return None
+    except Exception as err:
+        log_clef_error(f"{type(err).__name__}: {err}")
         return None
 
 

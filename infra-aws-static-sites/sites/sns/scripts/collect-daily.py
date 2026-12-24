@@ -584,6 +584,9 @@ def main() -> None:
     kept.sort(key=lambda x: (1 if x["clef"]["fit"] == "high" else 0, x["clef"].get("fit_prob", 0)), reverse=True)
     selected = kept[:daily_cap]
     print(f"Clef pre-filter kept {len(kept)}/{len(analyzed)} -> selected {len(selected)} (cap={daily_cap}).")
+    clef_failed = len(verified) - len(analyzed)
+    if clef_failed:
+        print(f"Clef failed to score {clef_failed}/{len(verified)} candidates.")
 
     inserted: list[dict] = []
     metrics_cache_path = (args.receipt.parent / "metrics-cache.json") if args.receipt else (Path.home() / ".local/state/sns-daily-collect/metrics-cache.json")
@@ -632,6 +635,8 @@ def main() -> None:
         "discovered": len(discovered),
         "fresh": len(fresh),
         "verified_embeddable": len(verified),
+        "clef_scored": len(analyzed),
+        "clef_failed": clef_failed,
         "clef_kept": len(kept),
         "inserted_count": len(inserted),
         "inserted": inserted,
@@ -639,6 +644,9 @@ def main() -> None:
     if args.receipt:
         args.receipt.parent.mkdir(parents=True, exist_ok=True)
         args.receipt.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    if verified and not analyzed:
+        sys.exit(f"[FAILED] Clef scored 0/{len(verified)} candidates; see [CLEF ERROR] lines above.")
 
 
 if __name__ == "__main__":

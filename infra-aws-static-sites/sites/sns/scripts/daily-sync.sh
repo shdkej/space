@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Daily 07:00 KST pipeline:
+# Daily 09:10 KST pipeline (just after the Cloudflare free allocation resets at 09:00 KST):
 #   1) Collect fresh 미니멀라이프 · AI · 비즈니스 SNS links -> Clef pre-filter -> Notion (미판별)
 #   2) Sync full Notion DB + Clef verdicts -> dist/data/items.json
 #   3) Publish data/items.json to S3 (no-cache) so sns.aws.shdkej.com reflects new items immediately
@@ -21,9 +21,11 @@ echo "[$(date -u +%FT%TZ)] Starting SNS daily collect & sync"
 "$AWS_BIN" s3 cp "s3://$BUCKET/data/items.json" "$SITE_DIR/dist/data/items.json" >/dev/null 2>&1 || true
 
 # 1. Discover & insert new candidates into Notion (status=미판별, source=에이전트)
+#    A collector failure must not block steps 2-3 (user triage still syncs); it is reported at the end.
+COLLECT_STATUS=0
 "$PYTHON_BIN" "$SCRIPT_DIR/collect-daily.py" \
   --sources "$SCRIPT_DIR/sources.json" \
-  --receipt "$STATE_DIR/last-collect.json"
+  --receipt "$STATE_DIR/last-collect.json" || COLLECT_STATUS=$?
 
 # 2. Rebuild full items.json from live Notion (preserves user triage states & memos, scores any manual additions)
 "$PYTHON_BIN" "$SCRIPT_DIR/sync-notion.py" \
@@ -34,5 +36,10 @@ echo "[$(date -u +%FT%TZ)] Starting SNS daily collect & sync"
 "$AWS_BIN" s3 cp "$SITE_DIR/dist/data/items.json" "s3://$BUCKET/data/items.json" \
   --cache-control "no-cache, max-age=0" \
   --content-type "application/json; charset=utf-8"
+
+if [ "$COLLECT_STATUS" -ne 0 ]; then
+  echo "[$(date -u +%FT%TZ)] FAILED SNS daily collect (exit $COLLECT_STATUS); Notion sync and publish completed"
+  exit "$COLLECT_STATUS"
+fi
 
 echo "[$(date -u +%FT%TZ)] Completed SNS daily collect & sync"

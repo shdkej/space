@@ -8,6 +8,10 @@
 
 Status `/#knowledge` 화면은 archived된 `shdkej/infinity`의 `data/promotion-index.json` 대신, 호스트 10분 수집기(`system-dashboard-collector.timer`)가 Knowledge Lab의 `source/openclaw-system/scripts/knowledge/build_promotion_index.mjs`를 실행해 `s3://static-status-aws-shdkej-com/promotion-index.json`으로 게시하는 `/promotion-index.json`을 읽습니다. 정적 배포 워크플로(`.github/workflows/static-site-aws-template.yml`)는 `promotion-index.json`을 보존 예외에 포함합니다. 검증은 `collector` 단위 테스트(`test_promotion_index_publish.py`), `collector.py --publish-public-only`, 그리고 `https://status.aws.shdkej.com/promotion-index.json`과 `/#knowledge` 화면의 최신 문서 수·갱신 시각 확인입니다.
 
+### 4지표·지연 게이트·PDCA 수집 종료 — 2026-12-24
+
+`patches/retire-quality-gate-ledgers.patch`는 입력 원장이 삭제돼 늘 0만 게시하던 `layer_checks`·`pdca`·`effectiveness` 수집과 공개 `agents-live.json`의 `system.pdca`를 제거합니다. L1은 데일리 리뷰 상태만으로 판정합니다. 호스트 수집기에 적용했고 unittest 196개와 다음 회차의 공개 피드(오류 0건, `system.pdca` 없음)를 확인했습니다. 기존 증분 패치를 모두 적용한 뒤 마지막에 적용하며, 롤백은 수집기 저장소에서 `git apply -R`입니다. 수집기 서브모듈의 GitHub 원격 `shdkej/system-dashboard`는 2026-12-24 현재 조회되지 않아 이 패치가 원격 보존본입니다.
+
 ### L2 건수 이력 — 2026-12-12 (서버 적용 대기)
 
 Status System의 L2 그래프는 `metrics-history.json`의 `system.l2.counts`(Notion 전체·플랫폼 미지정, Linear 백로그, KL source 추가 24시간·7일, 단위 건)를 그립니다. `patches/l2-count-history.patch`는 기존 수집기 복구 패치 이후에 적용하는 증분으로, 기존 10분 `record_timeseries`가 같은 회차의 `work_counts`·`knowledge_source` 관측값을 함께 기록하게 합니다. 새 타이머·API 호출·공개 파일은 없습니다. 조회 실패나 잘못된 값은 0이 아닌 빈 점으로 남기고 31일 보존 규칙을 따릅니다. 과거 값은 소급하지 않으므로 그래프는 적용 후 첫 회차부터 채워집니다.

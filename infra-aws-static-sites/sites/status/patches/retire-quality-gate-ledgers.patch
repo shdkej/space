@@ -1,0 +1,861 @@
+diff --git a/README.md b/README.md
+index 39f7de7..d54ff33 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,9 @@
+ # system-dashboard
+ 
++## 4지표·지연 게이트·PDCA 수집 종료 — 2026-12-24
++
++입력이던 `quality-gates/` 원장(2026-12-14 삭제), `EVALUATION_NOTES.md`, 옛 경로의 `OPERATING_LESSONS.md`가 모두 없어져 수집기가 의미 없는 0을 게시했다. 사용자 요청으로 스냅샷의 `layer_checks`·`pdca`·`effectiveness`, 공개 `agents-live.json`의 `system.pdca`, `effectiveness.py`를 제거했다. L1은 데일리 리뷰 상태만으로 판정한다. `docs/`의 2026-07 설계·구현 문서는 도입 당시 기록이다.
++
+ ## Office 수집 종료 — 2026-12-08
+ 
+ 현재 `collector/manifest.yaml`의 `office: null`과 제거한 `office-activity` unit이 운영 기준이다. 설치기는 Office timer를 다시 설치하지 않는다. 10분 Office 수집·게시·원격 snapshot 및 같은 설정을 쓰는 일별 아웃풋 집계도 중단했다. 공용 System/Loop 피드와 10분 타이머는 유지한다. 과거 JSON과 단계 sidecar는 기록으로만 남긴다.
+diff --git a/collector/collector.py b/collector/collector.py
+index 4e8a41b..cda2aca 100644
+--- a/collector/collector.py
++++ b/collector/collector.py
+@@ -679,137 +679,6 @@ def collect_backlogs(cfg):
+     return out
+ 
+ 
+-# --- layer checks (4지표 원장) ---
+-
+-def collect_layer_checks(path, days=7):
+-    p = Path(path)
+-    if not p.exists():
+-        return []
+-    rows = []
+-    for line in p.read_text().splitlines():
+-        line = line.strip()
+-        if not line:
+-            continue
+-        try:
+-            rows.append(json.loads(line))
+-        except json.JSONDecodeError:
+-            continue
+-    return rows[-days:]
+-
+-
+-# --- effectiveness (지연 게이트 rolling 파생 — 비율 저장 금지, 분자·분모만) ---
+-
+-EFFECT_WINDOWS = {"e1": 7, "e2": 30, "e3": 30, "e4": 30}
+-EFFECT_FIELDS = {"e1": ("reflected", "adjustments"), "e2": ("recurred", "logged"),
+-                 "e3": ("survived", "judged"), "e4": ("referenced", "matured")}
+-
+-
+-def _read_jsonl_rows(path):
+-    p = Path(path)
+-    if not p.exists():
+-        return []
+-    rows = []
+-    for line in p.read_text().splitlines():
+-        line = line.strip()
+-        if not line:
+-            continue
+-        try:
+-            rows.append(json.loads(line))
+-        except json.JSONDecodeError:
+-            continue
+-    return rows
+-
+-
+-def collect_effectiveness(cfg):
+-    kst = dt.timezone(dt.timedelta(hours=9))
+-    today = dt.datetime.now(kst).date()
+-    rows = _read_jsonl_rows(cfg["ledger"])
+-    out = {"ledger_status": "none", "latest_date": None, "decisions_pending": 0}
+-    for key, window in EFFECT_WINDOWS.items():
+-        num_f, den_f = EFFECT_FIELDS[key]
+-        cutoff = (today - dt.timedelta(days=window)).isoformat()
+-        recent = [r for r in rows if str(r.get("date", ""))[:10] > cutoff]
+-        # 2026-07-14 이전 legacy 행은 e1/e3가 dict가 아닌 숫자 — 의미가 모호하므로 집계에서 제외
+-        vals = [r.get(key) for r in recent if isinstance(r.get(key), dict)]
+-        out[key] = {"window_days": window,
+-                    "num": sum(v.get(num_f, 0) for v in vals),
+-                    "den": sum(v.get(den_f, 0) for v in vals)}
+-    if rows:
+-        latest = str(rows[-1].get("date", ""))[:10]
+-        out["latest_date"] = latest
+-        try:
+-            age = (today - dt.date.fromisoformat(latest)).days
+-            out["ledger_status"] = "down" if age > cfg.get("stale_after_days", 2) else "operational"
+-        except ValueError:
+-            out["ledger_status"] = "down"
+-    decisions = _read_jsonl_rows(cfg["decisions"])
+-    judged = {r["id"] for r in decisions if r.get("verdict")}
+-    out["decisions_pending"] = sum(1 for r in decisions
+-                                   if r.get("decision") and r.get("id") not in judged)
+-    return out
+-
+-
+-# --- pdca (검증 → 개선 루프) ---
+-
+-def _section_body(text, header):
+-    parts = text.split(header, 1)
+-    if len(parts) < 2:
+-        return ""
+-    return parts[1].split("\n## ", 1)[0]
+-
+-
+-def collect_pdca(cfg):
+-    docs = cfg["pdca"]
+-    ev = Path(docs["evaluation_notes"])
+-    le = Path(docs["operating_lessons"])
+-    fa = Path(docs["failures"])
+-    lag_warn = docs.get("act_lag_warn_days", 14)
+-
+-    unresolved = 0
+-    check_updated = None
+-    if ev.exists():
+-        rows = [l for l in _section_body(ev.read_text(), "## 미해결 감시 항목").splitlines()
+-                if l.startswith("|")]
+-        unresolved = max(0, len(rows) - 2)  # 헤더 + 구분선 제외
+-        check_updated = dt.datetime.fromtimestamp(ev.stat().st_mtime, dt.timezone.utc)
+-
+-    lessons_count = 0
+-    act_updated = None
+-    if le.exists():
+-        lessons_count = sum(1 for l in _section_body(le.read_text(), "## 현재 규칙").splitlines()
+-                            if l.startswith("- "))
+-        act_updated = dt.datetime.fromtimestamp(le.stat().st_mtime, dt.timezone.utc)
+-
+-    failures_7d = 0
+-    if fa.exists():
+-        cutoff = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%d")
+-        for line in fa.read_text().splitlines():
+-            line = line.strip()
+-            if not line:
+-                continue
+-            try:
+-                row = json.loads(line)
+-                stamp = str(row.get("date") or row.get("ts") or "")
+-                if stamp[:10] >= cutoff:
+-                    failures_7d += 1
+-            except json.JSONDecodeError:
+-                failures_7d += 1  # 파싱 불가 라인도 신호로 센다
+-
+-    status = "operational"
+-    if check_updated and act_updated:
+-        lag_days = (check_updated - act_updated).days
+-        if lag_days > lag_warn:
+-            status = "degraded"
+-
+-    return {
+-        "check": {"unresolved_items": unresolved, "failures_7d": failures_7d,
+-                  "updated": iso(check_updated) if check_updated else None},
+-        "act": {"lessons_count": lessons_count,
+-                "updated": iso(act_updated) if act_updated else None},
+-        "status": status,
+-    }
+-
+-
+ # --- review (L1 헤드라인) ---
+ 
+ def collect_review(cfg):
+@@ -876,9 +745,6 @@ def build_snapshot(cfg, collect_crons_fn=None):
+         ("backlogs", lambda: collect_backlogs(cfg)),
+         ("knowledge_source", lambda: collect_knowledge_source(cfg)),
+         ("output_counts", lambda: collect_output_counts(cfg, now=started)),
+-        ("layer_checks", lambda: collect_layer_checks(cfg["pdca"]["layer_check"])),
+-        ("pdca", lambda: collect_pdca(cfg)),
+-        ("effectiveness", lambda: collect_effectiveness(cfg["effectiveness"])),
+         ("review", lambda: collect_review(cfg)),
+         ("notion", lambda: collect_notion(cfg)),
+         ("work_counts", lambda: collect_work_counts(cfg, payload.get("notion"))),
+@@ -954,7 +820,6 @@ def collect_agent_roster(run=run_cmd):
+     return json.loads(out)
+ 
+ 
+-LAYER_KEYS = ("direction_fit", "next_action_exists", "choice_accuracy", "artifact_matches_request")
+ STATUS_RANK_RAW = {"none": 0, "planned": 0, "operational": 0, "maintenance": 1, "degraded": 2, "down": 3}
+ 
+ 
+@@ -965,77 +830,21 @@ def worst_status(statuses):
+     return max(statuses, key=lambda s: STATUS_RANK_RAW.get(s, 0))
+ 
+ 
+-def layer_check_status(rows):
+-    """CMS system-panel의 L1 판정 로직과 동일하게 유지한다."""
+-    if not rows:
+-        return "none"
+-    latest = rows[-1]
+-    try:
+-        age_days = (now_utc().date() - dt.date.fromisoformat(str(latest.get("date", ""))[:10])).days
+-    except ValueError:
+-        return "down"
+-    if age_days > 2:
+-        return "down"
+-    if all(latest.get(k) is None for k in LAYER_KEYS):
+-        return "none"  # 판정 보류 라인 (블록 답 없음) — 실패가 아니라 판정 없음
+-    fails = sum(1 for k in LAYER_KEYS if latest.get(k) is not True)
+-    if fails >= 2:
+-        return "down"
+-    return "degraded" if fails == 1 else "operational"
+-
+-
+ def _to_public_state(status):
+     if status == "none":
+         return "none"
+     return PUBLIC_STATE.get(status, "warn")
+ 
+ 
+-LAYER_KEY_LABELS = {"direction_fit": "방향", "next_action_exists": "다음 액션",
+-                    "choice_accuracy": "선택", "artifact_matches_request": "요청 부합"}
+-
+-
+-def _l1_reason(rows):
+-    if not rows:
+-        return "L1 판정 원장이 비어 있습니다 — 4지표 기록 없음"
+-    latest = rows[-1]
+-    try:
+-        age_days = (now_utc().date() - dt.date.fromisoformat(str(latest.get("date", ""))[:10])).days
+-    except ValueError:
+-        return "최근 판정의 날짜를 읽지 못했습니다"
+-    if age_days > 2:
+-        return f"마지막 판정이 {age_days}일 전 — 이틀 넘게 갱신 없음"
+-    if all(latest.get(k) is None for k in LAYER_KEYS):
+-        return latest.get("note") or "판정 보류 — 블록 답 없음"
+-    failed = [LAYER_KEY_LABELS[k] for k in LAYER_KEYS if latest.get(k) is not True]
+-    if failed:
+-        return "4지표 중 실패: " + ", ".join(failed)
+-    return None
+-
+-
+ def _l1_status_and_reason(snapshot):
+-    """L1은 데일리 리뷰 누락을 주 신호로 판정한다. 4지표는 별도 원장으로 남긴다."""
+-    layer_rows = snapshot.get("layer_checks") or []
+-    layer_status = layer_check_status(layer_rows)
++    """L1은 데일리 리뷰 상태만으로 판정한다."""
+     review = snapshot.get("review") or {}
+-    review_status = review.get("status")
+-
+-    status = review_status or layer_status
+-
+-    reasons = []
+-    if review_status in ("degraded", "down"):
+-        reason = review.get("reason") or "데일리 리뷰 상태를 확인해야 합니다"
+-        latest = review.get("latest")
+-        reasons.append(f"{reason} · 최신 리뷰 {latest}" if latest else reason)
+-    layer_reason = _l1_reason(layer_rows)
+-    # 오래된 layer-check 날짜는 사용자가 요청한 데일리 리뷰 경고와 혼동되므로
+-    # L1 공개 근거에서는 숨긴다. 실제 4지표 실패·보류 사유는 유지한다.
+-    if (not review_status and layer_status in ("degraded", "down") and layer_reason
+-            and not layer_reason.startswith("마지막 판정이 ")):
+-        reasons.append(layer_reason)
+-    elif not review_status and not reasons and layer_status == "none" and layer_reason:
+-        reasons.append(layer_reason)
+-
+-    return status, "\n".join(dict.fromkeys(reasons)) or None
++    status = review.get("status") or "none"
++    if status not in ("degraded", "down"):
++        return status, None
++    reason = review.get("reason") or "데일리 리뷰 상태를 확인해야 합니다"
++    latest = review.get("latest")
++    return status, f"{reason} · 최신 리뷰 {latest}" if latest else reason
+ 
+ 
+ WATCHER_PATTERNS = (
+@@ -1077,7 +886,7 @@ def _l2_detail_reason(crons):
+     return "\n".join(lines)
+ 
+ 
+-def _l3_reason(pdca, intents=None, workflow=None):
++def _l3_reason(intents=None, workflow=None):
+     intents = intents or {}
+     workflow = workflow or {}
+     flow_parts = []
+@@ -1153,11 +962,10 @@ def _l4_github(github):
+ 
+ 
+ def public_system(snapshot):
+-    """4레이어 롤업 + PDCA/백로그/인텐트 카운트 — 판정·숫자·판정 근거(reason)만, 내용은 비공개."""
++    """4레이어 롤업 + 백로그/인텐트 카운트 — 판정·숫자·판정 근거(reason)만, 내용은 비공개."""
+     crons = snapshot.get("crons") or []
+     backlogs = snapshot.get("backlogs") or []
+     github = (snapshot.get("evidence") or snapshot.get("monitoring") or {}).get("github") or []
+-    pdca = snapshot.get("pdca") or {}
+     intents = (snapshot.get("intents") or {}).get("counts") or {}
+     review = snapshot.get("review") or {}
+     review_days = review.get("days_since_latest")
+@@ -1179,7 +987,7 @@ def public_system(snapshot):
+     l2_reason = _l2_reason(crons)
+     l2_detail_reason = _l2_detail_reason(crons)
+     workflow = snapshot.get("workflow") or {}
+-    # L3는 이제 PDCA 원장이 아니라 역할 로그의 상태만 판정 근거로 사용한다.
++    # L3는 역할 로그의 상태만 판정 근거로 사용한다.
+     l3_status = workflow.get("status") or "none"
+     l4_status, l4_detail, l4_meta = _l4_github(github)
+     # 목록은 한 줄 요약, 상세 모달은 저장소별 줄바꿈 원문을 항상 제공한다.
+@@ -1193,7 +1001,7 @@ def public_system(snapshot):
+         ("l2", "Execution", l2_status, l2_reason or l2_detail_reason,
+          f"와처 {len(watcher_jobs)}개 · 실행 {len(crons) - len(watcher_jobs)}개",
+          f"크론 {len(crons)}개"),
+-        ("l3", "Flow", l3_status, _l3_reason(pdca, intents, workflow),
++        ("l3", "Flow", l3_status, _l3_reason(intents, workflow),
+          l3_detail, l3_meta),
+         ("l4", "Evidence", l4_status, l4_reason,
+          l4_detail or "핵심 저장소의 최근 GitHub 푸시 시각", l4_meta),
+@@ -1201,11 +1009,6 @@ def public_system(snapshot):
+     return {
+         "layers": [{"key": k, "name": n, "state": _to_public_state(s), "detail": d, "meta": m,
+                     **({"reason": r} if r else {})} for k, n, s, r, d, m in layers],
+-        "pdca": {
+-            "checkUnresolved": (pdca.get("check") or {}).get("unresolved_items"),
+-            "checkFailures7d": (pdca.get("check") or {}).get("failures_7d"),
+-            "actRules": (pdca.get("act") or {}).get("lessons_count"),
+-        },
+         "backlogs": [{"name": b.get("name"), "count": b.get("count"), "warnAt": b.get("warn_at"),
+                       "state": _to_public_state(b.get("status"))} for b in backlogs],
+         "knowledgeSource": {key: value for key, value in
+diff --git a/collector/effectiveness.py b/collector/effectiveness.py
+deleted file mode 100644
+index e14b907..0000000
+--- a/collector/effectiveness.py
++++ /dev/null
+@@ -1,116 +0,0 @@
+-"""E2(실패 재발)·E4(산출물 참조) 결정적 판정.
+-
+-밤 점검 크론이 호출해 stdout JSON을 받고, E1/E3(LLM 판정)과 합쳐
+-effectiveness.jsonl에 하루 1줄 append한다. 이 스크립트는 원장에 쓰지 않는다.
+-"""
+-import argparse
+-import datetime as dt
+-import fnmatch
+-import json
+-import subprocess
+-from pathlib import Path
+-
+-import yaml
+-
+-BASE = Path(__file__).resolve().parent
+-KST = dt.timezone(dt.timedelta(hours=9))
+-
+-RECURRENCE_WINDOW_DAYS = 30
+-MATURITY_DAYS = 30
+-GENERIC_BASENAMES = {"README.md", "index.md", "index.html", "SKILL.md"}
+-
+-
+-def _read_jsonl(path):
+-    p = Path(path)
+-    if not p.exists():
+-        return []
+-    rows = []
+-    for line in p.read_text().splitlines():
+-        line = line.strip()
+-        if not line:
+-            continue
+-        try:
+-            rows.append(json.loads(line))
+-        except json.JSONDecodeError:
+-            continue
+-    return rows
+-
+-
+-def _row_date(row):
+-    return str(row.get("date") or row.get("created_at") or row.get("ts") or "")[:10]
+-
+-
+-def judge_e2(failures_path, date):
+-    """date에 기록된 cause 중 직전 30일 창에 이미 있던 것이 재발이다."""
+-    rows = [r for r in _read_jsonl(failures_path) if r.get("cause")]
+-    day = dt.date.fromisoformat(date)
+-    window_start = (day - dt.timedelta(days=RECURRENCE_WINDOW_DAYS)).isoformat()
+-    prior = {r["cause"] for r in rows if window_start <= _row_date(r) < date}
+-    todays = [r["cause"] for r in rows if _row_date(r) == date]
+-    recurred = sorted({c for c in todays if c in prior})
+-    return {"logged": len(todays), "recurred": len(recurred), "recurred_causes": recurred}
+-
+-
+-def _git(repo, *args):
+-    res = subprocess.run(["git", "-C", str(repo), *args],
+-                         capture_output=True, text=True, timeout=120)
+-    return res.stdout if res.returncode == 0 else ""
+-
+-
+-def _files_created_on(repo, date, globs):
+-    out = _git(repo, "log", "--diff-filter=A", f"--since={date} 00:00 +0900",
+-               f"--until={date} 23:59 +0900", "--name-only", "--format=")
+-    files = set()
+-    for line in out.splitlines():
+-        line = line.strip()
+-        if line and any(fnmatch.fnmatch(Path(line).name, g) for g in globs):
+-            files.add(line)
+-    return sorted(files)
+-
+-
+-def _is_referenced(repo, rel, since_date):
+-    if _git(repo, "log", "--oneline", f"--since={since_date} 00:00 +0900", "--", rel).strip():
+-        return True  # 후속 커밋이 이 파일을 다시 만졌다
+-    name = Path(rel).name
+-    if name in GENERIC_BASENAMES:
+-        return False  # 흔한 이름은 grep 참조를 신뢰하지 않는다
+-    hits = [h for h in _git(repo, "grep", "-l", "-F", name).splitlines() if h and h != rel]
+-    return bool(hits)
+-
+-
+-def judge_e4(repos, date, globs):
+-    """생성 후 30일이 지난 산출물의 참조 여부. 삭제된 파일은 분모에서 뺀다."""
+-    day = dt.date.fromisoformat(date)
+-    created = (day - dt.timedelta(days=MATURITY_DAYS)).isoformat()
+-    next_day = (day - dt.timedelta(days=MATURITY_DAYS - 1)).isoformat()
+-    matured = referenced = 0
+-    dead = []
+-    for repo in repos:
+-        repo = Path(repo)
+-        for rel in _files_created_on(repo, created, globs):
+-            if not (repo / rel).exists():
+-                continue
+-            matured += 1
+-            if _is_referenced(repo, rel, next_day):
+-                referenced += 1
+-            else:
+-                dead.append(f"{repo.name}/{rel}")
+-    return {"matured": matured, "referenced": referenced, "dead": dead}
+-
+-
+-def main(argv=None):
+-    ap = argparse.ArgumentParser()
+-    ap.add_argument("--date", default=dt.datetime.now(KST).date().isoformat())
+-    ap.add_argument("--config", default=str(BASE / "manifest.yaml"))
+-    args = ap.parse_args(argv)
+-    cfg = yaml.safe_load(Path(args.config).read_text())["effectiveness"]
+-    result = {
+-        "date": args.date,
+-        "e2": judge_e2(cfg["failures"], args.date),
+-        "e4": judge_e4(cfg["artifact_repos"], args.date, cfg["artifact_globs"]),
+-    }
+-    print(json.dumps(result, ensure_ascii=False))
+-
+-
+-if __name__ == "__main__":
+-    main()
+diff --git a/collector/manifest.yaml b/collector/manifest.yaml
+index ee9e154..e97a194 100644
+--- a/collector/manifest.yaml
++++ b/collector/manifest.yaml
+@@ -33,23 +33,6 @@ knowledge_source:
+ 
+ # Infinity intents/workflow/role watchers retired 2026-12-14 (tasks moved to Linear).
+ 
+-pdca:
+-  layer_check: /home/ubuntu/.openclaw/workspace/system/data/quality-gates/layer-check.jsonl
+-  failures: /home/ubuntu/.openclaw/workspace/system/data/quality-gates/failures.jsonl
+-  evaluation_notes: /home/ubuntu/workspace/knowledge-lab/source/openclaw-system/docs/knowledge/EVALUATION_NOTES.md
+-  operating_lessons: /home/ubuntu/workspace/knowledge-lab/source/openclaw-system/docs/knowledge/OPERATING_LESSONS.md
+-  act_lag_warn_days: 14   # Check 갱신 대비 Act(운영 교훈) 갱신이 이 일수 이상 뒤처지면 degraded
+-
+-effectiveness:
+-  ledger: /home/ubuntu/.openclaw/workspace/system/data/quality-gates/effectiveness.jsonl
+-  decisions: /home/ubuntu/.openclaw/workspace/system/data/quality-gates/decisions.jsonl
+-  failures: /home/ubuntu/.openclaw/workspace/system/data/quality-gates/failures.jsonl
+-  artifact_repos:          # E4 산출물 스캔 대상 git 레포
+-    - /home/ubuntu/.openclaw/workspace
+-    - /home/ubuntu/workspace/knowledge-lab
+-  artifact_globs: ["*.md", "*.html"]
+-  stale_after_days: 2      # 원장 최신 줄이 이보다 오래되면 기록이 죽은 것
+-
+ review:
+   path: system/data/daily-reviews
+ 
+diff --git a/collector/tests/test_collector.py b/collector/tests/test_collector.py
+index 820aff5..5769c4c 100644
+--- a/collector/tests/test_collector.py
++++ b/collector/tests/test_collector.py
+@@ -336,40 +336,6 @@ class TestBacklogs(unittest.TestCase):
+             self.assertEqual(out[0]["status"], "operational")
+ 
+ 
+-class TestLayerChecks(unittest.TestCase):
+-    def test_tail_and_skip_bad_lines(self):
+-        with tempfile.TemporaryDirectory() as tmp:
+-            p = Path(tmp) / "layer-check.jsonl"
+-            lines = [json.dumps({"date": f"2026-07-{i:02d}", "direction_fit": True}) for i in range(1, 11)]
+-            lines.insert(3, "not-json")
+-            p.write_text("\n".join(lines))
+-            out = collector.collect_layer_checks(str(p), days=7)
+-            self.assertEqual(len(out), 7)
+-            self.assertEqual(out[-1]["date"], "2026-07-10")
+-
+-    def test_missing_file(self):
+-        self.assertEqual(collector.collect_layer_checks("/nonexistent/x.jsonl"), [])
+-
+-
+-class TestPdca(unittest.TestCase):
+-    def test_counts(self):
+-        with tempfile.TemporaryDirectory() as tmp:
+-            ev = Path(tmp) / "EVALUATION_NOTES.md"
+-            ev.write_text("# E\n\n## 미해결 감시 항목\n\n| 항목 | 판단 |\n|---|---|\n| a | b |\n| c | d |\n")
+-            le = Path(tmp) / "OPERATING_LESSONS.md"
+-            le.write_text("# L\n\n## 현재 규칙\n- one\n- two\n- three\n")
+-            fa = Path(tmp) / "failures.jsonl"
+-            fa.write_text("")
+-            cfg = {"pdca": {"evaluation_notes": str(ev), "operating_lessons": str(le),
+-                            "failures": str(fa), "layer_check": "/nonexistent",
+-                            "act_lag_warn_days": 14}}
+-            out = collector.collect_pdca(cfg)
+-            self.assertEqual(out["check"]["unresolved_items"], 2)
+-            self.assertEqual(out["act"]["lessons_count"], 3)
+-            self.assertEqual(out["check"]["failures_7d"], 0)
+-            self.assertIn(out["status"], ("operational", "degraded"))
+-
+-
+ class TestReview(unittest.TestCase):
+     def test_headline_extraction(self):
+         with tempfile.TemporaryDirectory() as tmp:
+@@ -425,90 +391,17 @@ class TestBuildSnapshot(unittest.TestCase):
+         with tempfile.TemporaryDirectory() as tmp:
+             cfg = {"workspace_root": tmp, "freshness": [], "backlogs": [],
+                    "intents": {"path": "/nonexistent/INTENTS.md"},
+-                   "pdca": {"evaluation_notes": "/nonexistent", "operating_lessons": "/nonexistent",
+-                            "failures": "/nonexistent", "layer_check": "/nonexistent",
+-                            "act_lag_warn_days": 14},
+                    "review": {"path": "nowhere"}, "links": []}
+             snap = collector.build_snapshot(cfg, collect_crons_fn=lambda: (_ for _ in ()).throw(RuntimeError("cli down")))
+             self.assertIsNone(snap["crons"])
+             self.assertIsNone(snap["intents"])
+             self.assertEqual(snap["freshness"], [])
++            for retired in ("layer_checks", "pdca", "effectiveness"):
++                self.assertNotIn(retired, snap)
+             self.assertTrue(any(e.startswith("crons:") for e in snap["errors"]))
+             self.assertTrue(any(e.startswith("intents:") for e in snap["errors"]))
+ 
+ 
+-class TestEffectiveness(unittest.TestCase):
+-    def _write(self, d, name, rows):
+-        p = Path(d) / name
+-        p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+-        return p
+-
+-    def test_rolling_windows_and_pending(self):
+-        import datetime as dt
+-        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
+-        d1 = today.isoformat()
+-        d10 = (today - dt.timedelta(days=10)).isoformat()
+-        with tempfile.TemporaryDirectory() as d:
+-            ledger = self._write(d, "effectiveness.jsonl", [
+-                {"date": d10, "e1": {"adjustments": 1, "reflected": 0},
+-                 "e2": {"logged": 2, "recurred": 1}, "e3": {"judged": 1, "survived": 1},
+-                 "e4": {"matured": 3, "referenced": 1}, "note": ""},
+-                {"date": d1, "e1": {"adjustments": 1, "reflected": 1},
+-                 "e2": {"logged": 0, "recurred": 0}, "e3": {"judged": 0, "survived": 0},
+-                 "e4": {"matured": 0, "referenced": 0}, "note": ""},
+-            ])
+-            decisions = self._write(d, "decisions.jsonl", [
+-                {"date": d10, "id": "dec-a", "decision": "A안", "project": "p", "source": "s"},
+-                {"date": d10, "id": "dec-b", "decision": "B안", "project": "p", "source": "s"},
+-                {"judged_at": d1, "id": "dec-a", "verdict": "survived", "reason": "유지"},
+-            ])
+-            cfg = {"ledger": str(ledger), "decisions": str(decisions), "stale_after_days": 2}
+-            out = collector.collect_effectiveness(cfg)
+-            self.assertEqual(out["ledger_status"], "operational")
+-            self.assertEqual(out["e1"], {"window_days": 7, "num": 1, "den": 1})   # d10은 7일 창 밖
+-            self.assertEqual(out["e2"], {"window_days": 30, "num": 1, "den": 2})
+-            self.assertEqual(out["e3"], {"window_days": 30, "num": 1, "den": 1})
+-            self.assertEqual(out["e4"], {"window_days": 30, "num": 1, "den": 3})
+-            self.assertEqual(out["decisions_pending"], 1)  # dec-b만 미회수
+-
+-    def test_legacy_numeric_rows_ignored(self):
+-        # 2026-07-14 스키마 전환 이전 행은 e1/e3가 dict가 아닌 숫자 — 집계에서 제외돼야 한다
+-        import datetime as dt
+-        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
+-        d1 = today.isoformat()
+-        d2 = (today - dt.timedelta(days=1)).isoformat()
+-        with tempfile.TemporaryDirectory() as d:
+-            ledger = self._write(d, "effectiveness.jsonl", [
+-                {"date": d2, "e1": 1, "e2": {"logged": 0, "recurred": 0}, "e3": 0,
+-                 "e4": {"matured": 2, "referenced": 1}, "note": ""},
+-                {"date": d1, "e1": {"adjustments": 1, "reflected": 1},
+-                 "e2": {"logged": 0, "recurred": 0}, "e3": {"judged": 0, "survived": 0},
+-                 "e4": {"matured": 0, "referenced": 0}, "note": ""},
+-            ])
+-            decisions = self._write(d, "decisions.jsonl", [])
+-            cfg = {"ledger": str(ledger), "decisions": str(decisions), "stale_after_days": 2}
+-            out = collector.collect_effectiveness(cfg)
+-            self.assertEqual(out["e1"], {"window_days": 7, "num": 1, "den": 1})
+-            self.assertEqual(out["e3"], {"window_days": 30, "num": 0, "den": 0})
+-            self.assertEqual(out["e4"], {"window_days": 30, "num": 1, "den": 2})
+-
+-    def test_missing_and_stale_ledger(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            cfg = {"ledger": str(Path(d) / "none.jsonl"),
+-                   "decisions": str(Path(d) / "none2.jsonl"), "stale_after_days": 2}
+-            out = collector.collect_effectiveness(cfg)
+-            self.assertEqual(out["ledger_status"], "none")
+-            stale = self._write(d, "eff.jsonl", [
+-                {"date": "2026-01-01", "e1": {"adjustments": 0, "reflected": 0},
+-                 "e2": {"logged": 0, "recurred": 0}, "e3": {"judged": 0, "survived": 0},
+-                 "e4": {"matured": 0, "referenced": 0}, "note": ""}])
+-            cfg["ledger"] = str(stale)
+-            out = collector.collect_effectiveness(cfg)
+-            self.assertEqual(out["ledger_status"], "down")
+-
+-
+-
+-
+ class TestPublicPublish(unittest.TestCase):
+     CRON = {"id": "3f0e9a1c-0000-4000-8000-000000000000", "agent_id": "main",
+             "name": "daily dig", "enabled": True, "schedule": "0 8 * * *",
+@@ -553,11 +446,7 @@ class TestPublicPublish(unittest.TestCase):
+             "crons": [dict(self.CRON, status="degraded")],
+             "backlogs": [{"name": "kl", "count": 93, "warn_at": 30, "status": "down"}],
+             "freshness": [{"name": "daily", "age_hours": 5.0, "cadence_hours": 30, "status": "operational"}],
+-            "pdca": {"status": "operational",
+-                     "check": {"unresolved_items": 11, "failures_7d": 0},
+-                     "act": {"lessons_count": 73}},
+             "intents": {"counts": {"inbox": 1, "active": 2, "waiting": 3}},
+-            "layer_checks": [],
+             "monitoring": {"github": [
+                 {"repo": "shdkej/openclaw-backups", "updatedAt": collector.iso(collector.now_utc()), "state": "ok"},
+                 {"repo": "shdkej/infinity", "updatedAt": collector.iso(collector.now_utc()), "state": "ok"},
+@@ -567,7 +456,7 @@ class TestPublicPublish(unittest.TestCase):
+         out = collector.public_system(snapshot)
+         states = {l["key"]: l["state"] for l in out["layers"]}
+         self.assertEqual(states, {"l1": "none", "l2": "warn", "l3": "none", "l4": "ok"})
+-        self.assertEqual(out["pdca"], {"checkUnresolved": 11, "checkFailures7d": 0, "actRules": 73})
++        self.assertNotIn("pdca", out)
+         self.assertEqual(out["backlogs"][0]["state"], "bad")
+         self.assertEqual(out["intents"], {"inbox": 1, "active": 2, "waiting": 3})
+ 
+@@ -590,12 +479,10 @@ class TestPublicPublish(unittest.TestCase):
+         self.assertIn("실행\nStatus dashboard collector", l2["reason"])
+         self.assertNotIn("백로그", l2["reason"])
+ 
+-    def test_l3_shows_current_handoff_and_pdca_bottleneck(self):
++    def test_l3_shows_current_handoff(self):
+         snapshot = {
+             "crons": [], "backlogs": [], "freshness": [],
+-            "pdca": {"status": "degraded", "check": {"updated": "2026-10-16T00:00:00Z"},
+-                     "act": {"updated": "2026-09-11T00:00:00Z"}},
+-            "intents": {"counts": {"waiting": 0}}, "layer_checks": [],
++            "intents": {"counts": {"waiting": 0}},
+             "workflow": {"required_roles": ["planner", "developer", "marketer", "operator"],
+                          "covered_roles": ["planner", "developer", "marketer", "operator"],
+                          "active_intents": 0, "latest_at": collector.iso(collector.now_utc())},
+@@ -609,11 +496,7 @@ class TestPublicPublish(unittest.TestCase):
+             "crons": [dict(self.CRON, status="down"), dict(self.CRON, status="degraded")],
+             "backlogs": [{"name": "kl", "count": 93, "warn_at": 30, "status": "down"}],
+             "freshness": [{"name": "daily", "age_hours": 55.0, "cadence_hours": 24, "status": "down"}],
+-            "pdca": {"status": "degraded",
+-                     "check": {"unresolved_items": 1, "failures_7d": 0, "updated": "2026-07-10T00:00:00Z"},
+-                     "act": {"lessons_count": 1, "updated": "2026-06-20T00:00:00Z"}},
+             "intents": {"counts": {}},
+-            "layer_checks": [],
+             "monitoring": {"github": [
+                 {"repo": "shdkej/openclaw-backups", "updatedAt": "2026-10-11T03:30:05Z", "state": "ok"},
+                 {"repo": "shdkej/infinity", "updatedAt": "2026-10-16T03:00:07Z", "state": "ok"},
+@@ -622,7 +505,7 @@ class TestPublicPublish(unittest.TestCase):
+         }
+         out = collector.public_system(snapshot)
+         reasons = {l["key"]: l.get("reason") for l in out["layers"]}
+-        self.assertIn("판정 원장이 비어", reasons["l1"])
++        self.assertIsNone(reasons["l1"])
+         self.assertIn("크론 1개 연속 3회 이상 실패", reasons["l2"])
+         self.assertIn("크론 1개 최근 실행 오류", reasons["l2"])
+         self.assertNotIn("백로그", reasons["l2"])
+@@ -637,15 +520,13 @@ class TestPublicPublish(unittest.TestCase):
+         self.assertIn("7일 이상 업데이트 없음", detail)
+         self.assertEqual(meta, "GitHub 1개 저장소")
+ 
+-    def test_l1_hides_stale_layer_check_age_when_review_is_missing(self):
++    def test_l1_has_no_reason_when_review_is_current(self):
+         snapshot = {
+             "crons": [], "backlogs": [], "freshness": [
+                 {"name": "daily", "age_hours": 55.0, "cadence_hours": 24, "status": "down"},
+                 {"name": "weekly", "age_hours": 200.0, "cadence_hours": 192, "status": "degraded"},
+             ],
+-            "pdca": {"status": "operational", "check": {}, "act": {}},
+             "intents": {"counts": {}},
+-            "layer_checks": [{"date": "2026-08-23", "note": "블록 답 없음 — 판정 보류"}],
+             "review": {"latest": "2026-10-16", "status": "operational", "days_since_latest": 1, "reason": None},
+             "monitoring": {"github": [
+                 {"repo": "shdkej/openclaw-backups", "updatedAt": "2026-10-11T03:30:05Z", "state": "ok"},
+@@ -660,8 +541,7 @@ class TestPublicPublish(unittest.TestCase):
+     def test_daily_review_status_drives_l1(self):
+         snapshot = {
+             "crons": [], "backlogs": [], "freshness": [],
+-            "pdca": {"status": "operational", "check": {}, "act": {}},
+-            "intents": {"counts": {}}, "layer_checks": [],
++            "intents": {"counts": {}},
+             "review": {
+                 "latest": "2026-10-15", "status": "degraded",
+                 "days_since_latest": 2, "days_missing": 1, "reason": "1일째 데일리 리뷰 없음",
+@@ -673,32 +553,12 @@ class TestPublicPublish(unittest.TestCase):
+         self.assertEqual(l1["detail"], "데일리 리뷰 1일째 없음")
+         self.assertIn("1일째 데일리 리뷰 없음", l1["reason"])
+ 
+-    def test_daily_review_status_ignores_stale_layer_failure(self):
+-        snapshot = {
+-            "crons": [], "backlogs": [], "freshness": [],
+-            "pdca": {"status": "operational", "check": {}, "act": {}},
+-            "intents": {"counts": {}},
+-            "layer_checks": [{"date": "2026-10-16", "direction_fit": False,
+-                              "next_action_exists": True, "choice_accuracy": True,
+-                              "artifact_matches_request": True}],
+-            "review": {"latest": "2026-10-16", "status": "operational"},
+-        }
+-        out = collector.public_system(snapshot)
+-        l1 = next(layer for layer in out["layers"] if layer["key"] == "l1")
+-        self.assertEqual(l1["state"], "ok")
+-        self.assertNotIn("reason", l1)
+-
+     def test_system_reasons_absent_when_ok(self):
+-        import datetime as dt
+-        today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+         snapshot = {
+             "crons": [dict(self.CRON)],
+             "backlogs": [{"name": "kl", "count": 3, "warn_at": 30, "status": "operational"}],
+             "freshness": [{"name": "daily", "age_hours": 5.0, "cadence_hours": 30, "status": "operational"}],
+-            "pdca": {"status": "operational", "check": {}, "act": {}},
+             "intents": {"counts": {}},
+-            "layer_checks": [{"date": today, "direction_fit": True, "next_action_exists": True,
+-                              "choice_accuracy": True, "artifact_matches_request": True}],
+             "monitoring": {"github": [
+                 {"repo": "shdkej/openclaw-backups", "updatedAt": "2026-10-11T03:30:05Z", "state": "ok"},
+                 {"repo": "shdkej/infinity", "updatedAt": "2026-10-16T03:00:07Z", "state": "ok"},
+@@ -714,21 +574,6 @@ class TestPublicPublish(unittest.TestCase):
+             else:
+                 self.assertNotIn("reason", layer, layer["key"])
+ 
+-    def test_layer_check_status(self):
+-        import datetime as dt
+-        today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+-        ok_row = {"date": today, "direction_fit": True, "next_action_exists": True,
+-                  "choice_accuracy": True, "artifact_matches_request": True}
+-        self.assertEqual(collector.layer_check_status([]), "none")
+-        self.assertEqual(collector.layer_check_status([ok_row]), "operational")
+-        self.assertEqual(collector.layer_check_status([dict(ok_row, choice_accuracy=False)]), "degraded")
+-        self.assertEqual(collector.layer_check_status([dict(ok_row, choice_accuracy=False,
+-                                                            direction_fit=False)]), "down")
+-        self.assertEqual(collector.layer_check_status([dict(ok_row, date="2026-01-01")]), "down")
+-        deferred = {"date": today, "note": "블록 답 없음 — 판정 보류"}
+-        self.assertEqual(collector.layer_check_status([deferred]), "none")
+-        self.assertEqual(collector._l1_reason([deferred]), "블록 답 없음 — 판정 보류")
+-
+     def test_publish_noop_without_config(self):
+         self.assertIsNone(collector.publish_public({}, {"crons": [self.CRON]}, roster=self.ROSTER))
+ 
+diff --git a/collector/tests/test_effectiveness.py b/collector/tests/test_effectiveness.py
+deleted file mode 100644
+index 855a696..0000000
+--- a/collector/tests/test_effectiveness.py
++++ /dev/null
+@@ -1,117 +0,0 @@
+-import json
+-import os
+-import subprocess
+-import tempfile
+-import unittest
+-from pathlib import Path
+-
+-import effectiveness
+-
+-
+-def write_jsonl(path, rows):
+-    Path(path).write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n")
+-
+-
+-def git(repo, *args, date=None):
+-    env = dict(os.environ)
+-    if date:
+-        env["GIT_AUTHOR_DATE"] = f"{date}T12:00:00+09:00"
+-        env["GIT_COMMITTER_DATE"] = f"{date}T12:00:00+09:00"
+-    subprocess.run(["git", "-C", str(repo), *args], check=True, env=env,
+-                   capture_output=True)
+-
+-
+-def make_repo(root):
+-    git(root, "init", "-q")
+-    git(root, "config", "user.email", "t@t")
+-    git(root, "config", "user.name", "t")
+-    return root
+-
+-
+-class TestJudgeE2(unittest.TestCase):
+-    def test_recurrence_within_window(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            p = Path(d) / "failures.jsonl"
+-            write_jsonl(p, [
+-                {"date": "2026-06-20", "cause": "unit-mismatch", "task": "a"},
+-                {"date": "2026-07-05", "cause": "unit-mismatch", "task": "b"},
+-                {"date": "2026-07-05", "cause": "new-cause", "task": "c"},
+-            ])
+-            out = effectiveness.judge_e2(p, "2026-07-05")
+-            self.assertEqual(out["logged"], 2)
+-            self.assertEqual(out["recurred"], 1)
+-            self.assertEqual(out["recurred_causes"], ["unit-mismatch"])
+-
+-    def test_no_cause_lines_ignored_and_missing_file(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            p = Path(d) / "failures.jsonl"
+-            write_jsonl(p, [{"date": "2026-07-05", "task": "no-cause"}])
+-            out = effectiveness.judge_e2(p, "2026-07-05")
+-            self.assertEqual(out["logged"], 0)
+-            missing = effectiveness.judge_e2(Path(d) / "nope.jsonl", "2026-07-05")
+-            self.assertEqual(missing, {"logged": 0, "recurred": 0, "recurred_causes": []})
+-
+-    def test_outside_window_not_recurrence(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            p = Path(d) / "failures.jsonl"
+-            write_jsonl(p, [
+-                {"date": "2026-05-01", "cause": "old-cause", "task": "a"},
+-                {"date": "2026-07-05", "cause": "old-cause", "task": "b"},
+-            ])
+-            out = effectiveness.judge_e2(p, "2026-07-05")
+-            self.assertEqual(out["recurred"], 0)
+-
+-
+-class TestJudgeE4(unittest.TestCase):
+-    def test_referenced_by_grep_and_followup_commit(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            repo = make_repo(Path(d))
+-            # 30일 전(2026-06-05) 생성된 산출물 3개
+-            (repo / "cited.md").write_text("본문")
+-            (repo / "touched.md").write_text("본문")
+-            (repo / "dead.md").write_text("본문")
+-            git(repo, "add", ".")
+-            git(repo, "commit", "-qm", "add", date="2026-06-05")
+-            # cited.md는 다른 파일이 인용, touched.md는 후속 커밋
+-            (repo / "later.md").write_text("근거는 cited.md 참조")
+-            git(repo, "add", "later.md")
+-            git(repo, "commit", "-qm", "cite", date="2026-06-20")
+-            (repo / "touched.md").write_text("수정")
+-            git(repo, "add", "touched.md")
+-            git(repo, "commit", "-qm", "touch", date="2026-06-21")
+-            out = effectiveness.judge_e4([repo], "2026-07-05", ["*.md"])
+-            self.assertEqual(out["matured"], 3)
+-            self.assertEqual(out["referenced"], 2)
+-            self.assertEqual(len(out["dead"]), 1)
+-            self.assertTrue(out["dead"][0].endswith("dead.md"))
+-
+-    def test_generic_basename_needs_commit_evidence(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            repo = make_repo(Path(d))
+-            (repo / "README.md").write_text("문서")
+-            git(repo, "add", ".")
+-            git(repo, "commit", "-qm", "add", date="2026-06-05")
+-            (repo / "other.md").write_text("README.md 언급")  # grep은 무시돼야 함
+-            git(repo, "add", "other.md")
+-            git(repo, "commit", "-qm", "o", date="2026-06-20")
+-            out = effectiveness.judge_e4([repo], "2026-07-05", ["*.md"])
+-            # 06-05 생성분은 README.md뿐 (other.md는 06-20 생성이라 미성숙)
+-            self.assertEqual(out["matured"], 1)
+-            # grep 인용은 흔한 이름이라 무시, 후속 커밋도 없으므로 dead
+-            self.assertEqual(out["referenced"], 0)
+-            self.assertTrue(out["dead"][0].endswith("README.md"))
+-
+-    def test_deleted_file_excluded(self):
+-        with tempfile.TemporaryDirectory() as d:
+-            repo = make_repo(Path(d))
+-            (repo / "gone.md").write_text("x")
+-            git(repo, "add", ".")
+-            git(repo, "commit", "-qm", "add", date="2026-06-05")
+-            git(repo, "rm", "-q", "gone.md")
+-            git(repo, "commit", "-qm", "rm", date="2026-06-10")
+-            out = effectiveness.judge_e4([repo], "2026-07-05", ["*.md"])
+-            self.assertEqual(out["matured"], 0)
+-
+-
+-if __name__ == "__main__":
+-    unittest.main()

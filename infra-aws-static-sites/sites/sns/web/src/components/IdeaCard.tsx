@@ -4,6 +4,8 @@ import {
   Bookmark,
   Bot,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clapperboard,
   Clock,
   Copy,
@@ -67,6 +69,7 @@ export const IdeaCard = React.memo(function IdeaCard({
   onFilterSource,
 }: IdeaCardProps) {
   const [memoOpen, setMemoOpen] = React.useState(false);
+  const [detailOpen, setDetailOpen] = React.useState(false);
   const [memoDraft, setMemoDraft] = React.useState(item.memo || "");
 
   React.useEffect(() => {
@@ -86,6 +89,8 @@ export const IdeaCard = React.memo(function IdeaCard({
   const isYouTube = item.platform === "youtube";
   const isAgent = item.source_origin === "에이전트";
   const clef = item.clef;
+  // 모바일은 제목·요약·판별만 먼저 보이고 나머지는 펼쳐서 본다
+  const detailCls = detailOpen ? "" : "max-md:hidden";
 
   return (
     <article
@@ -106,7 +111,7 @@ export const IdeaCard = React.memo(function IdeaCard({
           layout === "focus" && "md:border-b-0 md:border-r"
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 bg-white/90 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 bg-white/90 py-1 pl-3.5 pr-1.5 md:px-3.5 md:py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <span
               className={cn(
@@ -133,7 +138,7 @@ export const IdeaCard = React.memo(function IdeaCard({
             <button
               type="button"
               onClick={() => onInspect(item)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md lg:h-7 lg:w-7 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
               title="크게 보기"
               aria-label="크게 보기"
             >
@@ -143,7 +148,7 @@ export const IdeaCard = React.memo(function IdeaCard({
               href={item.canonical_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md lg:h-7 lg:w-7 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900"
               title="원문 열기"
               aria-label="원문 열기"
             >
@@ -154,12 +159,22 @@ export const IdeaCard = React.memo(function IdeaCard({
 
         <EmbedStage
           item={item}
-          maxHeightClass={layout === "focus" ? "h-[450px]" : "h-[340px]"}
+          maxHeightClass={layout === "focus" ? "h-[340px] md:h-[450px]" : "h-[340px]"}
         />
+        {!isYouTube && item.oembed_ok && (
+          <button
+            type="button"
+            onClick={() => onInspect(item)}
+            className="flex h-11 items-center justify-center gap-1.5 border-t border-zinc-100 bg-white text-xs font-semibold text-zinc-700 md:hidden"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            전체 보기
+          </button>
+        )}
       </div>
 
       {/* Right Pane: 제목 · 내용 · 요약 · 특징 · 카테고리 + Clef + 판별 */}
-      <div className={cn("flex min-w-0 flex-col justify-between", layout === "focus" ? "p-6 gap-5" : "p-5 gap-4")}>
+      <div className={cn("flex min-w-0 flex-col justify-between", layout === "focus" ? "gap-4 p-4 md:gap-5 md:p-6" : "gap-4 p-4 md:p-5")}>
         <div className="space-y-4">
           {/* Top Row: Clef Verdict + Date/Engagement */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -217,7 +232,7 @@ export const IdeaCard = React.memo(function IdeaCard({
               )}
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
               <button
                 type="button"
                 onClick={() => onFilterSource(isAgent ? "에이전트" : "수동저장")}
@@ -270,7 +285,7 @@ export const IdeaCard = React.memo(function IdeaCard({
           </div>
 
           {/* 내용 */}
-          <div className="space-y-1">
+          <div className={cn("space-y-1", detailCls)}>
             <span className="text-[11px] font-medium text-zinc-400">내용</span>
             <p
               className={cn(
@@ -292,7 +307,7 @@ export const IdeaCard = React.memo(function IdeaCard({
 
           {/* Clef Multi-Factor Signals + Reelroom Grounded Evidence */}
           {clef && (clef.originality || clef.effort || clef.best_format || clef.noise || clef.fit_reason || clef.evidence_quote) && (
-            <div className="space-y-2">
+            <div className={cn("space-y-2", detailCls)}>
               {(clef.fit_reason || clef.evidence_quote) && (
                 <div className="space-y-1 rounded-xl border border-zinc-200/70 bg-white px-3.5 py-2.5 text-xs">
                   {clef.fit_reason && (
@@ -376,7 +391,7 @@ export const IdeaCard = React.memo(function IdeaCard({
           )}
 
           {/* 특징 & 카테고리 */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-0.5">
+          <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-0.5", detailCls)}>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-[11px] font-medium text-zinc-400">카테고리</span>
               <button
@@ -408,6 +423,16 @@ export const IdeaCard = React.memo(function IdeaCard({
               )}
             </div>
           </div>
+
+          <button
+            type="button"
+            aria-expanded={detailOpen}
+            onClick={() => setDetailOpen((v) => !v)}
+            className="-my-2 inline-flex h-11 items-center gap-1 text-xs font-medium text-zinc-500 md:hidden"
+          >
+            {detailOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {detailOpen ? "접기" : "내용 · 판정 근거 · 특징"}
+          </button>
 
           {/* Saved Memo Preview or Inline Editor */}
           {(memoOpen || item.memo) && (
@@ -460,9 +485,10 @@ export const IdeaCard = React.memo(function IdeaCard({
 
         {/* Bottom Action Dock: 채택 / 보류 / 패스 + Utilities */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
-          <div className="flex items-center gap-1.5">
+          <div className="grid w-full grid-cols-4 gap-1.5 md:flex md:w-auto md:items-center">
             <Button
               size="sm"
+              className="h-11 lg:h-8"
               disabled={isBusy}
               variant={item.triage_status === "채택" ? "adoptActive" : "adopt"}
               onClick={() =>
@@ -474,6 +500,7 @@ export const IdeaCard = React.memo(function IdeaCard({
             </Button>
             <Button
               size="sm"
+              className="h-11 lg:h-8"
               disabled={isBusy}
               variant={item.triage_status === "보류" ? "holdActive" : "hold"}
               onClick={() =>
@@ -485,6 +512,7 @@ export const IdeaCard = React.memo(function IdeaCard({
             </Button>
             <Button
               size="sm"
+              className="h-11 lg:h-8"
               disabled={isBusy}
               variant={item.triage_status === "패스" ? "passActive" : "pass"}
               onClick={() =>
@@ -496,6 +524,7 @@ export const IdeaCard = React.memo(function IdeaCard({
             </Button>
             <Button
               size="sm"
+              className="h-11 lg:h-8"
               disabled={isBusy}
               variant={item.triage_status === "제외" ? "excludeActive" : "exclude"}
               onClick={() =>
@@ -508,7 +537,7 @@ export const IdeaCard = React.memo(function IdeaCard({
             </Button>
           </div>
 
-          <div role="group" aria-label="용도" className="flex items-center gap-0.5 rounded-lg bg-zinc-100/80 p-0.5">
+          <div role="group" aria-label="용도" className="flex w-full items-center gap-0.5 rounded-lg bg-zinc-100/80 p-0.5 md:w-auto">
             {USE_TAGS.map((tag) => {
               const active = (item.use_tag || "소재") === tag;
               return (
@@ -519,7 +548,7 @@ export const IdeaCard = React.memo(function IdeaCard({
                   aria-pressed={active}
                   onClick={() => !active && onUseTag(item, tag)}
                   className={cn(
-                    "rounded-md px-2 py-1 text-[11px] font-medium transition disabled:opacity-50",
+                    "h-10 flex-1 rounded-md px-2 text-xs font-medium transition disabled:opacity-50 md:flex-none lg:h-auto lg:py-1 lg:text-[11px]",
                     active ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
                   )}
                 >
@@ -534,7 +563,7 @@ export const IdeaCard = React.memo(function IdeaCard({
               variant="ghost"
               size="xs"
               onClick={() => setMemoOpen((v) => !v)}
-              className="text-zinc-500"
+              className="h-10 text-zinc-500 lg:h-7"
             >
               <StickyNote className="h-3.5 w-3.5" />
               메모
@@ -543,13 +572,13 @@ export const IdeaCard = React.memo(function IdeaCard({
               variant="ghost"
               size="xs"
               onClick={() => onCopy(item)}
-              className="text-zinc-500"
+              className="h-10 text-zinc-500 lg:h-7"
             >
               <Copy className="h-3.5 w-3.5" />
               복사
             </Button>
             {(item.triage_status === "채택" || isYouTube) && (
-              <Button variant="ghost" size="xs" asChild className="text-zinc-600 hover:text-zinc-950">
+              <Button variant="ghost" size="xs" asChild className="h-10 text-zinc-600 hover:text-zinc-950 lg:h-7">
                 <a href={reelRoomUrl} target="_blank" rel="noopener noreferrer" title="릴룸에서 대본·영상 제작">
                   <Clapperboard className="h-3.5 w-3.5" />
                   릴룸
@@ -558,7 +587,7 @@ export const IdeaCard = React.memo(function IdeaCard({
               </Button>
             )}
             {item.notion_url && (
-              <Button variant="ghost" size="xs" asChild className="text-zinc-500">
+              <Button variant="ghost" size="xs" asChild className="h-10 text-zinc-500 lg:h-7">
                 <a href={item.notion_url} target="_blank" rel="noopener noreferrer">
                   Notion
                   <ArrowUpRight className="h-3 w-3" />

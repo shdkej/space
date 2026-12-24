@@ -10,17 +10,19 @@ import {
   PanelRight,
   Rows3,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
 import { EmbedStage } from "@/components/EmbedStage";
 import { IdeaCard } from "@/components/IdeaCard";
 import { Sidebar } from "@/components/Sidebar";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { computeAffinityMap } from "@/lib/affinity";
+import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "@/lib/mobile";
 import { cn } from "@/lib/utils";
 import type { ItemsPayload, SnsItem, TriageStatus, UseTag } from "@/types";
 
@@ -143,6 +145,12 @@ export function App() {
   const [syncBusy, setSyncBusy] = React.useState(false);
   const [inspectItem, setInspectItem] = React.useState<SnsItem | null>(null);
   const [toast, setToast] = React.useState("");
+
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const [mobileLimit, setMobileLimit] = React.useState(MOBILE_PAGE_SIZE);
+  React.useEffect(() => setMobileLimit(MOBILE_PAGE_SIZE), [queueTab, sortBy, query, useTag]);
+  useBackToClose(!isDesktop && !!inspectItem, () => setInspectItem(null));
+  useBackToClose(!isDesktop && workspaceMode === "inbox" && mobileSidebarOpen, () => setMobileSidebarOpen(false));
 
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const toastTimerRef = React.useRef<number | undefined>(undefined);
@@ -649,8 +657,8 @@ export function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/85 px-4 backdrop-blur-md lg:px-6">
-        <div className="flex min-w-0 items-center gap-4">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/85 px-3 sm:gap-3 sm:px-4 backdrop-blur-md lg:px-6">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
           <div className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
               <svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -658,7 +666,7 @@ export function App() {
                 <path d="M18 9H28M18 14H28M18 19H25M18 24H23" stroke="#71717A" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             </div>
-            <h1 className="text-[15px] font-semibold tracking-tight text-zinc-950">소재 서랍</h1>
+            <h1 className="sr-only text-[15px] sm:not-sr-only font-semibold tracking-tight text-zinc-950">소재 서랍</h1>
           </div>
 
           {/* Workspace Switcher: 소재함 vs YouTube 100 탐색 */}
@@ -673,7 +681,7 @@ export function App() {
               aria-selected={workspaceMode === "inbox"}
               onClick={() => setWorkspaceMode("inbox")}
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-semibold transition",
+                "h-9 rounded-md px-3 text-xs font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "inbox"
                   ? "bg-white text-zinc-950 shadow-sm"
                   : "text-zinc-500 hover:text-zinc-900"
@@ -687,7 +695,7 @@ export function App() {
               aria-selected={workspaceMode === "youtube"}
               onClick={() => setWorkspaceMode("youtube")}
               className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition",
+                "inline-flex h-9 items-center gap-1 rounded-md px-3 text-xs font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "youtube"
                   ? "bg-white text-zinc-950 shadow-sm"
                   : "text-zinc-500 hover:text-zinc-900"
@@ -752,7 +760,7 @@ export function App() {
                 aria-label="정렬 기준"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "affinity" | "oldest")}
-                className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
+                className="hidden h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none lg:block"
               >
                 <option value="newest">최신 저장순</option>
                 <option value="affinity">추천 · 취향순</option>
@@ -769,7 +777,7 @@ export function App() {
                   type="button"
                   onClick={() => updateLayout("focus")}
                   className={cn(
-                    "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
+                    "inline-flex h-10 items-center gap-1 rounded-md px-3 text-xs lg:h-7 lg:px-2 font-medium transition",
                     layout === "focus" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
                   )}
                   title="집중 보기 (1열 넓게)"
@@ -781,7 +789,7 @@ export function App() {
                   type="button"
                   onClick={() => updateLayout("grid")}
                   className={cn(
-                    "inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition",
+                    "inline-flex h-10 items-center gap-1 rounded-md px-3 text-xs lg:h-7 lg:px-2 font-medium transition",
                     layout === "grid" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
                   )}
                   title="2열 보드"
@@ -801,16 +809,20 @@ export function App() {
                     setSidebarOpen((v) => !v);
                   }
                 }}
-                aria-label="사이드바 토글"
+                aria-label="검색 · 필터 사이드바"
+                className="h-10 lg:h-8"
               >
-                <PanelRight className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">사이드바</span>
+                <SlidersHorizontal className="h-4 w-4 lg:hidden" />
+                <span className="lg:hidden">검색 · 필터</span>
+                <PanelRight className="hidden h-3.5 w-3.5 lg:block" />
+                <span className="hidden lg:inline">사이드바</span>
               </Button>
             </>
           ) : (
             <Button
               variant="outline"
               size="sm"
+              className="h-10 lg:h-8"
               onClick={() => {
                 setPinError("");
                 setPinModalOpen(true);
@@ -825,7 +837,7 @@ export function App() {
 
       {/* Mobile Queue Tabs (Inbox only) */}
       {workspaceMode === "inbox" && (
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-zinc-200/70 bg-white px-4 py-2 lg:hidden">
+        <div className="no-scrollbar sticky top-14 z-20 flex items-center gap-1.5 overflow-x-auto border-b border-zinc-200/70 bg-white px-3 py-1.5 sm:px-4 lg:hidden">
           {QUEUE_TABS.map((tab) => {
             const active = queueTab === tab.id;
             return (
@@ -834,7 +846,7 @@ export function App() {
                 type="button"
                 onClick={() => setQueueTab(tab.id)}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+                  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium",
                   active ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
                 )}
               >
@@ -863,10 +875,10 @@ export function App() {
         />
       ) : (
       <div className="flex min-h-[calc(100vh-3.5rem)] items-start">
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           <div className={cn("mx-auto", layout === "focus" ? "max-w-[960px]" : "max-w-[1440px]")}>
             {/* Sub-header context & active filter chips */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-zinc-900">{queueTab} 소재</span>
@@ -874,10 +886,22 @@ export function App() {
                     {visibleItems.length}건 표시 · 전체 {items.length}건
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500">
+                <p className="hidden text-xs text-zinc-500 lg:block">
                   핵심 주제 <span className="font-medium text-zinc-700">미니멀라이프 · AI · 비즈니스</span> 기준으로 Cloudflare Clef가 적합도와 훅을 분석했습니다.
                 </p>
               </div>
+
+              <select
+                aria-label="정렬 기준"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "affinity" | "oldest")}
+                className="h-10 rounded-lg border border-zinc-200 bg-white px-2 font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none lg:hidden"
+              >
+                <option value="newest">최신 저장순</option>
+                <option value="affinity">추천 · 취향순</option>
+                <option value="clef">Clef 적합도순</option>
+                <option value="oldest">오래된순</option>
+              </select>
 
               {activeChips.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -886,7 +910,7 @@ export function App() {
                       key={ch.key}
                       type="button"
                       onClick={ch.clear}
-                      className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50"
+                      className="inline-flex h-9 items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 lg:h-auto lg:py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-zinc-50"
                     >
                       <span>{ch.label}</span>
                       <X className="h-3 w-3 text-zinc-400" />
@@ -955,7 +979,7 @@ export function App() {
                     : "grid-cols-1 gap-5 md:grid-cols-2"
                 )}
               >
-                {visibleItems.map((item) => (
+                {(isDesktop ? visibleItems : visibleItems.slice(0, mobileLimit)).map((item) => (
                   <IdeaCard
                     key={item.id}
                     item={item}
@@ -977,11 +1001,21 @@ export function App() {
                 ))}
               </div>
             )}
+            {!isDesktop && !loading && !loadError && visibleItems.length > mobileLimit && (
+              <Button
+                variant="outline"
+                className="mt-5 h-12 w-full"
+                onClick={() => setMobileLimit((n) => n + MOBILE_PAGE_SIZE)}
+              >
+                더 보기 ({visibleItems.length - mobileLimit}건 남음)
+              </Button>
+            )}
           </div>
         </main>
 
         {/* Right Sidebar (Desktop collapsible + Mobile drawer) */}
         <Sidebar
+          visibleCount={visibleItems.length}
           desktopOpen={sidebarOpen}
           mobileOpen={mobileSidebarOpen}
           onClose={() => setMobileSidebarOpen(false)}
@@ -1033,16 +1067,17 @@ export function App() {
       {/* Inspect Modal (Full-width Embed + Metadata + Triage) */}
       <Dialog open={!!inspectItem} onOpenChange={(o) => !o && setInspectItem(null)}>
         {inspectItem && (
-          <DialogContent>
-            <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 pr-14">
+          <DialogContent className={MOBILE_SHEET} aria-describedby={undefined}>
+            <DialogTitle className="sr-only">{inspectItem.title}</DialogTitle>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3.5 pr-14 lg:px-5">
               <div className="flex min-w-0 items-center gap-2">
                 <Badge variant={inspectItem.platform === "threads" ? "default" : "rose"}>
                   {inspectItem.platform === "threads" ? "Threads" : inspectItem.platform === "youtube" ? "YouTube" : "Instagram"}
                 </Badge>
                 <span className="truncate text-sm font-semibold text-zinc-900">{inspectItem.author}</span>
-                <span className="text-xs text-zinc-400 tabular-nums">{inspectItem.saved_date}</span>
+                <span className="shrink-0 whitespace-nowrap text-xs text-zinc-400 tabular-nums">{inspectItem.saved_date}</span>
               </div>
-              <Button variant="outline" size="xs" asChild>
+              <Button variant="outline" size="xs" className="h-10 lg:h-7" asChild>
                 <a href={inspectItem.canonical_url} target="_blank" rel="noopener noreferrer">
                   원문 열기
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1050,11 +1085,11 @@ export function App() {
               </Button>
             </div>
 
-            <div className="grid max-h-[calc(100vh-8rem)] grid-cols-1 overflow-y-auto md:grid-cols-[420px_minmax(0,1fr)]">
+            <div className="grid max-h-[calc(100vh-8rem)] grid-cols-1 overflow-y-auto overscroll-contain max-lg:max-h-none max-lg:min-h-0 max-lg:flex-1 max-lg:content-start md:grid-cols-[420px_minmax(0,1fr)]">
               <div className="border-b border-zinc-100 bg-zinc-50/70 p-4 md:border-b-0 md:border-r">
-                <EmbedStage item={inspectItem} eager maxHeightClass="h-[540px]" />
+                <EmbedStage item={inspectItem} eager maxHeightClass="min-h-[280px] md:h-[540px]" />
               </div>
-              <div className="flex flex-col justify-between gap-5 p-6">
+              <div className="flex flex-col justify-between gap-5 p-4 lg:p-6">
                 <div className="space-y-4">
                   {inspectItem.clef && (
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1079,7 +1114,7 @@ export function App() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4">
+                <div className="hidden flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-4 lg:flex">
                   <div className="flex items-center gap-1.5">
                     <Button
                       size="sm"
@@ -1121,6 +1156,28 @@ export function App() {
                   </Button>
                 </div>
               </div>
+            </div>
+            {/* 모바일: 판별 버튼은 스크롤과 무관하게 창 아래에 고정 */}
+            <div className="grid shrink-0 grid-cols-4 gap-1.5 border-t border-zinc-100 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+              {(
+                [
+                  { status: "채택", icon: Check, on: "adoptActive", off: "adopt" },
+                  { status: "보류", icon: Clock, on: "holdActive", off: "hold" },
+                  { status: "패스", icon: X, on: "passActive", off: "pass" },
+                  { status: "제외", icon: EyeOff, on: "excludeActive", off: "exclude" },
+                ] as const
+              ).map(({ status, icon: Icon, on, off }) => (
+                <Button
+                  key={status}
+                  size="sm"
+                  className="h-11"
+                  variant={inspectItem.triage_status === status ? on : off}
+                  onClick={() => mutateTriage(inspectItem, { status })}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {status}
+                </Button>
+              ))}
             </div>
           </DialogContent>
         )}
@@ -1183,7 +1240,7 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg"
+          className="pointer-events-none fixed left-1/2 top-16 z-[70] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl bg-zinc-900 px-4 py-2 text-center lg:bottom-6 lg:top-auto lg:rounded-full text-xs font-medium text-white shadow-lg"
         >
           {toast}
         </div>

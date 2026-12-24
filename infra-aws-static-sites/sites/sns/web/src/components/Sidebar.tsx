@@ -20,6 +20,7 @@ interface SidebarProps {
   onUseTagChange: (v: string) => void;
   unseenOnly: boolean;
   onUnseenOnlyChange: (v: boolean) => void;
+  visibleCount: number;
   desktopOpen: boolean;
   mobileOpen: boolean;
   onClose: () => void;
@@ -72,6 +73,7 @@ export function Sidebar({
   onUseTagChange,
   unseenOnly,
   onUnseenOnlyChange,
+  visibleCount,
   desktopOpen,
   mobileOpen,
   onClose,
@@ -161,24 +163,24 @@ export function Sidebar({
         id="sidebar"
         aria-label="사이드바"
         className={cn(
-          "thin-scroll fixed right-0 top-0 z-50 flex h-screen w-[288px] flex-col border-l border-zinc-200/80 bg-white transition-transform duration-200 lg:sticky lg:top-14 lg:z-10 lg:h-[calc(100vh-3.5rem)]",
-          mobileOpen ? "translate-x-0" : "translate-x-full",
+          "thin-scroll fixed right-0 top-0 z-50 flex h-screen h-[100dvh] w-[min(340px,88vw)] flex-col border-l border-zinc-200/80 bg-white transition-transform duration-200 lg:visible lg:sticky lg:top-14 lg:z-10 lg:w-[288px] lg:h-[calc(100vh-3.5rem)]",
+          mobileOpen ? "translate-x-0" : "invisible translate-x-full",
           desktopOpen ? "lg:translate-x-0 lg:flex" : "lg:hidden"
         )}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 lg:hidden">
-          <span className="text-sm font-semibold text-zinc-900">사이드바</span>
+        <div className="flex items-center justify-between border-b border-zinc-100 py-1.5 pl-5 pr-2 lg:hidden">
+          <span className="text-sm font-semibold text-zinc-900">검색 · 필터</span>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
             aria-label="닫기"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="thin-scroll flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
+        <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Progress */}
           <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
             <div className="mb-2 flex items-baseline justify-between">
@@ -232,7 +234,7 @@ export function Sidebar({
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
                 placeholder="제목·요약·특징·계정 (/)"
-                className="h-9 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 pl-8 pr-8 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-zinc-900 focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-lg border border-zinc-200 bg-zinc-50/70 lg:h-9 pl-8 pr-8 text-xs text-zinc-900 placeholder:text-zinc-400 transition focus:border-zinc-900 focus:bg-white focus:outline-none"
               />
               {query && (
                 <button
@@ -574,6 +576,11 @@ export function Sidebar({
               <span className="tabular-nums">{syncedAt ? syncedAt.slice(0, 10) : "—"}</span>
             </div>
           </div>
+        </div>
+        <div className="shrink-0 border-t border-zinc-100 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+          <Button className="h-11 w-full" onClick={onClose}>
+            {visibleCount}건 보기
+          </Button>
         </div>
       </aside>
     </>

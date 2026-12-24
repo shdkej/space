@@ -168,7 +168,7 @@ export const EmbedStage = React.memo(function EmbedStage({
             href={item.canonical_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 font-medium text-zinc-700 hover:text-zinc-950"
+            className="-my-2 inline-flex h-10 items-center gap-0.5 font-medium text-zinc-700 hover:text-zinc-950 lg:my-0 lg:h-auto"
           >
             YouTube에서 보기
             <ArrowUpRight className="h-3 w-3" />
@@ -208,7 +208,7 @@ export const EmbedStage = React.memo(function EmbedStage({
     <div
       ref={viewportRef}
       data-hydrated={hydrated ? "true" : "false"}
-      className={`embed-viewport thin-scroll relative overflow-y-auto overflow-x-hidden p-2.5 ${maxHeightClass}`}
+      className={`embed-viewport thin-scroll relative overflow-x-hidden overflow-y-hidden p-2.5 md:overflow-y-auto ${maxHeightClass}`}
     >
       {hydrated ? (
         <div ref={wrapRef} className="relative w-full">

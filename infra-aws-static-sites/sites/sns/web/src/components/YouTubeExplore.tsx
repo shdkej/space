@@ -4,6 +4,8 @@ import {
   BookmarkPlus,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clapperboard,
   Film,
@@ -12,12 +14,15 @@ import {
   Loader2,
   Play,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Star,
   TrendingUp,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
+import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "@/lib/mobile";
 import { cn } from "@/lib/utils";
 import type {
   ApifyQuota,
@@ -169,6 +174,22 @@ export function YouTubeExplore({
   const [reviewBusy, setReviewBusy] = React.useState(false);
   const [promoteBusy, setPromoteBusy] = React.useState(false);
 
+  // 1024px 미만: 상세는 카드를 눌렀을 때만 모달로 연다 (자동 선택으로는 열지 않음)
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const [detailOpen, setDetailOpen] = React.useState(false);
+  const [optionsOpen, setOptionsOpen] = React.useState(false);
+  const [mobileSource, setMobileSource] = React.useState<"ig" | "yt">("ig");
+  const [mobileLimit, setMobileLimit] = React.useState(MOBILE_PAGE_SIZE);
+  React.useEffect(
+    () => setMobileLimit(MOBILE_PAGE_SIZE),
+    [mobileSource, fitFilter, shortFormOnly, outlierOnly, sortBy, localSearch]
+  );
+  useBackToClose(!isDesktop && detailOpen, () => setDetailOpen(false));
+  const openDetail = (next: NonNullable<ActiveSelection>) => {
+    setSelection(next);
+    setDetailOpen(true);
+  };
+
   const pollTimerRef = React.useRef<number | undefined>(undefined);
   React.useEffect(() => () => window.clearTimeout(pollTimerRef.current), []);
 
@@ -220,6 +241,7 @@ export function YouTubeExplore({
         if (ig.query) setQueryInput(ig.query);
       } else if (yt?.items?.[0]) {
         setSelection({ kind: "yt", id: yt.selected || yt.items[0].video_id });
+        setMobileSource("yt");
         if (yt.query) setQueryInput(yt.query);
       }
       setLoading(false);
@@ -368,6 +390,8 @@ export function YouTubeExplore({
     if (target === "both" && isAccountQuery) {
       showToast("@계정 입력 감지: Instagram 계정 탐색만 실행합니다.");
     }
+
+    if (runIg || runYt) setMobileSource(runIg ? "ig" : "yt");
 
     if (runIg) {
       setIgCollapsed(false);
@@ -571,6 +595,14 @@ export function YouTubeExplore({
     }
   };
 
+  const navIds =
+    selection?.kind === "yt" ? filteredYt.map((x) => x.video_id) : filteredIg.map((x) => x.shortcode);
+  const navIndex = selection ? navIds.indexOf(selection.id) : -1;
+  const moveDetail = (step: 1 | -1) => {
+    const id = navIds[navIndex + step];
+    if (selection && navIndex >= 0 && id) setSelection({ kind: selection.kind, id });
+  };
+
   const anySearching = igSearching || ytSearching;
   const igCounts = igBoard?.counts || { total: 0, reels: 0, high: 0, medium: 0, low: 0 };
   const ytCounts = ytBoard?.counts || { total: 0, high: 0, medium: 0, low: 0 };
@@ -587,11 +619,281 @@ export function YouTubeExplore({
     ? ytBoard?.selected === activeYt.video_id
     : false;
 
+  // 데스크톱은 우측 고정 패널, 모바일은 모달에 같은 내용을 넣는다
+  const inspector = !activeIg && !activeYt ? (
+              <div className="flex flex-1 flex-col items-center justify-center text-center text-xs text-zinc-400">
+                <p>왼쪽 Instagram 또는 YouTube 목록에서</p>
+                <p className="mt-1">항목을 선택하면 여기서 바로 재생·검토합니다.</p>
+              </div>
+            ) : (
+              <>
+                <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto max-lg:overscroll-contain">
+                {/* Full-Height Flexible Player Stage (fills ~68-74% of panel so vertical Reels/Shorts are wide & bold) */}
+                <div
+                  className={cn(
+                    "flex w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-950 max-lg:shrink-0 lg:min-h-[340px] lg:flex-1",
+                    activeIg || activeYt?.is_short ? "max-lg:h-[58vh] max-lg:h-[58dvh]" : "max-lg:aspect-video"
+                  )}
+                >
+                  {activeIg ? (
+                    <ScaledIgEmbed
+                      shortcode={activeIg.shortcode}
+                      isReel={activeIg.is_reel}
+                      title={activeIg.title}
+                    />
+                  ) : activeYt ? (
+                    activeYt.is_short ? (
+                      <div className="h-full aspect-[9/16] max-w-full overflow-hidden">
+                        <iframe
+                          key={`yt-${activeYt.video_id}`}
+                          src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
+                          title={activeYt.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="h-full w-full border-0"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-full aspect-video max-h-full overflow-hidden">
+                        <iframe
+                          key={`yt-${activeYt.video_id}`}
+                          src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
+                          title={activeYt.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                          className="h-full w-full border-0"
+                        />
+                      </div>
+                    )
+                  ) : null}
+                </div>
+
+                {/* Compact Info & Collapsible Deep Review */}
+                <div className="thin-scroll mt-3 shrink-0 space-y-2 lg:max-h-[42%] lg:overflow-y-auto lg:pr-0.5">
+                  {/* Badges */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        "inline-flex h-5 items-center rounded-md px-2 text-[11px] font-semibold",
+                        activeIg
+                          ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/80"
+                          : "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200/80"
+                      )}
+                    >
+                      {activeIg ? (activeIg.is_reel ? "IG Reel" : "Instagram") : "YouTube"}
+                    </span>
+
+                    {(activeIg?.triage || activeYt?.triage) && (
+                      <Badge
+                        variant={
+                          (activeIg?.triage || activeYt?.triage)?.fit === "high"
+                            ? "emerald"
+                            : (activeIg?.triage || activeYt?.triage)?.fit === "medium"
+                            ? "amber"
+                            : "outline"
+                        }
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Clef 적합 {(activeIg?.triage || activeYt?.triage)?.fit_label}
+                      </Badge>
+                    )}
+
+                    {(activeIg?.outlier_ratio ?? activeYt?.outlier_ratio) != null && (
+                      <Badge
+                        variant={
+                          ((activeIg?.outlier_ratio ?? activeYt?.outlier_ratio) || 0) >= 3
+                            ? "amber"
+                            : "outline"
+                        }
+                      >
+                        {activeIg ? "팔로워 대비" : "구독대비"}{" "}
+                        {fmtRatio(activeIg?.outlier_ratio ?? activeYt?.outlier_ratio)}
+                      </Badge>
+                    )}
+
+                    {activeIg && activeIg.outlier_ratio == null && activeIg.engagement_ratio != null && (
+                      <Badge variant="outline">ER {activeIg.engagement_ratio}%</Badge>
+                    )}
+
+                    {(activeIg?.lifted || activeYt?.lifted) && (
+                      <Badge variant="emerald">
+                        <TrendingUp className="h-3 w-3" />
+                        취향 유사
+                      </Badge>
+                    )}
+
+                    {activeIsTodayPick && (
+                      <Badge variant="default">
+                        <Star className="h-3 w-3 fill-current" />
+                        오늘의 픽
+                      </Badge>
+                    )}
+
+                    <a
+                      href={activeIg ? activeIg.url : activeYt!.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-auto inline-flex items-center gap-0.5 px-2 py-2.5 text-xs text-zinc-500 lg:p-0 lg:text-zinc-400 hover:text-zinc-900"
+                    >
+                      원문 ↗
+                    </a>
+                  </div>
+
+                  {/* Title & Metrics */}
+                  <div>
+                    <h2 className="text-[15px] font-semibold leading-snug text-zinc-950 break-keep">
+                      {activeIg ? activeIg.title : activeYt!.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-zinc-500 tabular-nums">
+                      {activeIg ? (
+                        <>
+                          {activeIg.author}
+                          {activeIg.views ? ` · 재생 ${fmtNum(activeIg.views)}` : ""}
+                          {activeIg.likes ? ` · 좋아요 ${fmtNum(activeIg.likes)}` : ""}
+                          {activeIg.followers ? ` · 팔로워 ${fmtNum(activeIg.followers)}` : ""}
+                          {activeIg.published_at ? ` · ${activeIg.published_at}` : ""}
+                        </>
+                      ) : (
+                        <>
+                          {activeYt!.channel} · 조회 {fmtNum(activeYt!.views)}
+                          {activeYt!.subscribers ? ` · 구독 ${fmtNum(activeYt!.subscribers)}` : ""}
+                          {" · "}좋아요 {fmtNum(activeYt!.likes)} · {activeYt!.published_at}
+                        </>
+                      )}
+                    </p>
+                  </div>
+
+                  {/* 1st-Pass Clef Reason */}
+                  {(activeIg?.triage?.reason || activeYt?.triage?.reason) && (
+                    <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3.5 py-2.5 text-xs text-zinc-700">
+                      <span className="font-semibold text-zinc-500">1차 Clef 근거: </span>
+                      {activeIg?.triage?.reason || activeYt?.triage?.reason}
+                    </div>
+                  )}
+
+                  {/* Stage 2 Deep Review (collapsible so Player stays huge by default) */}
+                  <div className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReviewOpen((v) => !v)}
+                        className="inline-flex h-10 items-center gap-1 text-xs font-semibold lg:h-auto lg:text-[11px] text-zinc-600 hover:text-zinc-950"
+                      >
+                        {reviewOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                        심층 검토 {activeReview ? "(완료)" : "(클릭 · 이탈 · 근거)"}
+                      </button>
+                      <Button
+                        variant="clef"
+                        size="xs"
+                        className="h-10 lg:h-7"
+                        disabled={reviewBusy}
+                        onClick={() => {
+                          setReviewOpen(true);
+                          handleDeepReview();
+                        }}
+                      >
+                        {reviewBusy ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3 w-3" />
+                        )}
+                        {activeReview ? "다시 검토" : "심층 검토"}
+                      </Button>
+                    </div>
+
+                    {reviewOpen && (
+                      <div className="mt-2 space-y-2">
+                        <textarea
+                          rows={2}
+                          value={scriptDraft}
+                          onChange={(e) => setScriptDraft(e.target.value)}
+                          placeholder="선택: 내 대본 도입부·자막 붙여넣고 검토 (비우면 원문 설명/캡션으로 검토)"
+                          className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
+                        />
+
+                        {activeReview && (
+                          <div className="space-y-1.5 border-t border-zinc-100 pt-2 text-[11px]">
+                            <div className="flex flex-wrap gap-1.5">
+                              {activeReview.click && (
+                                <span className="rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-700">
+                                  클릭: {activeReview.click}
+                                </span>
+                              )}
+                              {activeReview.risk && (
+                                <span
+                                  className={cn(
+                                    "rounded-md px-2 py-0.5 font-medium",
+                                    activeReview.risk_code === "none"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-amber-50 text-amber-800"
+                                  )}
+                                >
+                                  이탈: {activeReview.risk}
+                                </span>
+                              )}
+                              {activeReview.hook && (
+                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
+                                  훅: {activeReview.hook}
+                                </span>
+                              )}
+                              {activeReview.effort && (
+                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
+                                  제작: {activeReview.effort}
+                                </span>
+                              )}
+                            </div>
+                            {activeReview.evidence_quote && (
+                              <blockquote className="rounded-lg border-l-2 border-zinc-900 bg-zinc-50 px-2.5 py-1.5 text-[11.5px] text-zinc-700">
+                                “{activeReview.evidence_quote}”
+                              </blockquote>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                </div>
+
+                {/* Pinned Bottom Actions (always visible, never jumps) */}
+                <div className="shrink-0 space-y-2 lg:mt-3 border-t border-zinc-100 pt-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" size="sm" className="h-11 lg:h-8" disabled={promoteBusy} onClick={() => handlePromote(false)}>
+                      {activePromoted ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          소재함 담김
+                        </>
+                      ) : (
+                        <>
+                          <BookmarkPlus className="h-3.5 w-3.5" />
+                          소재함에 담기
+                        </>
+                      )}
+                    </Button>
+                    <Button variant="adoptActive" size="sm" className="h-11 lg:h-8" disabled={promoteBusy} onClick={() => handlePromote(true)}>
+                      <Star className="h-3.5 w-3.5" />
+                      오늘의 픽 (채택)
+                    </Button>
+                  </div>
+
+                  <Button variant="default" size="sm" className="h-11 w-full lg:h-8" asChild>
+                    <a href={reelRoomUrl} target="_blank" rel="noopener noreferrer">
+                      <Clapperboard className="h-3.5 w-3.5" />
+                      릴룸에서 대본 · 영상 제작 열기
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                </div>
+              </>
+            );
+
   return (
-    <div className="mx-auto max-w-[1460px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1460px] space-y-3 px-3 py-3 lg:space-y-5 lg:py-5 sm:px-6 lg:px-8">
       {/* ONE Unified Top Search & Quota Card */}
-      <div className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-zinc-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] lg:p-5 lg:shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className={cn("flex-wrap items-center justify-between gap-3 lg:flex", optionsOpen ? "mb-3 flex lg:mb-0" : "hidden")}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold tracking-tight text-zinc-950">통합 소재 탐색</span>
             <div className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5 text-xs">
@@ -607,7 +909,7 @@ export function YouTubeExplore({
                   type="button"
                   onClick={() => setTarget(opt.id)}
                   className={cn(
-                    "rounded-md px-2.5 py-1 font-medium transition",
+                    "h-9 rounded-md px-2.5 font-medium transition lg:h-auto lg:py-1",
                     target === opt.id
                       ? "bg-white text-zinc-950 shadow-sm"
                       : "text-zinc-500 hover:text-zinc-900"
@@ -663,7 +965,7 @@ export function YouTubeExplore({
         {/* Shared Search Form */}
         <form
           onSubmit={handleUnifiedSearch}
-          className="mt-3.5 grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_auto_auto]"
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 lg:mt-3.5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_auto_auto]"
         >
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -672,7 +974,7 @@ export function YouTubeExplore({
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
               placeholder="키워드, #해시태그 또는 @인스타계정 (예: 미니멀라이프, AI 에이전트)"
-              className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/70 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
+              className="h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50/70 lg:h-10 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
             />
           </div>
           <input
@@ -680,9 +982,17 @@ export function YouTubeExplore({
             value={audienceInput}
             onChange={(e) => setAudienceInput(e.target.value)}
             placeholder="대상 시청자 (Clef 판정 기준)"
-            className="h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 text-xs text-zinc-700 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
+            className={cn(
+              "order-2 col-span-2 h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 text-xs text-zinc-700 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none lg:order-none lg:col-span-1 lg:block lg:h-10",
+              !optionsOpen && "hidden"
+            )}
           />
-          <div className="flex items-center gap-1.5">
+          <div
+            className={cn(
+              "order-3 col-span-2 flex-wrap items-center gap-1.5 lg:order-none lg:col-span-1 lg:flex lg:flex-nowrap",
+              optionsOpen ? "flex" : "hidden"
+            )}
+          >
             {(target === "both" || target === "ig") && (
               <select
                 aria-label="IG 수집 개수"
@@ -707,7 +1017,7 @@ export function YouTubeExplore({
               </select>
             )}
           </div>
-          <Button type="submit" size="sm" className="h-10 px-4" disabled={anySearching || !queryInput.trim()}>
+          <Button type="submit" size="sm" className="order-1 h-11 px-4 lg:order-none lg:h-10" disabled={anySearching || !queryInput.trim()}>
             {anySearching ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -722,9 +1032,25 @@ export function YouTubeExplore({
           </Button>
         </form>
 
+        {/* 모바일: 옵션을 접어도 유료 수집량은 보이게 둔다 */}
+        <button
+          type="button"
+          aria-expanded={optionsOpen}
+          onClick={() => setOptionsOpen((v) => !v)}
+          className="mt-1 flex h-10 w-full items-center gap-1.5 text-left text-xs text-zinc-500 lg:hidden"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">
+            탐색 옵션
+            {target !== "yt" && ` · IG ${igLimit}건 (~$${{ 30: "0.07", 50: "0.12", 100: "0.23" }[igLimit]})`}
+            {target !== "ig" && ` · YT ${ytLimit}건`}
+          </span>
+          {optionsOpen ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+        </button>
+
         {/* Presets + Shared Filters */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-100 pt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-100 pt-3 lg:mt-3">
+          <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
             {(
               [
                 { id: "all", label: "전체", count: totalCombined },
@@ -738,7 +1064,7 @@ export function YouTubeExplore({
                 type="button"
                 onClick={() => setFitFilter(opt.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs lg:h-auto lg:px-2.5 lg:py-1 font-medium transition",
                   fitFilter === opt.id
                     ? "border-zinc-900 bg-zinc-900 text-white"
                     : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
@@ -753,7 +1079,7 @@ export function YouTubeExplore({
               type="button"
               onClick={() => setShortFormOnly((v) => !v)}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                "h-9 shrink-0 rounded-full border px-3 text-xs lg:h-auto lg:px-2.5 lg:py-1 font-medium transition",
                 shortFormOnly
                   ? "border-rose-600 bg-rose-50 text-rose-700"
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
@@ -766,7 +1092,7 @@ export function YouTubeExplore({
               type="button"
               onClick={() => setOutlierOnly((v) => !v)}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                "inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs lg:h-auto lg:px-2.5 lg:py-1 font-medium transition",
                 outlierOnly
                   ? "border-amber-600 bg-amber-50 text-amber-800"
                   : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
@@ -790,12 +1116,12 @@ export function YouTubeExplore({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid w-full grid-cols-2 items-center gap-2 lg:flex lg:w-auto">
             <select
               aria-label="탐색 정렬"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "default" | "outlier" | "views")}
-              className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
+              className="h-10 min-w-0 rounded-lg border border-zinc-200 bg-white px-2.5 lg:h-8 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
             >
               <option value="default">Clef · 취향순</option>
               <option value="outlier">구독·팔로워 배수순 (Outlier)</option>
@@ -806,7 +1132,7 @@ export function YouTubeExplore({
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="결과 내 검색..."
-              className="h-8 w-40 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
+              className="h-10 w-full min-w-0 rounded-lg lg:h-8 lg:w-40 border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none"
             />
           </div>
         </div>
@@ -816,15 +1142,46 @@ export function YouTubeExplore({
       {loading ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_450px]">
           <div className="h-[520px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
-          <div className="h-[520px] animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
+          <div className="hidden h-[520px] lg:block animate-pulse rounded-2xl border border-zinc-200/80 bg-white" />
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_450px]">
           {/* LEFT COLUMN: Stacked Lists Only (Top IG, Bottom YouTube) */}
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-3 lg:space-y-6">
+            {/* 모바일: 두 목록을 이어 붙이지 않고 한 번에 하나만 보여 준다 */}
+            <div
+              role="group"
+              aria-label="플랫폼 선택"
+              className="sticky top-14 z-20 -mx-3 grid grid-cols-2 gap-1.5 bg-background/95 px-3 py-1.5 backdrop-blur-sm lg:hidden"
+            >
+              {(
+                [
+                  { id: "ig", label: "Instagram", count: filteredIg.length, busy: igSearching },
+                  { id: "yt", label: "YouTube", count: filteredYt.length, busy: ytSearching },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={mobileSource === opt.id}
+                  onClick={() => setMobileSource(opt.id)}
+                  className={cn(
+                    "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition",
+                    mobileSource === opt.id
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-white text-zinc-600"
+                  )}
+                >
+                  {opt.busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {opt.label}
+                  <span className="text-xs tabular-nums opacity-75">{opt.count}</span>
+                </button>
+              ))}
+            </div>
+
             {/* List 1: Instagram Reels */}
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white px-4 py-2.5">
+            <section className={cn("space-y-3 lg:!mt-0", mobileSource !== "ig" && "max-lg:hidden")}>
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:rounded-xl lg:border lg:border-zinc-200/80 lg:bg-white lg:px-4 lg:py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex h-5 items-center gap-1 rounded-md bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200/80">
                     <Film className="h-3 w-3" />
@@ -838,7 +1195,7 @@ export function YouTubeExplore({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
                   {igRecent.slice(0, 5).map((b) => {
                     const activeBid = igBoard?.board_id || igBoard?.day;
                     return (
@@ -847,7 +1204,7 @@ export function YouTubeExplore({
                         type="button"
                         onClick={() => loadIgBoard(b.board_id, true)}
                         className={cn(
-                          "rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition tabular-nums",
+                          "h-9 shrink-0 rounded-full border px-3 text-xs font-medium transition tabular-nums lg:h-auto lg:px-2 lg:py-0.5 lg:text-[10.5px]",
                           activeBid === b.board_id
                             ? "border-rose-700 bg-rose-700 text-white"
                             : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400"
@@ -860,22 +1217,22 @@ export function YouTubeExplore({
                   <button
                     type="button"
                     onClick={() => setIgCollapsed((v) => !v)}
-                    className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                    className="hidden items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 lg:inline-flex hover:bg-zinc-100 hover:text-zinc-900"
                   >
                     {igCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
                   </button>
                 </div>
               </div>
 
-              {!igCollapsed &&
+              {!(isDesktop && igCollapsed) &&
                 (filteredIg.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-zinc-300/80 bg-white/70 px-4 py-8 text-center text-xs text-zinc-500">
                     표시할 Instagram 항목이 없습니다. 위 검색창에서 <strong>#해시태그</strong>나 <strong>@계정</strong>을 탐색해 보세요.
                   </div>
                 ) : (
-                  <div className="thin-scroll max-h-[640px] overflow-y-auto pr-1">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                      {filteredIg.map((it) => {
+                  <div className="thin-scroll lg:max-h-[640px] lg:overflow-y-auto lg:pr-1">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3">
+                      {(isDesktop ? filteredIg : filteredIg.slice(0, mobileLimit)).map((it) => {
                         const isSelected = selection?.kind === "ig" && selection.id === it.shortcode;
                         const isTodayPick = igBoard?.selected === it.shortcode;
                         const fitInfo = it.triage ? FIT_BADGE[it.triage.fit] : null;
@@ -884,7 +1241,8 @@ export function YouTubeExplore({
                           <button
                             key={it.shortcode}
                             type="button"
-                            onClick={() => setSelection({ kind: "ig", id: it.shortcode })}
+                            data-card={`ig-${it.shortcode}`}
+                            onClick={() => openDetail({ kind: "ig", id: it.shortcode })}
                             className={cn(
                               "group flex flex-col overflow-hidden rounded-xl border bg-white text-left transition-all",
                               isSelected
@@ -985,8 +1343,8 @@ export function YouTubeExplore({
             </section>
 
             {/* List 2: YouTube */}
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 bg-white px-4 py-2.5">
+            <section className={cn("space-y-3", mobileSource !== "yt" && "max-lg:hidden")}>
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:rounded-xl lg:border lg:border-zinc-200/80 lg:bg-white lg:px-4 lg:py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex h-5 items-center gap-1 rounded-md bg-red-50 px-2 text-[11px] font-semibold text-red-700 ring-1 ring-inset ring-red-200/80">
                     <Play className="h-3 w-3 fill-current" />
@@ -1000,7 +1358,7 @@ export function YouTubeExplore({
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
                   {ytRecent.slice(0, 6).map((d) => {
                     const bid = d.board_id || d.day;
                     const activeBid = ytBoard?.board_id || ytBoard?.day;
@@ -1010,7 +1368,7 @@ export function YouTubeExplore({
                         type="button"
                         onClick={() => loadYtBoard(bid, true)}
                         className={cn(
-                          "rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition tabular-nums",
+                          "h-9 shrink-0 rounded-full border px-3 text-xs font-medium transition tabular-nums lg:h-auto lg:px-2 lg:py-0.5 lg:text-[10.5px]",
                           activeBid === bid
                             ? "border-zinc-900 bg-zinc-900 text-white"
                             : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400"
@@ -1023,21 +1381,21 @@ export function YouTubeExplore({
                   <button
                     type="button"
                     onClick={() => setYtCollapsed((v) => !v)}
-                    className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                    className="hidden items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] text-zinc-500 lg:inline-flex hover:bg-zinc-100 hover:text-zinc-900"
                   >
                     {ytCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
                   </button>
                 </div>
               </div>
 
-              {!ytCollapsed &&
+              {!(isDesktop && ytCollapsed) &&
                 (filteredYt.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-zinc-300/80 bg-white/70 px-4 py-8 text-center text-xs text-zinc-500">
                     표시할 YouTube 영상이 없습니다. 위 검색창에서 키워드를 입력해 탐색해 보세요.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {filteredYt.map((video) => {
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-2 lg:gap-3 xl:grid-cols-3">
+                    {(isDesktop ? filteredYt : filteredYt.slice(0, mobileLimit)).map((video) => {
                       const isSelected = selection?.kind === "yt" && selection.id === video.video_id;
                       const isTodayPick = ytBoard?.selected === video.video_id;
                       const fitInfo = video.triage ? FIT_BADGE[video.triage.fit] : null;
@@ -1045,7 +1403,8 @@ export function YouTubeExplore({
                         <button
                           key={video.video_id}
                           type="button"
-                          onClick={() => setSelection({ kind: "yt", id: video.video_id })}
+                          data-card={`yt-${video.video_id}`}
+                          onClick={() => openDetail({ kind: "yt", id: video.video_id })}
                           className={cn(
                             "group flex flex-col overflow-hidden rounded-xl border bg-white text-left transition-all",
                             isSelected
@@ -1136,272 +1495,85 @@ export function YouTubeExplore({
                   </div>
                 ))}
             </section>
+
+            {!isDesktop && (mobileSource === "ig" ? filteredIg : filteredYt).length > mobileLimit && (
+              <Button
+                variant="outline"
+                className="h-12 w-full"
+                onClick={() => setMobileLimit((n) => n + MOBILE_PAGE_SIZE)}
+              >
+                더 보기 ({(mobileSource === "ig" ? filteredIg : filteredYt).length - mobileLimit}건 남음)
+              </Button>
+            )}
           </div>
 
           {/* RIGHT COLUMN: ONE Fixed-Height Full-Viewport Sticky Inspector (Player takes full flexible height!) */}
-          <div className="sticky top-[4.25rem] flex h-[calc(100vh-4.8rem)] min-h-[640px] flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
-            {!activeIg && !activeYt ? (
-              <div className="flex flex-1 flex-col items-center justify-center text-center text-xs text-zinc-400">
-                <p>왼쪽 Instagram 또는 YouTube 목록에서</p>
-                <p className="mt-1">항목을 선택하면 여기서 바로 재생·검토합니다.</p>
-              </div>
-            ) : (
+          {isDesktop && (
+            <div className="sticky top-[4.25rem] flex h-[calc(100vh-4.8rem)] min-h-[640px] flex-col overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-3.5 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.08)]">
+              {inspector}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 모바일 상세: 영상 + 근거 + 저장을 한 창에서 */}
+      <Dialog
+        open={!isDesktop && detailOpen && Boolean(activeIg || activeYt)}
+        onOpenChange={(o) => !o && setDetailOpen(false)}
+      >
+        <DialogContent
+          className={MOBILE_SHEET}
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus();
+          }}
+          onCloseAutoFocus={(e) => {
+            // 마지막으로 본 카드로 돌아간다
+            e.preventDefault();
+            if (!selection) return;
+            const card = document.querySelector<HTMLElement>(
+              `[data-card="${selection.kind}-${CSS.escape(selection.id)}"]`
+            );
+            card?.focus({ preventScroll: true });
+            card?.scrollIntoView({ block: "nearest" });
+          }}
+        >
+          <div className="flex h-14 shrink-0 items-center gap-1 border-b border-zinc-100 pl-4 pr-14">
+            <DialogTitle className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-900">
+              {activeIg ? activeIg.author : activeYt?.channel}
+            </DialogTitle>
+            {navIndex >= 0 && (
               <>
-                {/* Full-Height Flexible Player Stage (fills ~68-74% of panel so vertical Reels/Shorts are wide & bold) */}
-                <div className="flex min-h-[340px] flex-1 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-950">
-                  {activeIg ? (
-                    <ScaledIgEmbed
-                      shortcode={activeIg.shortcode}
-                      isReel={activeIg.is_reel}
-                      title={activeIg.title}
-                    />
-                  ) : activeYt ? (
-                    activeYt.is_short ? (
-                      <div className="h-full aspect-[9/16] max-w-full overflow-hidden">
-                        <iframe
-                          key={`yt-${activeYt.video_id}`}
-                          src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
-                          title={activeYt.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                          className="h-full w-full border-0"
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-full aspect-video max-h-full overflow-hidden">
-                        <iframe
-                          key={`yt-${activeYt.video_id}`}
-                          src={`https://www.youtube-nocookie.com/embed/${activeYt.video_id}?rel=0`}
-                          title={activeYt.title}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                          className="h-full w-full border-0"
-                        />
-                      </div>
-                    )
-                  ) : null}
-                </div>
-
-                {/* Compact Info & Collapsible Deep Review */}
-                <div className="thin-scroll mt-3 max-h-[42%] shrink-0 space-y-2 overflow-y-auto pr-0.5">
-                  {/* Badges */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={cn(
-                        "inline-flex h-5 items-center rounded-md px-2 text-[11px] font-semibold",
-                        activeIg
-                          ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200/80"
-                          : "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200/80"
-                      )}
-                    >
-                      {activeIg ? (activeIg.is_reel ? "IG Reel" : "Instagram") : "YouTube"}
-                    </span>
-
-                    {(activeIg?.triage || activeYt?.triage) && (
-                      <Badge
-                        variant={
-                          (activeIg?.triage || activeYt?.triage)?.fit === "high"
-                            ? "emerald"
-                            : (activeIg?.triage || activeYt?.triage)?.fit === "medium"
-                            ? "amber"
-                            : "outline"
-                        }
-                      >
-                        <Sparkles className="h-3 w-3" />
-                        Clef 적합 {(activeIg?.triage || activeYt?.triage)?.fit_label}
-                      </Badge>
-                    )}
-
-                    {(activeIg?.outlier_ratio ?? activeYt?.outlier_ratio) != null && (
-                      <Badge
-                        variant={
-                          ((activeIg?.outlier_ratio ?? activeYt?.outlier_ratio) || 0) >= 3
-                            ? "amber"
-                            : "outline"
-                        }
-                      >
-                        {activeIg ? "팔로워 대비" : "구독대비"}{" "}
-                        {fmtRatio(activeIg?.outlier_ratio ?? activeYt?.outlier_ratio)}
-                      </Badge>
-                    )}
-
-                    {activeIg && activeIg.outlier_ratio == null && activeIg.engagement_ratio != null && (
-                      <Badge variant="outline">ER {activeIg.engagement_ratio}%</Badge>
-                    )}
-
-                    {(activeIg?.lifted || activeYt?.lifted) && (
-                      <Badge variant="emerald">
-                        <TrendingUp className="h-3 w-3" />
-                        취향 유사
-                      </Badge>
-                    )}
-
-                    {activeIsTodayPick && (
-                      <Badge variant="default">
-                        <Star className="h-3 w-3 fill-current" />
-                        오늘의 픽
-                      </Badge>
-                    )}
-
-                    <a
-                      href={activeIg ? activeIg.url : activeYt!.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto inline-flex items-center gap-0.5 text-xs text-zinc-400 hover:text-zinc-900"
-                    >
-                      원문 ↗
-                    </a>
-                  </div>
-
-                  {/* Title & Metrics */}
-                  <div>
-                    <h2 className="text-[15px] font-semibold leading-snug text-zinc-950 break-keep">
-                      {activeIg ? activeIg.title : activeYt!.title}
-                    </h2>
-                    <p className="mt-1 text-xs text-zinc-500 tabular-nums">
-                      {activeIg ? (
-                        <>
-                          {activeIg.author}
-                          {activeIg.views ? ` · 재생 ${fmtNum(activeIg.views)}` : ""}
-                          {activeIg.likes ? ` · 좋아요 ${fmtNum(activeIg.likes)}` : ""}
-                          {activeIg.followers ? ` · 팔로워 ${fmtNum(activeIg.followers)}` : ""}
-                          {activeIg.published_at ? ` · ${activeIg.published_at}` : ""}
-                        </>
-                      ) : (
-                        <>
-                          {activeYt!.channel} · 조회 {fmtNum(activeYt!.views)}
-                          {activeYt!.subscribers ? ` · 구독 ${fmtNum(activeYt!.subscribers)}` : ""}
-                          {" · "}좋아요 {fmtNum(activeYt!.likes)} · {activeYt!.published_at}
-                        </>
-                      )}
-                    </p>
-                  </div>
-
-                  {/* 1st-Pass Clef Reason */}
-                  {(activeIg?.triage?.reason || activeYt?.triage?.reason) && (
-                    <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/80 px-3.5 py-2.5 text-xs text-zinc-700">
-                      <span className="font-semibold text-zinc-500">1차 Clef 근거: </span>
-                      {activeIg?.triage?.reason || activeYt?.triage?.reason}
-                    </div>
-                  )}
-
-                  {/* Stage 2 Deep Review (collapsible so Player stays huge by default) */}
-                  <div className="rounded-xl border border-zinc-200/80 bg-white px-3 py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setReviewOpen((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950"
-                      >
-                        {reviewOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                        심층 검토 {activeReview ? "(완료)" : "(클릭 · 이탈 · 근거)"}
-                      </button>
-                      <Button
-                        variant="clef"
-                        size="xs"
-                        disabled={reviewBusy}
-                        onClick={() => {
-                          setReviewOpen(true);
-                          handleDeepReview();
-                        }}
-                      >
-                        {reviewBusy ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Sparkles className="h-3 w-3" />
-                        )}
-                        {activeReview ? "다시 검토" : "심층 검토"}
-                      </Button>
-                    </div>
-
-                    {reviewOpen && (
-                      <div className="mt-2 space-y-2">
-                        <textarea
-                          rows={2}
-                          value={scriptDraft}
-                          onChange={(e) => setScriptDraft(e.target.value)}
-                          placeholder="선택: 내 대본 도입부·자막 붙여넣고 검토 (비우면 원문 설명/캡션으로 검토)"
-                          className="w-full resize-none rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
-                        />
-
-                        {activeReview && (
-                          <div className="space-y-1.5 border-t border-zinc-100 pt-2 text-[11px]">
-                            <div className="flex flex-wrap gap-1.5">
-                              {activeReview.click && (
-                                <span className="rounded-md bg-sky-50 px-2 py-0.5 font-medium text-sky-700">
-                                  클릭: {activeReview.click}
-                                </span>
-                              )}
-                              {activeReview.risk && (
-                                <span
-                                  className={cn(
-                                    "rounded-md px-2 py-0.5 font-medium",
-                                    activeReview.risk_code === "none"
-                                      ? "bg-emerald-50 text-emerald-700"
-                                      : "bg-amber-50 text-amber-800"
-                                  )}
-                                >
-                                  이탈: {activeReview.risk}
-                                </span>
-                              )}
-                              {activeReview.hook && (
-                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
-                                  훅: {activeReview.hook}
-                                </span>
-                              )}
-                              {activeReview.effort && (
-                                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-zinc-700">
-                                  제작: {activeReview.effort}
-                                </span>
-                              )}
-                            </div>
-                            {activeReview.evidence_quote && (
-                              <blockquote className="rounded-lg border-l-2 border-zinc-900 bg-zinc-50 px-2.5 py-1.5 text-[11.5px] text-zinc-700">
-                                “{activeReview.evidence_quote}”
-                              </blockquote>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Pinned Bottom Actions (always visible, never jumps) */}
-                <div className="mt-3 shrink-0 space-y-2 border-t border-zinc-100 pt-3">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" size="sm" disabled={promoteBusy} onClick={() => handlePromote(false)}>
-                      {activePromoted ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                          소재함 담김
-                        </>
-                      ) : (
-                        <>
-                          <BookmarkPlus className="h-3.5 w-3.5" />
-                          소재함에 담기
-                        </>
-                      )}
-                    </Button>
-                    <Button variant="adoptActive" size="sm" disabled={promoteBusy} onClick={() => handlePromote(true)}>
-                      <Star className="h-3.5 w-3.5" />
-                      오늘의 픽 (채택)
-                    </Button>
-                  </div>
-
-                  <Button variant="default" size="sm" className="w-full" asChild>
-                    <a href={reelRoomUrl} target="_blank" rel="noopener noreferrer">
-                      <Clapperboard className="h-3.5 w-3.5" />
-                      릴룸에서 대본 · 영상 제작 열기
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                </div>
+                <button
+                  type="button"
+                  aria-label="이전 소재"
+                  disabled={navIndex === 0}
+                  onClick={() => moveDetail(-1)}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-zinc-700 disabled:opacity-30"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <span className="text-xs text-zinc-500 tabular-nums">
+                  {navIndex + 1}/{navIds.length}
+                </span>
+                <button
+                  type="button"
+                  aria-label="다음 소재"
+                  disabled={navIndex >= navIds.length - 1}
+                  onClick={() => moveDetail(1)}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-zinc-700 disabled:opacity-30"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
               </>
             )}
           </div>
-        </div>
-      )}
+          <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {inspector}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

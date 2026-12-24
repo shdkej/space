@@ -6,6 +6,11 @@ import { cn } from "@/lib/utils";
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
+export const DialogTitle = DialogPrimitive.Title;
+
+/** 1024px 미만에서 화면 아래에 붙는 큰 창 */
+export const MOBILE_SHEET =
+  "max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:flex max-lg:h-[94vh] max-lg:h-[94dvh] max-lg:max-h-none max-lg:w-full max-lg:translate-x-0 max-lg:translate-y-0 max-lg:flex-col max-lg:rounded-b-none max-lg:border-x-0 max-lg:border-b-0";
 
 export function DialogContent({
   className,
@@ -24,7 +29,7 @@ export function DialogContent({
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute right-4 top-3.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-ring"
+          className="absolute right-2 top-1.5 inline-flex h-11 w-11 lg:right-4 lg:top-3.5 lg:h-8 lg:w-8 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-ring"
           aria-label="닫기"
         >
           <X className="h-4 w-4" />

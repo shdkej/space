@@ -36,6 +36,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 가로로 넘기는 칩 줄 */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* iOS는 16px 미만 입력칸을 누르면 화면을 확대한다 */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  button,
+  a,
+  select {
+    touch-action: manipulation;
+  }
+}
+
 .embed-scaler {
   transform-origin: top left;
 }

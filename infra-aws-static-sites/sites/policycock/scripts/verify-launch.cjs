@@ -119,7 +119,7 @@ const server = createServer((request, response) => {
     for(const secret of [recordedSource.label,recordedSource.url,recordedSource.phrase]) assert.equal(JSON.stringify(sourceEvent).includes(secret),false,'source content is not added to existing analytics properties');
     assert.deepEqual(Object.keys(sourceEvent.properties).sort(),['$geoip_disable','$process_person_profile','$session_id','app_id','qa_run_id','traffic_kind'].sort());
     await page.locator('#policy-dialog').evaluate(dialog=>dialog.close());
-    await page.getByRole('button', {name: '이메일 등록 준비 중'}).waitFor({timeout: 2500});
+    await page.getByRole('button', {name: '이메일 등록 마감'}).waitFor({timeout: 2500});
     assert.equal(await page.locator('#launch-pending button').isDisabled(), true);
     assert.equal(await page.locator('#launch a[href^="mailto:"]').count(), 0);
     assert.equal(await page.locator('#launch-form').isVisible(), false);

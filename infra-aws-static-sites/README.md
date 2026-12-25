@@ -78,7 +78,10 @@ the Status board.
 
 The Status page's Surfaces view lists everything in the feed's `works`. Each
 site needs a `category` and a `summary`. Add work that has no site of its own,
-such as an iOS app or a blog post, to the registry's `works` list. Reels and card
+such as an iOS app or a blog post, to the registry's `works` list. `category` is
+what you do there: `운영`, `콘텐츠`, `사진`, `여행`, `지식`, `손님용`, or `코드` for work
+that exists only on GitHub. Give a work a `parent`, the `name` of another entry, to
+fold it under that entry instead of adding one more screen to the list. Reels and card
 news are read from `sites/minimalcollector/episodes.json` and
 `sites/library/dist/index.html`, so they need no registry entry.
 
@@ -129,7 +132,7 @@ Adding a new app has two steps:
   "name": "Notes",
   "domain_name": "notes.aws.shdkej.com",
   "kind": "archive",
-  "category": "웹",
+  "category": "지식",
   "summary": "정적 노트 모음",
   "detail": "Static notes archive",
   "deployment_name": "notes",

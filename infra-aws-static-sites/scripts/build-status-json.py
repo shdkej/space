@@ -88,6 +88,7 @@ def content_works(root):
     works = [
         {
             "category": "릴스",
+            "parent": "Minimal Collector",
             "name": episode["title"],
             "summary": episode["subject"],
             "url": f"https://minimalcollector.com/reels/{episode['number']:02d}.html",
@@ -100,6 +101,7 @@ def content_works(root):
     works.extend(
         {
             "category": "카드뉴스",
+            "parent": "Card News Library",
             "name": item["title"],
             "summary": item["date"],
             "url": "https://library.aws.shdkej.com/#" + quote(item["id"]),

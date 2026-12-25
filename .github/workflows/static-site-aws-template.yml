@@ -122,6 +122,8 @@ jobs:
 
             if git diff --name-only "$base" "$CURRENT_SHA" -- \
               'infra-aws-static-sites/sites/registry.json' \
+              'infra-aws-static-sites/sites/library/dist/index.html' \
+              'infra-aws-static-sites/sites/minimalcollector/episodes.json' \
               'infra-aws-static-sites/sites/status/release.json' \
               'infra-aws-static-sites/scripts/prepare-status-release.sh' \
               'infra-aws-static-sites/scripts/build-status-json.py' \

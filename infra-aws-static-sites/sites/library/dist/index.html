@@ -1411,6 +1411,16 @@
     renderFeatured();
     renderRows();
     bindEvents();
+
+    // A link such as /#<card-news-id> opens that set.
+    function openLinkedItem() {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (!ITEMS.some((item) => item.id === id)) return;
+      selectItem(id, window.matchMedia("(max-width: 1180px)").matches);
+      document.querySelector(`.issue-row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center" });
+    }
+    window.addEventListener("hashchange", openLinkedItem);
+    openLinkedItem();
   </script>
 </body>
 </html>

@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
@@ -79,6 +80,47 @@ def check_url(url, timeout, ok_statuses=()):
 
 def title_case_app(app):
     return " ".join(part.capitalize() for part in app.split("-"))
+
+
+def content_works(root):
+    """Reels and card news come from the files that publish them."""
+    sites = Path(root) / "sites"
+    works = [
+        {
+            "category": "릴스",
+            "name": episode["title"],
+            "summary": episode["subject"],
+            "url": f"https://minimalcollector.com/reels/{episode['number']:02d}.html",
+        }
+        for episode in reversed(load_json(sites / "minimalcollector" / "episodes.json"))
+    ]
+    page = (sites / "library" / "dist" / "index.html").read_text(encoding="utf-8")
+    marker = "const LIBRARY = "
+    library, _ = json.JSONDecoder().raw_decode(page[page.index(marker) + len(marker):])
+    works.extend(
+        {
+            "category": "카드뉴스",
+            "name": item["title"],
+            "summary": item["date"],
+            "url": "https://library.aws.shdkej.com/#" + quote(item["id"]),
+        }
+        for item in library["items"]
+        if item["status"] == "published"
+    )
+    return works
+
+
+def build_works(registry, root):
+    sites = [
+        {
+            "category": site["category"],
+            "name": site["name"],
+            "summary": site["summary"],
+            "url": "https://" + site.get("public_domain", site["domain_name"]),
+        }
+        for site in registry["sites"]
+    ]
+    return sites + registry["works"] + content_works(root)
 
 
 def build_status(registry, outputs, resolve_aws=False, check=False, timeout=5):
@@ -173,6 +215,8 @@ def main():
         check=args.check,
         timeout=args.timeout,
     )
+
+    status["works"] = build_works(registry, root)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

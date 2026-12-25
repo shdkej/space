@@ -38,6 +38,7 @@ export interface HookCheck {
   text: string;
   score: number;
   verdict: "후보" | "수정" | "재작성" | "보류" | string;
+  items?: Record<string, number>;
   fix_label?: string;
   fix?: string;
   scored_at?: string;

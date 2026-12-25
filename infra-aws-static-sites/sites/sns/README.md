@@ -24,7 +24,7 @@ aws s3 cp dist/data/items.json s3://static-sns-aws-shdkej-com/data/items.json --
 ```
 
 ## 첫 줄 점검 (후킹 검사기)
-`scripts/score-hooks.py`가 새 소재의 **원문 첫 줄**을 `prompt-archive/skills/custom/hook-check` 채점표로 점검해 `items.json`의 `hook_check`에 붙입니다. `daily-sync.sh`가 매일 실행하며 구독형 Codex CLI를 써서 Clef 한도를 쓰지 않습니다. 점수는 다듬기용이고 조회수 예측이 아니므로 정렬·채택에 쓰지 않습니다. 결과는 `~/.local/state/sns-daily-collect/hook-cache.json`에 보관해 다시 채점하지 않고, 실패해도 게시는 계속됩니다(로그 `[HOOK ERROR]`).
+`scripts/score-hooks.py`가 새 소재의 **원문 첫 줄**을 `prompt-archive/skills/custom/hook-check` 채점표로 점검해 `items.json`의 `hook_check`에 붙입니다. `daily-sync.sh`가 매일 실행하며 구독형 Codex CLI를 써서 Clef 한도를 쓰지 않습니다. 점수는 다듬기용이고 조회수 예측이 아니므로 정렬·채택에 쓰지 않습니다. 카드에는 채점 항목 이름 대신 `web/src/components/HookCheckNote.tsx`의 쉬운 말(좋은 점·아쉬운 점·따라 쓸 때)로 보여 줍니다. 결과는 `~/.local/state/sns-daily-collect/hook-cache.json`에 보관해 다시 채점하지 않고, 실패해도 게시는 계속됩니다(로그 `[HOOK ERROR]`).
 
 ## 일일 자동 수집 · Clef 판정 · S3 동기화 (매일 09:10 KST)
 ```bash

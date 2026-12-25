@@ -36,7 +36,7 @@ def main() -> int:
             "url": r["url"], "platform": "instagram", "text": text[:200],
             "caption": hc.first_line(r["caption"]), "text_from": "표지 글자" if r["cover"] else "캡션 첫 줄",
             "author": r["author"], "published": r["published"], "views": int(r["views"]),
-            "followers": int(r["followers"]), "likes": int(r["likes"]), "ad": bool(hc.AD.search(r["caption"])),
+            "followers": int(r["followers"]), "likes": hc.to_int(r.get("likes")) or None, "ad": bool(hc.AD.search(r["caption"])),
             "measured": r["measured"], "source": r["source"],
         }
     hc.write_json(path, raw)

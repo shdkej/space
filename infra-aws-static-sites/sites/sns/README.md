@@ -29,6 +29,7 @@ aws s3 cp dist/data/items.json s3://static-sns-aws-shdkej-com/data/items.json --
 - 재료: 그날 발견한 후보 전체(`last-candidates.json`, Clef가 뺀 것 포함), 저장된 유튜브 소재, 탐색 보드 영상. 유튜브 지표는 매일 새로 읽습니다.
 - 결과: `~/.local/state/sns-daily-collect/hook-cases.json`. 비정상 값은 `excluded`에 이유와 함께 남깁니다. 기준은 스크립트의 `RULES`에서 바꿉니다.
 - Threads는 조회수가 없어 빠지고, Instagram은 추적 계정 릴스만 팔로워 수가 있어 들어갑니다.
+- 따로 찾아 원본과 대조한 릴스는 `scripts/import-hook-cases.py reels.jsonl`로 넣습니다. 표지에 글자가 있으면 그 글자를, 없으면 캡션 첫 줄을 후킹으로 씁니다. 매일 실행해도 표지 글자는 지워지지 않습니다.
 - 실패해도 게시는 계속되고 로그에 `[HOOK-CASES ERROR]`가 남습니다.
 
 ## 일일 자동 수집 · Clef 판정 · S3 동기화 (매일 09:10 KST)

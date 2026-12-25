@@ -195,12 +195,20 @@ def main() -> int:
     # Instagram: metrics come only from the scrape itself. Threads exposes no view count.
     for c in candidates["items"]:
         if c["platform"] == "instagram" and c.get("published_at"):
-            raw[c["canonical_url"]] = {
+            row = {
                 "url": c["canonical_url"], "platform": "instagram", "text": first_line(c["raw_text"]),
                 "author": c["author"], "published": c["published_at"], "views": to_int(c.get("views")),
                 "followers": to_int(c.get("followers")), "likes": to_int(c.get("likes")) or None,
                 "ad": bool(AD.search(c["raw_text"])), "measured": candidates["date"],
             }
+            # The same reel may already be here as /reel/ or /p/, with cover text from import-hook-cases.py.
+            code = c["canonical_url"].rstrip("/").rsplit("/", 1)[-1]
+            known = next((u for u in raw if u.rstrip("/").endswith("/" + code)), None)
+            if known and not (row["views"] and row["followers"]):
+                continue
+            if known and raw[known].get("text_from"):
+                row = {**raw[known], **{k: row[k] for k in ("views", "followers", "likes", "measured")}}
+            raw[known or row["url"]] = row
 
     # YouTube: ids from every place we already look, then fresh metrics for all of them.
     ids = {youtube_id(u) for u in raw} | {youtube_id(c["canonical_url"]) for c in candidates["items"]}

@@ -32,6 +32,10 @@ COLLECT_STATUS=0
   --run-clef \
   --output "$SITE_DIR/dist/data/items.json"
 
+# 2.5 Attach hook-check results to the first line of new posts (never blocks publishing)
+"$PYTHON_BIN" "$SCRIPT_DIR/score-hooks.py" \
+  --items "$SITE_DIR/dist/data/items.json" || echo "[HOOK ERROR] scoring incomplete; publishing without new results"
+
 # 3. Publish fresh items.json directly to S3 (served live by /api/items and static fallback)
 "$AWS_BIN" s3 cp "$SITE_DIR/dist/data/items.json" "s3://$BUCKET/data/items.json" \
   --cache-control "no-cache, max-age=0" \

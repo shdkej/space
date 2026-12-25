@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
 import { EmbedStage } from "@/components/EmbedStage";
 import { IdeaCard } from "@/components/IdeaCard";
+import { HookCheckNote } from "@/components/HookCheckNote";
 import { Sidebar } from "@/components/Sidebar";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { computeAffinityMap } from "@/lib/affinity";
@@ -1107,6 +1108,7 @@ export function App() {
                     <div className="mb-1 text-[11px] font-semibold text-zinc-400">요약</div>
                     <p className="text-sm font-medium text-zinc-800">{inspectItem.summary}</p>
                   </div>
+                  <HookCheckNote check={inspectItem.hook_check} />
                   <div className="flex flex-wrap gap-1.5 text-xs text-zinc-600">
                     <Badge variant="outline">{inspectItem.category}</Badge>
                     <Badge variant="secondary">{inspectItem.format}</Badge>

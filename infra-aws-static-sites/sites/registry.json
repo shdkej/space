@@ -1,17 +1,6 @@
 {
   "sites": [
     {
-      "app": "agent-adapt",
-      "name": "Agent Adapt",
-      "domain_name": "agent-adapt.aws.shdkej.com",
-      "kind": "landing",
-      "category": "웹",
-      "summary": "사이트를 이해하고 방문자를 돕는 웹 에이전트",
-      "detail": "A site agent that understands, represents, and acts for an existing website",
-      "deployment_name": "agent adapt",
-      "spa_fallback": false
-    },
-    {
       "app": "status",
       "name": "Status",
       "domain_name": "status.aws.shdkej.com",
@@ -32,36 +21,6 @@
       "detail": "World travel planning board deployed as a separate static app",
       "deployment_name": "travel ops",
       "spa_fallback": true
-    },
-    {
-      "app": "safety-map",
-      "name": "Night Ledger / Safety Map",
-      "domain_name": "safety-map.aws.shdkej.com",
-      "kind": "tool",
-      "category": "웹",
-      "summary": "10개 도시의 여행 맥락과 공식 안내 확인",
-      "detail": "Static, no-live-data travel context map with local-only input handling",
-      "deployment_name": "safety map",
-      "spa_fallback": false,
-      "tags": {
-        "data_boundary": "fixture-only",
-        "privacy_boundary": "no-user-data"
-      }
-    },
-    {
-      "app": "safety-map-experiment-03",
-      "name": "Safety Map Experiment 03",
-      "domain_name": "safety-map-experiment-03.aws.shdkej.com",
-      "kind": "tool",
-      "category": "웹",
-      "summary": "세계 지도에서 장소와 로마의 공개 자료 탐색",
-      "detail": "Interactive global place map with an explicit no-safety-data boundary",
-      "deployment_name": "safety map experiment 03",
-      "spa_fallback": false,
-      "tags": {
-        "data_boundary": "no-safety-claims",
-        "privacy_boundary": "no-user-data"
-      }
     },
     {
       "app": "library",
@@ -98,18 +57,6 @@
       "detail": "Static Virtue Rebirth web app connected directly to Lambda scoring",
       "deployment_name": "virtue web static",
       "spa_fallback": true
-    },
-    {
-      "app": "launch-timeline",
-      "name": "Launch Timeline",
-      "domain_name": "launch-timeline.aws.shdkej.com",
-      "kind": "tool",
-      "category": "웹",
-      "summary": "앱 출시 홍보 사례를 날짜순으로 탐색",
-      "detail": "실제 공개 SNS 원문을 수집해 앱 출시 홍보 흐름을 날짜순으로 보여주는 벤치마킹 도구",
-      "deployment_name": "launch timeline",
-      "spa_fallback": true,
-      "api_origins": []
     },
     {
       "app": "control-center-cms",
@@ -220,7 +167,6 @@
     {"category": "글·지식", "name": "ERP 서버 개발 스텝 바이 스텝 & 회고", "summary": "2020-03-23", "url": "https://shdkej.com/deploy_erp_server_story/"},
     {"category": "도구", "name": "사진정리 · Clef", "summary": "사진을 올리면 주제별로 분류", "url": "https://images.aws.shdkej.com/sort/"},
     {"category": "도구", "name": "이미지 작업대", "summary": "이미지 크기와 형식 바꾸기", "url": "https://images.aws.shdkej.com/tools/image-converter/"},
-    {"category": "도구", "name": "Agent Metrics", "summary": "에이전트 지표와 판단 기준 지도", "url": "https://metrics.oracle.shdkej.com/"},
     {"category": "도구", "name": "Video Automation", "summary": "영상 하나로 롱폼·숏츠·썸네일 만들기", "url": "https://github.com/shdkej/video-automation"},
     {"category": "도구", "name": "note-server", "summary": "Go로 만든 노트 서버", "url": "https://github.com/shdkej/note-server"},
     {"category": "도구", "name": "note-reminder", "summary": "노트를 다시 꺼내 주는 알림", "url": "https://github.com/shdkej/note-reminder"},

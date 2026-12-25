@@ -32,9 +32,9 @@ COLLECT_STATUS=0
   --run-clef \
   --output "$SITE_DIR/dist/data/items.json"
 
-# 2.5 Attach hook-check results to the first line of new posts (never blocks publishing)
-"$PYTHON_BIN" "$SCRIPT_DIR/score-hooks.py" \
-  --items "$SITE_DIR/dist/data/items.json" || echo "[HOOK ERROR] scoring incomplete; publishing without new results"
+# 2.5 Refresh the hook-check case library from what took off (never blocks publishing)
+"$PYTHON_BIN" "$SCRIPT_DIR/hook-cases.py" \
+  --items "$SITE_DIR/dist/data/items.json" --state "$STATE_DIR" || echo "[HOOK-CASES ERROR] refresh incomplete; see lines above"
 
 # 3. Publish fresh items.json directly to S3 (served live by /api/items and static fallback)
 "$AWS_BIN" s3 cp "$SITE_DIR/dist/data/items.json" "s3://$BUCKET/data/items.json" \

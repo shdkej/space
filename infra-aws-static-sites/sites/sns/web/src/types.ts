@@ -34,18 +34,7 @@ export interface ClefVerdict {
 export type UseTag = "소재" | "레퍼런스" | "나중에";
 export const USE_TAGS: UseTag[] = ["소재", "레퍼런스", "나중에"];
 
-export interface HookCheck {
-  text: string;
-  score: number;
-  verdict: "후보" | "수정" | "재작성" | "보류" | string;
-  items?: Record<string, number>;
-  fix_label?: string;
-  fix?: string;
-  scored_at?: string;
-}
-
 export interface SnsItem {
-  hook_check?: HookCheck | null;
   use_tag?: UseTag;
   id: string;
   platform: Platform;

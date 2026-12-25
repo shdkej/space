@@ -231,7 +231,9 @@ def collect_instagram(sources: dict, day_seed: int, apify_token: str) -> list[di
         canon = sn.canonicalize(url, "instagram")
         user = (row.get("ownerUsername") or "").lstrip("@")
         parent = row.get("parent") if isinstance(row.get("parent"), dict) else {}
-        raw_foll = row.get("ownerFollowersCount") or parent.get("followersCount") or row.get("followersCount")
+        meta = row.get("metaData") if isinstance(row.get("metaData"), dict) else {}
+        meta_foll = meta.get("followersCount") if meta.get("username") == user else None  # account pages only, not hashtags
+        raw_foll = row.get("ownerFollowersCount") or parent.get("followersCount") or row.get("followersCount") or meta_foll
         foll = int(raw_foll) if str(raw_foll or "").isdigit() and int(raw_foll) > 0 else None
         like_cnt = int(row["likesCount"]) if (isinstance(row.get("likesCount"), int) and row["likesCount"] > 0) else 0
         play_cnt = int(row["videoPlayCount"]) if (isinstance(row.get("videoPlayCount"), int) and row["videoPlayCount"] > 0) else 0
@@ -533,6 +535,15 @@ def main() -> None:
         by_url.setdefault(c["canonical_url"], c)
     discovered = list(by_url.values())
     print(f"Discovered {len(discovered)} unique posts (Threads={sum(1 for x in discovered if x['platform']=='threads')}, IG={sum(1 for x in discovered if x['platform']=='instagram')}, YT={sum(1 for x in discovered if x['platform']=='youtube')}).")
+
+    # Everything discovered, including what Clef drops later, feeds hook-cases.py
+    if args.receipt and not args.dry_run:
+        keep = ("platform", "canonical_url", "author", "raw_text", "views", "followers", "likes", "published_at")
+        args.receipt.parent.mkdir(parents=True, exist_ok=True)
+        (args.receipt.parent / "last-candidates.json").write_text(json.dumps({
+            "date": datetime.now(timezone(timedelta(hours=9))).date().isoformat(),
+            "items": [{k: c.get(k, "") for k in keep} for c in discovered],
+        }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     # 2. Deduplicate against live Notion DB
     existing = fetch_existing_notion_urls(notion_token, args.db_id)

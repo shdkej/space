@@ -20,7 +20,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmbedStage } from "@/components/EmbedStage";
-import { HookCheckNote } from "@/components/HookCheckNote";
 import { cn } from "@/lib/utils";
 import { USE_TAGS, type SnsItem, type TriageStatus, type UseTag } from "@/types";
 
@@ -305,8 +304,6 @@ export const IdeaCard = React.memo(function IdeaCard({
               {item.summary}
             </p>
           </div>
-
-          <HookCheckNote check={item.hook_check} />
 
           {/* Clef Multi-Factor Signals + Reelroom Grounded Evidence */}
           {clef && (clef.originality || clef.effort || clef.best_format || clef.noise || clef.fit_reason || clef.evidence_quote) && (

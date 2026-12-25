@@ -23,8 +23,13 @@ python3 scripts/sync-notion.py --run-clef --write-notion
 aws s3 cp dist/data/items.json s3://static-sns-aws-shdkej-com/data/items.json --cache-control "no-cache, max-age=0"
 ```
 
-## 첫 줄 점검 (후킹 검사기)
-`scripts/score-hooks.py`가 새 소재의 **원문 첫 줄**을 `prompt-archive/skills/custom/hook-check` 채점표로 점검해 `items.json`의 `hook_check`에 붙입니다. `daily-sync.sh`가 매일 실행하며 구독형 Codex CLI를 써서 Clef 한도를 쓰지 않습니다. 점수는 다듬기용이고 조회수 예측이 아니므로 정렬·채택에 쓰지 않습니다. 카드에는 채점 항목 이름 대신 `web/src/components/HookCheckNote.tsx`의 쉬운 말(좋은 점·아쉬운 점·따라 쓸 때)로 보여 줍니다. 결과는 `~/.local/state/sns-daily-collect/hook-cache.json`에 보관해 다시 채점하지 않고, 실패해도 게시는 계속됩니다(로그 `[HOOK ERROR]`).
+## 후킹 사례 모음 (후킹 검사기 재료)
+`scripts/hook-cases.py`가 매일 수집 뒤에 실행되어 **팔로워 대비 조회수**로 잘 터진 첫 줄과 안 터진 첫 줄을 모읍니다. 수집한 글에 점수를 매기지 않고 화면에도 표시하지 않습니다. 내 문구 검사는 요청할 때 `prompt-archive/skills/custom/hook-check` 스킬이 이 사례로 합니다.
+
+- 재료: 그날 발견한 후보 전체(`last-candidates.json`, Clef가 뺀 것 포함), 저장된 유튜브 소재, 탐색 보드 영상. 유튜브 지표는 매일 새로 읽습니다.
+- 결과: `~/.local/state/sns-daily-collect/hook-cases.json`. 비정상 값은 `excluded`에 이유와 함께 남깁니다. 기준은 스크립트의 `RULES`에서 바꿉니다.
+- Threads는 조회수가 없어 빠지고, Instagram은 추적 계정 릴스만 팔로워 수가 있어 들어갑니다.
+- 실패해도 게시는 계속되고 로그에 `[HOOK-CASES ERROR]`가 남습니다.
 
 ## 일일 자동 수집 · Clef 판정 · S3 동기화 (매일 09:10 KST)
 ```bash

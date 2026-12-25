@@ -227,7 +227,8 @@
     {"category": "도구", "name": "AI 리뷰 봇", "summary": "코드 리뷰를 돕는 봇", "url": "https://github.com/shdkej/ai-review-bot"},
     {"category": "도구", "name": "텔레그램 봇", "summary": "Lambda에서 도는 개인 봇", "url": "https://github.com/shdkej/my-telegram-bot"},
     {"category": "채널", "name": "Instagram", "summary": "@minimal_collector", "url": "https://www.instagram.com/minimal_collector/"},
-    {"category": "채널", "name": "Threads", "summary": "@minimal_collector", "url": "https://www.threads.com/@minimal_collector"}
+    {"category": "채널", "name": "Threads", "summary": "@minimal_collector", "url": "https://www.threads.com/@minimal_collector"},
+    {"category": "채널", "name": "Threads", "summary": "@_archivenoh", "url": "https://www.threads.com/@_archivenoh"}
   ],
   "agents": [
     {

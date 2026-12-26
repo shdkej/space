@@ -1135,6 +1135,7 @@ export function App() {
             setPinError("");
             setPinModalOpen(true);
           }}
+          onUnmark={(it) => mutateTriage(it, { use_tag: "소재" }, true)}
           showToast={showToast}
         />
       ) : (

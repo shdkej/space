@@ -93,10 +93,12 @@ interface ReferenceBoardProps {
   itemsLoading: boolean;
   ownerPin: string;
   onRequirePin: () => void;
+  /** 소재함의 용도를 '레퍼런스'에서 '소재'로 되돌린다. */
+  onUnmark: (item: SnsItem) => void;
   showToast: (msg: string) => void;
 }
 
-export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, showToast }: ReferenceBoardProps) {
+export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, onUnmark, showToast }: ReferenceBoardProps) {
   const [data, setData] = React.useState<ReferencePayload | null>(null);
   const [error, setError] = React.useState(false);
   const [category, setCategory] = React.useState(ALL);
@@ -147,12 +149,17 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
   const byId = React.useMemo(() => new Map(references.map((r) => [r.id, r])), [references]);
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const inSource = references.filter(
-    (r) => (source === "all" || (source === "sns") === !!r.item) && words.every((w) => r.search.includes(w))
-  );
   const saved = data?.items || {};
   // 소재함에서 용도를 '레퍼런스'로 정한 글은 분류 전이라도 전체에 나온다
   const marked = (r: Reference) => r.item?.use_tag === "레퍼런스";
+  // SNS 글은 용도가 '레퍼런스'이거나 분류한 것만 레퍼런스다. 둘 다 없애면 이 화면에서 빠진다
+  const isReference = (r: Reference) => !r.item || marked(r) || !!saved[r.id];
+  const inSource = references.filter(
+    (r) =>
+      isReference(r) &&
+      (source === "all" || (source === "sns") === !!r.item) &&
+      words.every((w) => r.search.includes(w))
+  );
   // 기록은 디자인 레퍼런스가 아니므로 전체에 섞지 않는다
   const record = data?.record_category;
   const groups: Record<string, Reference[]> = {
@@ -220,6 +227,32 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
     }
   };
 
+  /** 이전·다음 목록에서 빼고, 남은 것이 없으면 상세 창을 닫는다. */
+  const dropFromOpen = (id: string) =>
+    setOpen((o) => {
+      const ids = o?.ids.filter((v) => v !== id) || [];
+      return o && ids.length ? { ids, index: Math.min(o.index, ids.length - 1) } : null;
+    });
+
+  /** SNS 글을 레퍼런스에서만 뺀다. 글은 소재함에 그대로 남는다. */
+  const removeItem = async (reference: Reference) => {
+    if (!reference.item || requirePin()) return;
+    const before = saved[reference.id];
+    if (before) {
+      applyCategory(reference.id, "");
+      try {
+        await post("", { id: reference.id, category: "" });
+      } catch (err) {
+        applyCategory(reference.id, before);
+        showToast(`빼지 못했어요. ${reason(err)}`.trim());
+        return;
+      }
+    }
+    dropFromOpen(reference.id);
+    showToast("레퍼런스에서 뺐어요. 글은 소재함에 남아 있어요.");
+    if (marked(reference)) onUnmark(reference.item);
+  };
+
   const upload = async (files: File[]) => {
     if (!files.length || requirePin()) return;
     const target = data?.categories.includes(category) ? category : "";
@@ -259,8 +292,7 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
     showToast([result, failure && `${files.length - done}장은 올리지 못했어요. ${failure}`].filter(Boolean).join(" "));
   };
 
-  // SNS 글은 대부분 디자인 레퍼런스가 아니므로, 레퍼런스로 표시한 글과 사진만 맡긴다
-  const candidates = groups[UNSORTED].filter((r) => (!r.item || marked(r)) && !unsure.has(r.id));
+  const candidates = groups[UNSORTED].filter((r) => !unsure.has(r.id));
   const suggest = async () => {
     if (requirePin()) return;
     const queue = candidates.slice(0, SUGGEST_BATCH);
@@ -320,10 +352,7 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
       showToast(`지우지 못했어요. ${reason(err)}`.trim());
       return "error" as const;
     }
-    setOpen((o) => {
-      const ids = o?.ids.filter((v) => v !== id) || [];
-      return o && ids.length ? { ids, index: Math.min(o.index, ids.length - 1) } : null;
-    });
+    dropFromOpen(id);
     setData((d) => d && { ...d, images: d.images.filter((row) => row.key !== key) });
     showToast("사진을 지웠어요.");
     return "ok" as const;
@@ -517,19 +546,30 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
               </div>
               <div className="relative shrink-0 rounded-t-2xl bg-white pt-1 shadow-[0_-1px_0_rgb(24_24_27/0.05),0_-12px_32px_-12px_rgb(24_24_27/0.25)]">
                 <div className="space-y-2 px-3 pb-2 lg:px-5">
-                  <div className="flex min-h-11 items-center justify-between gap-3">
-                    <DialogPrimitive.Title className="line-clamp-2 text-sm font-semibold text-zinc-950">
+                  <div className="flex min-h-11 flex-wrap items-center justify-end gap-x-3">
+                    <DialogPrimitive.Title className="line-clamp-2 min-w-0 flex-1 basis-40 text-sm font-semibold text-zinc-950">
                       {current.title}
                     </DialogPrimitive.Title>
-                    <a
-                      href={current.item ? current.item.canonical_url || current.item.original_url : current.image}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-zinc-950 hover:bg-zinc-950/[0.07]"
-                    >
-                      {current.item ? `${platformName(current.item)}에서 보기` : "원본 보기"}
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
+                    <div className="flex shrink-0 items-center">
+                      {current.item && isReference(current) && (
+                        <button
+                          type="button"
+                          onClick={() => removeItem(current)}
+                          className="inline-flex h-11 items-center rounded-lg px-2 text-[13px] font-semibold text-red-700 hover:bg-zinc-950/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          레퍼런스에서 빼기
+                        </button>
+                      )}
+                      <a
+                        href={current.item ? current.item.canonical_url || current.item.original_url : current.image}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-zinc-950 hover:bg-zinc-950/[0.07]"
+                      >
+                        {current.item ? `${platformName(current.item)}에서 보기` : "원본 보기"}
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                   {!current.item && (
                     <PhotoTools

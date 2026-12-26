@@ -30,7 +30,7 @@ aws s3 cp dist/data/items.json s3://static-sns-aws-shdkej-com/data/items.json --
 ```
 
 ## 후킹 사례 모음 (후킹 검사기 재료)
-`scripts/hook-cases.py`가 매일 수집 뒤에 실행되어 **팔로워 대비 조회수**로 잘 터진 첫 줄과 안 터진 첫 줄을 모읍니다. 수집한 글에 점수를 매기지 않고 화면에도 표시하지 않습니다. 내 문구 검사는 요청할 때 `prompt-archive/skills/custom/hook-check` 스킬이 이 사례로 합니다.
+`scripts/hook-cases.py`가 매일 수집 뒤에 실행되어 **팔로워 대비 조회수**로 잘 터진 첫 줄과 안 터진 첫 줄을 모읍니다. 수집한 글에 점수를 매기지 않고 화면에도 표시하지 않습니다. 내 문구 검사는 요청할 때 `prompt-archive/skills/custom/hooking-point-check` 스킬이 이 사례로 합니다.
 
 - 재료: 그날 발견한 후보 전체(`last-candidates.json`, Clef가 뺀 것 포함), 저장된 유튜브 소재, 탐색 보드 영상. 유튜브 지표는 매일 새로 읽습니다.
 - 결과: `~/.local/state/sns-daily-collect/hook-cases.json`. 비정상 값은 `excluded`에 이유와 함께 남깁니다. 기준은 스크립트의 `RULES`에서 바꿉니다.

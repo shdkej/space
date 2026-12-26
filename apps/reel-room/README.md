@@ -18,7 +18,7 @@
 
 ## 데이터·비밀·복구
 
-`OPENAI_API_KEY`는 기존 `reel-room-env` Secret을 재사용합니다. 키를 코드·브라우저·Terraform에 저장하지 않습니다. 모델 환경변수와 검색 API 설정은 소스 README를 따릅니다. 같은 Secret의 `NAVER_SEARCH_ACCESS_LICENSE`, `NAVER_SEARCH_SECRET_KEY`, `NAVER_SEARCH_CUSTOMER_ID`, `GOG_YOUTUBE_API_KEY`는 사용자의 keyword-title 스킬과 같은 계정 설정을 재사용합니다. 네이버 검색과 YouTube는 AI 호출 없이 동작합니다. 서버 키 값은 파일·Git·브라우저에 넣지 않습니다. Commons 검색에는 키가 없습니다.
+`OPENAI_API_KEY`는 기존 `reel-room-env` Secret을 재사용합니다. 키를 코드·브라우저·Terraform에 저장하지 않습니다. 모델 환경변수와 검색 API 설정은 소스 README를 따릅니다. 같은 Secret의 `NAVER_SEARCH_ACCESS_LICENSE`, `NAVER_SEARCH_SECRET_KEY`, `NAVER_SEARCH_CUSTOMER_ID`, `GOG_YOUTUBE_API_KEY`는 사용자의 title-and-naming 스킬과 같은 계정 설정을 재사용합니다. 네이버 검색과 YouTube는 AI 호출 없이 동작합니다. 서버 키 값은 파일·Git·브라우저에 넣지 않습니다. Commons 검색에는 키가 없습니다.
 
 운영 이미지 모델은 `VIDAUTO_STUDIO_IMAGE_MODEL=gpt-image-1.5`로 명시합니다. 초기 구현의 기본값 gpt-image-1은 종료된 모델이므로 사용하지 않습니다. 계정 모델 목록과 OpenAI 공식 Image API에서 1.5의 지원 및 기존 low·1024×1536·복수 후보 인자를 확인했습니다.
 

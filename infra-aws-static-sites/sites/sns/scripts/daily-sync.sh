@@ -32,7 +32,7 @@ COLLECT_STATUS=0
   --run-clef \
   --output "$SITE_DIR/dist/data/items.json"
 
-# 2.5 Refresh the hook-check case library from what took off (never blocks publishing)
+# 2.5 Refresh the hooking-point-check case library from what took off (never blocks publishing)
 "$PYTHON_BIN" "$SCRIPT_DIR/hook-cases.py" \
   --items "$SITE_DIR/dist/data/items.json" --state "$STATE_DIR" || echo "[HOOK-CASES ERROR] refresh incomplete; see lines above"
 

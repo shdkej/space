@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the hook-check case library: Korean first lines that really took off, and ones that did not.
+"""Build the hooking-point-check case library: Korean first lines that really took off, and ones that did not.
 
 Runs every morning after collect-daily.py. The yardstick is views / followers. Rows whose ratio
 cannot be trusted are excluded with a reason, never silently. Nothing is scored here; the
-hook-check skill reads the result when the user asks to check their own line.
+hooking-point-check skill reads the result when the user asks to check their own line.
 
 State (default ~/.local/state/sns-daily-collect):
   last-candidates.json   everything collect-daily.py discovered today (input)

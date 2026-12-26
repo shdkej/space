@@ -906,12 +906,9 @@ export function App() {
           onValueChange={(v) => setQueueTab(v as QueueTab)}
           className="h-11 w-full gap-1 pl-2 pr-1.5 min-[375px]:pl-2.5 min-[375px]:pr-2"
         >
-          <span className="min-w-0 text-left">
-            <span className="flex items-center gap-1 leading-4 text-zinc-900">
-              {activeTab?.dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", activeTab.dot)} />}
-              {queueTab}
-            </span>
-            <span className="block text-[11px] font-normal leading-[14px] tabular-nums text-zinc-600">{positionText}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-zinc-900">
+            {activeTab?.dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", activeTab.dot)} />}
+            {queueTab}
           </span>
           <ChevronDown className="h-3 w-3 shrink-0 text-zinc-500" />
         </Select>
@@ -1217,17 +1214,23 @@ export function App() {
                   mobileView === "two" ? "grid grid-cols-2 gap-2 p-2" : mobileView === "list" ? "" : "space-y-2"
                 )}
               >
-                {visibleItems.slice(0, mobileLimit).map((item) => {
+                {visibleItems.slice(0, mobileLimit).map((item, index) => {
+                  const position = `${index + 1}/${visibleItems.length}`;
                   const props = {
                     item,
                     isSeen: !!seen[item.id],
                     onOpen: openFromList,
                     onTriage: judgeInList,
                   };
-                  if (mobileView === "list") return <MobileRow key={item.id} {...props} />;
+                  if (mobileView === "list") return <MobileRow key={item.id} {...props} position={position} />;
                   if (mobileView === "two") return <MobileTile key={item.id} {...props} />;
                   return (
-                    <MobileCard key={item.id} {...props} onInspect={handleInspect}>
+                    <MobileCard
+                      key={item.id}
+                      {...props}
+                      position={position}
+                      onInspect={handleInspect}
+                    >
                       {renderDetails(item)}
                     </MobileCard>
                   );

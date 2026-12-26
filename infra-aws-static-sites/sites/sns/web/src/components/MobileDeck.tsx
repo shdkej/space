@@ -98,6 +98,7 @@ export function MobileDeck({
               item={item}
               active={id === ids[index]}
               isSeen={isSeen(id)}
+              position={`${ids.indexOf(id) + 1}/${ids.length}`}
               onInspect={onInspect}
             >
               {renderDetails(item)}
@@ -162,6 +163,7 @@ export function MobileDeck({
 }
 
 interface DeckSlideProps {
+  position: string;
   item: SnsItem;
   active: boolean;
   isSeen: boolean;
@@ -172,7 +174,7 @@ interface DeckSlideProps {
 /** 콘텐츠 아래로 이만큼은 비워, 정보가 더 있다는 것이 보이게 한다 */
 const INFO_PEEK = 40;
 
-function DeckSlide({ item, active, isSeen, onInspect, children }: DeckSlideProps) {
+function DeckSlide({ item, active, isSeen, position, onInspect, children }: DeckSlideProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const headRef = React.useRef<HTMLDivElement>(null);
   const [fitHeight, setFitHeight] = React.useState(0);
@@ -200,7 +202,7 @@ function DeckSlide({ item, active, isSeen, onInspect, children }: DeckSlideProps
       )}
     >
       <div ref={headRef} className="pb-1.5 pt-1">
-        <ItemHead item={item} isSeen={isSeen} wrapAuthor onInspect={onInspect} />
+        <ItemHead item={item} isSeen={isSeen} position={position} wrapAuthor onInspect={onInspect} />
       </div>
       <EmbedStage item={item} preload fitHeight={fitHeight} bare maxHeightClass="" />
       <div className="pb-16 pt-3">{children}</div>

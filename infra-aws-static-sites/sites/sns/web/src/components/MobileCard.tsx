@@ -18,13 +18,14 @@ interface ListItemProps {
 }
 
 interface MobileCardProps extends ListItemProps {
+  position: string;
   onInspect: (item: SnsItem) => void;
   /** 전체 정보와 도구 (ItemDetails) */
   children: React.ReactNode;
 }
 
 /** 1열 카드. 판별 버튼을 콘텐츠와 정보 사이에 두어 어느 쪽을 보고 있어도 바로 누를 수 있다. */
-export function MobileCard({ item, isSeen, onOpen, onInspect, onTriage, children }: MobileCardProps) {
+export function MobileCard({ item, isSeen, position, onOpen, onInspect, onTriage, children }: MobileCardProps) {
   const isMeta = item.platform !== "youtube" && item.oembed_ok && !!item.oembed_html;
   const boxRef = React.useRef<HTMLDivElement>(null);
   const [embed, setEmbed] = React.useState({ ready: false, overflowing: false });
@@ -69,7 +70,7 @@ export function MobileCard({ item, isSeen, onOpen, onInspect, onTriage, children
 
   return (
     <article data-id={item.id} className="scroll-mt-[108px] bg-white pb-3 pt-2">
-      <ItemHead item={item} isSeen={isSeen} onOpen={onOpen} onInspect={onInspect} />
+      <ItemHead item={item} isSeen={isSeen} position={position} onOpen={onOpen} onInspect={onInspect} />
 
       <div ref={boxRef} className="relative mt-2.5">
         <EmbedStage item={item} bare maxHeightClass={isMeta ? (embed.ready ? "max-h-[360px]" : "h-[360px]") : ""} />
@@ -93,12 +94,13 @@ export function MobileCard({ item, isSeen, onOpen, onInspect, onTriage, children
   );
 }
 
-function Source({ item, isSeen }: { item: SnsItem; isSeen: boolean }) {
+function Source({ item, isSeen, position }: { item: SnsItem; isSeen: boolean; position?: string }) {
   return (
     <span className="flex items-center gap-1.5 text-xs leading-4 text-zinc-600">
       <span className="shrink-0 font-semibold text-zinc-900">{platformName(item)}</span>
       <span className="min-w-0 truncate">{itemTexts(item).author}</span>
       {isSeen && <Check aria-label="확인함" className="h-3 w-3 shrink-0" />}
+      {position && <span className="ml-auto shrink-0 pl-1 tabular-nums">{position}</span>}
     </span>
   );
 }
@@ -142,14 +144,14 @@ function Thumb({ item, className }: { item: SnsItem; className?: string }) {
 }
 
 /** 목록 보기의 한 줄. 여러 소재를 글로 빠르게 비교한다. */
-export function MobileRow({ item, isSeen, onOpen, onTriage }: ListItemProps) {
+export function MobileRow({ item, isSeen, position, onOpen, onTriage }: ListItemProps & { position: string }) {
   const texts = itemTexts(item);
   return (
     <article data-id={item.id} className="scroll-mt-[108px] border-b border-zinc-200 bg-white px-3 py-2.5">
       <button type="button" onClick={() => onOpen(item)} className="block w-full text-left">
         <span className="flex gap-3">
           <span className="min-w-0 flex-1">
-            <Source item={item} isSeen={isSeen} />
+            <Source item={item} isSeen={isSeen} position={position} />
             <span className="mt-1 line-clamp-2 break-keep text-[15px] font-semibold leading-5 text-zinc-950 [overflow-wrap:anywhere]">
               {texts.title}
             </span>

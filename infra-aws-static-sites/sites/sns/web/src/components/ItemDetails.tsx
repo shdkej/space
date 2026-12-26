@@ -49,6 +49,8 @@ export function Fact({ name, children, className }: { name?: string; children: R
 }
 
 interface ItemHeadProps {
+  /** 몇 건 중 몇 번째인지 (예: 3/72) */
+  position: string;
   item: SnsItem;
   isSeen: boolean;
   /** 작성자 이름이 길면 자르지 않고 줄을 바꾼다 */
@@ -57,7 +59,7 @@ interface ItemHeadProps {
   onInspect: (item: SnsItem) => void;
 }
 
-export function ItemHead({ item, isSeen, wrapAuthor = false, onOpen, onInspect }: ItemHeadProps) {
+export function ItemHead({ item, isSeen, position, wrapAuthor = false, onOpen, onInspect }: ItemHeadProps) {
   const texts = itemTexts(item);
   // 본문을 따로 보여주지 않는 소재는 제목이나 요약이 곧 본문이므로 여기에 칠한다
   const quote = !texts.content && texts.quoteKind === "mark" ? texts.quote : "";
@@ -79,16 +81,12 @@ export function ItemHead({ item, isSeen, wrapAuthor = false, onOpen, onInspect }
   );
   return (
     <div className="px-4">
-      <div className="flex min-h-10 items-center gap-2 text-xs text-zinc-600">
+      <div className="flex min-h-10 items-center gap-1.5 text-xs text-zinc-600">
         <span className="shrink-0 font-semibold text-zinc-900">{platformName(item)}</span>
         <span className={cn("min-w-0", wrapAuthor ? "[overflow-wrap:anywhere]" : "truncate")}>{texts.author}</span>
-        {isSeen && (
-          <span className="inline-flex shrink-0 items-center gap-0.5">
-            <Check className="h-3 w-3" />
-            확인함
-          </span>
-        )}
-        <span className="-my-0.5 -mr-3 ml-auto flex shrink-0">
+        {isSeen && <Check aria-label="확인함" className="h-3 w-3 shrink-0" />}
+        <span className="-my-0.5 -mr-3 ml-auto flex shrink-0 items-center">
+          <span className="tabular-nums text-zinc-600">{position}</span>
           <button type="button" onClick={() => onInspect(item)} aria-label="크게 보기" className={ICON_BUTTON}>
             <Maximize2 className="h-4 w-4" />
           </button>

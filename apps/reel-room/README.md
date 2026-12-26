@@ -96,3 +96,9 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 소스 `bfe4e0eede86715113b8a450cc06409fab953b77`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/49919278257)는 스튜디오 상단 **템플릿 허브** 링크와 `/templates/` 정적 경로를 추가합니다. 자막 프리셋 4종(`presets.json`), 릴스 템플릿 3종(`layout.json`), 카드뉴스 템플릿 4종의 OpenPencil 원본(`minimal-template-hub.fig`)과 렌더 PNG 9장을 기존 Basic Auth 보호 아래 제공합니다. 영구 studio 볼륨과 기존 API·인증 설정은 그대로 유지합니다.
 
 배포 직전 복구 기준은 소스 `a7d521c1b7204564c031dfac821a24c8104191e0`, revision **95**, digest `sha256:931b25ac13e72cc4a07e5540095d3611f30fe0849be425f0b7e56b4b230408a0`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다.
+
+## 릴스 글꼴 4종과 사진 목록 주소 변경
+
+소스 `3ae2adf61def7fad73ed87bcf6e0171f99c893ea`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/51913307912)는 썸네일 타이틀·스튜디오 자막·템플릿 분위기에 조선일보명조, 우아한세리프, 히피체, 감다살체를 추가합니다. 템플릿 사진 목록은 `images.aws.shdkej.com/api/images` 대신 `upload.shdkej.com/list`에서 읽습니다. 영구 studio 볼륨과 인증 설정은 그대로 유지합니다.
+
+배포 직전 복구 기준은 소스 `bfe4e0eede86715113b8a450cc06409fab953b77`, revision **96**, digest `sha256:08c0e5119f85e9d0c8023ced14b7f1d0727c7cbbb3bc2a4aaca255a60897db1a`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다. 이전 버전은 `images.aws.shdkej.com` 목록 API를 쓰므로, 그 API를 없앤 뒤에 되돌리면 템플릿 사진 목록이 열리지 않습니다.

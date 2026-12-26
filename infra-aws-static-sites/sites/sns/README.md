@@ -7,12 +7,14 @@ Notion 데이터베이스 `소셜 미디어 콘텐츠`(`4342859c-e195-8170-ba9d-
 - **모바일 (1024px 미만)**: 소재 탐색의 영상·근거·저장 버튼은 카드를 누르면 하단 모달로 열리고, 이전/다음 이동과 휴대폰 뒤로 가기 닫기를 지원합니다. Instagram/YouTube는 탭으로 나누고 목록은 20건씩 더 불러옵니다. 공통 동작은 `web/src/lib/mobile.ts`에 있습니다.
 - **모바일 소재함은 `목록 · 1건 · 1열 · 2열`을 한 메뉴에서 고릅니다**(기본 `1건`, `web/src/components/ViewMenu.tsx`). 메뉴 줄은 한 번만 렌더해 보기를 바꿔도 폭과 위치가 같고, 보던 소재도 유지합니다. `1건`(`MobileDeck.tsx`)은 판별 버튼을 화면 아래에 고정하고 누르면 다음 소재로 넘어갑니다. `1열`·`목록`·`2열`은 `MobileCard.tsx`에 있습니다. `1건`과 `1열`은 PC 카드의 정보를 모두 보여 주며(`ItemDetails.tsx`), `목록`과 `2열`은 소재를 누르면 `1건`으로 열립니다. 네 보기 모두 `되돌리기`를 지원합니다. 사파리 주소창에 가리지 않도록 높이를 `vh`로 계산하지 않고 화면 아래에 고정합니다. 저장 API가 `items.json` 전체를 다시 쓰므로 판별은 한 건씩 순서대로 보냅니다.
 - **메뉴는 본문 위에 떠 있습니다**: 바탕은 밝은 색 하나로 두고, 앱 메뉴·탐색 검색창·모바일 판별 버튼 줄만 `.float-panel`(`web/src/index.css`, 반투명·흐림·그림자)로 띄웁니다. 본문은 스크롤하면 메뉴 밑으로 지나갑니다. 메뉴 바깥 높이(56px, 모바일 소재함 108px)는 스크롤 기준값과 맞물려 있어 함께 바꿔야 합니다. 모바일 소재 탐색의 `탐색 옵션`은 검색창 아래에 겹쳐 열리므로 검색창과 본문이 밀리지 않습니다. 옵션을 접어도 유료 수집량은 버튼에 표시합니다.
-- **레퍼런스 탭 (`web/src/components/ReferenceBoard.tsx`)**: 저장한 SNS 글과 [이미지 아카이브](https://images.aws.shdkej.com) 사진을 같은 분류(`웹·앱 · 카드뉴스·영상 · 공간 · 제품·굿즈 · 그래픽·브랜드`)로 한 화면에 보여 줍니다. 항목을 열어 분류를 누르면 넣고, 고른 분류를 다시 누르면 뺍니다. `미분류`에는 두 곳의 나머지가 모두 나오므로 새 레퍼런스는 여기서 고릅니다.
-  - 분류는 S3 `data/references.json`에만 저장합니다(`sns:<글 ID>`, `img:<사진 key>`). 매일 다시 만드는 `items.json`이나 Notion·이미지 아카이브의 분류는 바꾸지 않습니다. 분류 이름은 `sns-triage-api`의 `REFERENCE_CATEGORIES`가 정본입니다.
+- **레퍼런스 탭 (`web/src/components/ReferenceBoard.tsx`)**: 저장한 SNS 글과 올린 사진을 같은 분류(`웹·앱 · 카드뉴스·영상 · 공간 · 제품·굿즈 · 그래픽·브랜드 · 기록`)로 한 화면에 보여 줍니다. 항목을 열어 분류를 누르면 넣고, 고른 분류를 다시 누르면 뺍니다. `기록`은 여행·음식·일상처럼 디자인 레퍼런스가 아닌 사진이며 `전체`에는 나오지 않습니다. `미분류`에는 두 곳의 나머지가 모두 나옵니다.
+  - 사진은 이 탭에서 올리고, 메모를 달고, 지웁니다. 올리기 전에 브라우저가 긴 변 1600px JPEG로 줄입니다. 원본은 Cloudflare R2(`https://img.shdkej.com`)에 있고 목록은 `https://upload.shdkej.com/list`에서 읽습니다. 지우려면 사진 저장소의 삭제 코드가 필요하며, 처음 한 번 입력하면 그 브라우저에만 저장합니다.
+  - `Clef로 분류`는 미분류 사진과 `레퍼런스`로 표시한 글을 한 번에 20개까지 분류합니다. 확률이 50% 이상일 때만 저장하고 나머지는 미분류로 남깁니다.
+  - 분류·메모와 이미지 아카이브에서 옮긴 옛 주제·태그(검색용)는 S3 `data/references.json`에만 저장합니다(분류 `sns:<글 ID>`·`img:<사진 key>`, 사진 정보 `photos.<사진 key>`). 매일 다시 만드는 `items.json`이나 Notion은 바꾸지 않습니다. 분류 이름은 `sns-triage-api`의 `REFERENCE_CATEGORIES`가 정본입니다.
   - Instagram·Threads 그림 주소는 만료되므로 `scripts/sync-ref-thumbs.py`가 작은 사본을 `data/ref-thumbs/`에 둡니다. 매일 동기화 끝에 새 글만 받고, 받지 못한 글은 제목으로 보여 줍니다.
 - **백엔드 (`/api/*`)**: 독립 서비스 `/home/sam/workspace/services/sns-triage-api/` (AWS Lambda Function URL, CloudFront `E2PEMYI82BH7HZ` `api_origins` 연결).
   - `GET /api/health` · `GET /api/items` (S3 최신 `data/items.json`, `no-store`)
-  - `GET /api/references` · `POST /api/references` (레퍼런스 분류 조회·저장, 저장은 오너 PIN 필요)
+  - `GET /api/references` · `POST /api/references` (레퍼런스 분류 조회·저장), `POST /api/references/{photo,note,delete,suggest}` (사진 올리기·메모·삭제·Clef 분류). 저장은 모두 오너 PIN 필요
   - `POST /api/auth/verify` · `POST /api/triage` · `POST /api/clef` (오너 PIN 검증, Notion `PATCH` + S3 반영, 기존 Secrets Manager `image-annotator/cloudflare-clef` 재사용)
 
 ## 개발 및 빌드

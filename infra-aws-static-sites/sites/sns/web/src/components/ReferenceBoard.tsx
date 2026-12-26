@@ -1,9 +1,11 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ImagePlus, Search } from "lucide-react";
+import { PhotoTools } from "@/components/PhotoTools";
 import { ViewMenu } from "@/components/ViewMenu";
 import { platformName, youTubeId } from "@/lib/itemView";
 import { useBackToClose, useMediaQuery } from "@/lib/mobile";
+import { shrinkPhoto } from "@/lib/photo";
 import { cn } from "@/lib/utils";
 import type { SnsItem } from "@/types";
 
@@ -11,6 +13,7 @@ const IMAGE_ORIGIN = "https://img.shdkej.com/";
 const PAGE_SIZE = 60;
 const ALL = "전체";
 const UNSORTED = "미분류";
+const SUGGEST_BATCH = 20;
 
 type Source = "all" | "sns" | "image";
 const SOURCES: { value: Source; label: string }[] = [
@@ -19,19 +22,29 @@ const SOURCES: { value: Source; label: string }[] = [
   { value: "image", label: "이미지" },
 ];
 
+interface Photo {
+  note?: string;
+  // 이미지 아카이브에서 옮겨 온 옛 주제와 태그. 검색에만 쓴다.
+  topic?: string;
+  tags?: string[];
+}
+
 interface ReferencePayload {
   categories: string[];
+  record_category?: string;
+  photos?: Record<string, Photo>;
   items: Record<string, string>;
   images: { key: string; uploaded: string }[];
   archive_ok: boolean;
 }
 
-/** SNS 글과 아카이브 사진을 같은 모양으로 다룬다. */
+/** SNS 글과 올린 사진을 같은 모양으로 다룬다. */
 interface Reference {
   id: string;
   image: string;
   title: string;
   date: string;
+  search: string;
   item?: SnsItem;
 }
 
@@ -44,6 +57,7 @@ function fromItem(item: SnsItem): Reference {
         : `/data/ref-thumbs/${item.id}`,
     title: item.title,
     date: item.saved_date || "",
+    search: [item.title, item.summary, item.traits, item.memo, item.author].filter(Boolean).join(" ").toLowerCase(),
     item,
   };
 }
@@ -88,6 +102,12 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
   const [category, setCategory] = React.useState(ALL);
   const [source, setSource] = React.useState<Source>("all");
   const [limit, setLimit] = React.useState(PAGE_SIZE);
+  const [query, setQuery] = React.useState("");
+  const [uploading, setUploading] = React.useState("");
+  const [suggesting, setSuggesting] = React.useState("");
+  // Clef가 확신하지 못한 것은 다시 눌러도 같은 답이라 이번 접속에서는 건너뛴다
+  const [unsure, setUnsure] = React.useState<Set<string>>(new Set());
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
   // 열어 둔 동안에는 분류를 바꿔도 이전·다음 순서가 바뀌지 않게 목록을 고정한다
   const [open, setOpen] = React.useState<{ ids: string[]; index: number } | null>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
@@ -112,22 +132,31 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
   }, [load]);
 
   const references = React.useMemo(() => {
-    const images: Reference[] = (data?.images || []).map((row) => ({
-      id: `img:${row.key}`,
-      image: IMAGE_ORIGIN + row.key,
-      title: "이미지 아카이브 사진",
-      date: row.uploaded,
-    }));
+    const images: Reference[] = (data?.images || []).map((row) => {
+      const photo = data?.photos?.[row.key] || {};
+      return {
+        id: `img:${row.key}`,
+        image: IMAGE_ORIGIN + row.key,
+        title: photo.topic || "올린 사진",
+        date: row.uploaded,
+        search: [photo.topic, photo.note, ...(photo.tags || [])].filter(Boolean).join(" ").toLowerCase(),
+      };
+    });
     return [...items.map(fromItem), ...images].sort((a, b) => b.date.localeCompare(a.date));
   }, [data, items]);
   const byId = React.useMemo(() => new Map(references.map((r) => [r.id, r])), [references]);
 
-  const inSource = references.filter((r) => source === "all" || (source === "sns") === !!r.item);
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const inSource = references.filter(
+    (r) => (source === "all" || (source === "sns") === !!r.item) && words.every((w) => r.search.includes(w))
+  );
   const saved = data?.items || {};
   // 소재함에서 용도를 '레퍼런스'로 정한 글은 분류 전이라도 전체에 나온다
   const marked = (r: Reference) => r.item?.use_tag === "레퍼런스";
+  // 기록은 디자인 레퍼런스가 아니므로 전체에 섞지 않는다
+  const record = data?.record_category;
   const groups: Record<string, Reference[]> = {
-    [ALL]: inSource.filter((r) => saved[r.id] || marked(r)),
+    [ALL]: inSource.filter((r) => (saved[r.id] ? saved[r.id] !== record : marked(r))),
     [UNSORTED]: inSource.filter((r) => !saved[r.id]).sort((a, b) => Number(marked(b)) - Number(marked(a))),
   };
   for (const name of data?.categories || []) groups[name] = inSource.filter((r) => saved[r.id] === name);
@@ -148,35 +177,156 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
     setOpen((o) => (o && o.ids[o.index + step] ? { ...o, index: o.index + step } : o));
   useBackToClose(!isDesktop && !!current, () => setOpen(null));
 
+  const requirePin = () => {
+    if (ownerPin) return false;
+    setOpen(null);
+    onRequirePin();
+    showToast("저장하려면 오너 PIN을 입력해 주세요.");
+    return true;
+  };
+
+  /** 저장 요청. 실패하면 서버가 준 안내 문구와 상태 코드를 담아 던진다. */
+  const post = async (path: string, body: Record<string, string>) => {
+    const res = await fetch(`/api/references${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(json.error || ""), { status: res.status });
+    return json;
+  };
+  const reason = (err: unknown) => (err instanceof Error && !(err instanceof TypeError) ? err.message : "");
+
+  const applyCategory = (id: string, value: string) =>
+    setData((d) => {
+      if (!d) return d;
+      const rest = { ...d.items };
+      if (value) rest[id] = value;
+      else delete rest[id];
+      return { ...d, items: rest };
+    });
+
   const classify = async (reference: Reference, next: string) => {
-    if (!ownerPin) {
-      setOpen(null);
-      onRequirePin();
-      showToast("분류를 저장하려면 오너 PIN을 입력해 주세요.");
-      return;
-    }
+    if (requirePin()) return;
     const before = saved[reference.id] || "";
-    const apply = (value: string) =>
-      setData((d) => {
-        if (!d) return d;
-        const rest = { ...d.items };
-        if (value) rest[reference.id] = value;
-        else delete rest[reference.id];
-        return { ...d, items: rest };
-      });
-    apply(next);
+    applyCategory(reference.id, next);
     try {
-      const res = await fetch("/api/references", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
-        body: JSON.stringify({ id: reference.id, category: next }),
-      });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "");
-      showToast(next ? `'${next}'에 넣었어요.` : "레퍼런스에서 뺐어요.");
+      await post("", { id: reference.id, category: next });
+      showToast(next ? `'${next}'에 넣었어요.` : "분류에서 뺐어요.");
     } catch (err) {
-      apply(before);
-      showToast(`저장하지 못했어요. ${err instanceof Error ? err.message : ""}`.trim());
+      applyCategory(reference.id, before);
+      showToast(`저장하지 못했어요. ${reason(err)}`.trim());
     }
+  };
+
+  const upload = async (files: File[]) => {
+    if (!files.length || requirePin()) return;
+    const target = data?.categories.includes(category) ? category : "";
+    let done = 0;
+    let failure = "";
+    for (const [i, file] of files.entries()) {
+      setUploading(`${i + 1}/${files.length} 올리는 중`);
+      let image: string;
+      try {
+        image = await shrinkPhoto(file);
+      } catch {
+        failure = "읽을 수 없는 사진 형식이 있어요.";
+        continue;
+      }
+      try {
+        const row = await post("/photo", { image, category: target });
+        setData((d) =>
+          d && {
+            ...d,
+            images: [{ key: row.key, uploaded: row.uploaded }, ...d.images],
+            items: row.category ? { ...d.items, [`img:${row.key}`]: row.category } : d.items,
+          }
+        );
+        done += 1;
+      } catch (err) {
+        failure = reason(err) || "연결을 확인해 주세요.";
+        break;
+      }
+    }
+    setUploading("");
+    if (done) {
+      setQuery("");
+      if (source === "sns") setSource("all");
+      if (!target) setCategory(UNSORTED);
+    }
+    const result = done ? `${done}장을 '${target || UNSORTED}'에 올렸어요.` : "";
+    showToast([result, failure && `${files.length - done}장은 올리지 못했어요. ${failure}`].filter(Boolean).join(" "));
+  };
+
+  // SNS 글은 대부분 디자인 레퍼런스가 아니므로, 레퍼런스로 표시한 글과 사진만 맡긴다
+  const candidates = groups[UNSORTED].filter((r) => (!r.item || marked(r)) && !unsure.has(r.id));
+  const suggest = async () => {
+    if (requirePin()) return;
+    const queue = candidates.slice(0, SUGGEST_BATCH);
+    const total = queue.length;
+    let done = 0;
+    let sorted = 0;
+    let failure = "";
+    setSuggesting(`0/${total} 분류 중`);
+    const worker = async () => {
+      while (queue.length && !failure) {
+        const next = queue.shift()!;
+        try {
+          const row = await post("/suggest", { id: next.id });
+          if (row.sure) {
+            applyCategory(next.id, row.category);
+            sorted += 1;
+          } else setUnsure((set) => new Set(set).add(next.id));
+        } catch (err) {
+          const status = (err as { status?: number }).status;
+          // 그림이 없거나 읽을 수 없는 것은 그 하나만 건너뛴다
+          if (status === 422 || status === 404) setUnsure((set) => new Set(set).add(next.id));
+          else failure = reason(err) || "연결을 확인해 주세요.";
+        }
+        done += 1;
+        setSuggesting(`${done}/${total} 분류 중`);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    setSuggesting("");
+    showToast(
+      failure
+        ? `${sorted}개를 분류하고 멈췄어요. ${failure}`
+        : `${sorted}개를 분류했어요.${total > sorted ? ` ${total - sorted}개는 직접 골라 주세요.` : ""}`
+    );
+  };
+
+  const saveNote = async (key: string, note: string) => {
+    if (requirePin()) return false;
+    try {
+      await post("/note", { id: `img:${key}`, note });
+      setData((d) => d && { ...d, photos: { ...d.photos, [key]: { ...d.photos?.[key], note } } });
+      showToast(note ? "메모를 저장했어요." : "메모를 지웠어요.");
+      return true;
+    } catch (err) {
+      showToast(`메모를 저장하지 못했어요. ${reason(err)}`.trim());
+      return false;
+    }
+  };
+
+  const removePhoto = async (key: string, code: string) => {
+    if (requirePin()) return "error" as const;
+    const id = `img:${key}`;
+    try {
+      await post("/delete", { id, code });
+    } catch (err) {
+      if ((err as { status?: number }).status === 403) return "code" as const;
+      showToast(`지우지 못했어요. ${reason(err)}`.trim());
+      return "error" as const;
+    }
+    setOpen((o) => {
+      const ids = o?.ids.filter((v) => v !== id) || [];
+      return o && ids.length ? { ids, index: Math.min(o.index, ids.length - 1) } : null;
+    });
+    setData((d) => d && { ...d, images: d.images.filter((row) => row.key !== key) });
+    showToast("사진을 지웠어요.");
+    return "ok" as const;
   };
 
   if (error) {
@@ -195,7 +345,7 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
 
   return (
     <main className="px-2 pb-16 pt-2 lg:px-4">
-      <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-3 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
         <div role="group" aria-label="분류" className="no-scrollbar -mx-2 flex gap-1 overflow-x-auto px-2 lg:mx-0 lg:px-0">
           {tabs.map((name) => (
             <button
@@ -213,17 +363,70 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
             </button>
           ))}
         </div>
-        <ViewMenu
-          value={source}
-          options={SOURCES}
-          onChange={(v) => select({ source: v })}
-          className="w-full shrink-0 sm:w-56"
-        />
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+          <ViewMenu
+            value={source}
+            options={SOURCES}
+            onChange={(v) => select({ source: v })}
+            className="w-full shrink-0 sm:w-48"
+          />
+          <label className="relative min-w-0 flex-1 lg:w-44 lg:flex-none">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="레퍼런스 검색"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(PAGE_SIZE);
+              }}
+              placeholder="제목·메모 검색"
+              className="h-11 w-full rounded-lg border border-zinc-950/10 bg-white pl-9 pr-2 text-base text-zinc-950 placeholder:text-zinc-600 focus:border-zinc-900 focus:outline-none lg:h-8 lg:text-[13px]"
+            />
+          </label>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files || []);
+              e.target.value = "";
+              upload(files);
+            }}
+          />
+          <button
+            type="button"
+            disabled={!data || !!uploading}
+            onClick={() => !requirePin() && fileRef.current?.click()}
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 lg:h-8"
+          >
+            <ImagePlus className="h-4 w-4" aria-hidden="true" />
+            <span role="status">{uploading || "사진 올리기"}</span>
+          </button>
+        </div>
       </div>
+
+      {category === UNSORTED && data && !itemsLoading && (candidates.length > 0 || suggesting) && (
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-950/[0.04] py-1.5 pl-3.5 pr-1.5">
+          <p className="text-[13px] leading-5 text-zinc-800">
+            사진과 레퍼런스로 표시한 글 {candidates.length}개를 Clef가 분류할 수 있어요.
+          </p>
+          <button
+            type="button"
+            disabled={!!suggesting}
+            onClick={suggest}
+            className="h-11 shrink-0 whitespace-nowrap rounded-lg bg-white px-3.5 text-[13px] font-semibold text-zinc-950 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 lg:h-9"
+          >
+            <span role="status">{suggesting || `Clef로 ${Math.min(SUGGEST_BATCH, candidates.length)}개 분류`}</span>
+          </button>
+        </div>
+      )}
 
       {data && !data.archive_ok && (
         <p role="status" className="mb-3 text-[13px] text-zinc-700">
-          이미지 아카이브에 연결하지 못해, 이미 분류한 사진만 보여 드려요.
+          사진 저장소에 연결하지 못해, 이미 분류한 사진만 보여 드려요.
         </p>
       )}
 
@@ -233,8 +436,8 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
         </p>
       ) : visible.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-24 text-center text-sm text-zinc-800">
-          <p>여기에는 아직 레퍼런스가 없어요.</p>
-          {category !== UNSORTED && (
+          <p>{words.length ? "검색 결과가 없어요." : "여기에는 아직 레퍼런스가 없어요."}</p>
+          {category !== UNSORTED && !words.length && (
             <button
               type="button"
               onClick={() => select({ category: UNSORTED })}
@@ -302,6 +505,7 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
                 openerRef.current?.focus({ preventScroll: true });
               }}
               onKeyDown={(e) => {
+                if (/^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)) return;
                 if (e.key === "ArrowLeft") move(-1);
                 if (e.key === "ArrowRight") move(1);
               }}
@@ -325,9 +529,17 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </div>
-                {/* 고른 분류를 다시 누르면 레퍼런스에서 빠진다 */}
-                <div role="group" aria-label="분류 바꾸기" className="grid grid-cols-6 gap-1.5 lg:grid-cols-5">
-                  {data?.categories.map((name, i) => {
+                {!current.item && (
+                  <PhotoTools
+                    key={current.id}
+                    note={data?.photos?.[current.id.slice(4)]?.note || ""}
+                    onSaveNote={(note) => saveNote(current.id.slice(4), note)}
+                    onDelete={(code) => removePhoto(current.id.slice(4), code)}
+                  />
+                )}
+                {/* 고른 분류를 다시 누르면 빠진다 */}
+                <div role="group" aria-label="분류 바꾸기" className="grid grid-cols-3 gap-1.5 lg:grid-cols-6">
+                  {data?.categories.map((name) => {
                     const on = saved[current.id] === name;
                     return (
                       <button
@@ -337,8 +549,7 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
                         title={on ? "다시 누르면 빼요" : undefined}
                         onClick={() => classify(current, on ? "" : name)}
                         className={cn(
-                          "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:col-span-1",
-                          i < 3 ? "col-span-2" : "col-span-3",
+                          "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           on ? "bg-zinc-900 font-semibold text-white" : "bg-white/80 font-medium text-zinc-900 hover:bg-white"
                         )}
                       >

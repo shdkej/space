@@ -120,7 +120,7 @@ export function App() {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
 
-  // Workspace mode: 소재함 (Notion) | YouTube 100 탐색 (S3) | 레퍼런스 (SNS + 이미지 아카이브)
+  // Workspace mode: 소재함 (Notion) | YouTube 100 탐색 (S3) | 레퍼런스 (SNS + 올린 사진)
   const [workspaceMode, setWorkspaceMode] = React.useState<"inbox" | "youtube" | "reference">("inbox");
 
   // Filters & view state

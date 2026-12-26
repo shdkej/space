@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
 import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "@/lib/mobile";
 import { cn } from "@/lib/utils";
@@ -994,27 +995,29 @@ export function YouTubeExplore({
             )}
           >
             {(target === "both" || target === "ig") && (
-              <select
-                aria-label="IG 수집 개수"
-                value={igLimit}
-                onChange={(e) => setIgLimit(Number(e.target.value) as 30 | 50 | 100)}
-                className="h-10 rounded-xl border border-rose-200/80 bg-rose-50/40 px-2.5 text-xs font-medium text-rose-800 focus:border-rose-500 focus:outline-none"
-              >
-                <option value={30}>IG 30건 (~$0.07)</option>
-                <option value={50}>IG 50건 (~$0.12)</option>
-                <option value={100}>IG 100건 (~$0.23)</option>
-              </select>
+              <Select
+                label="IG 수집 개수"
+                value={String(igLimit)}
+                options={[
+                  { value: "30", label: "IG 30건 (~$0.07)" },
+                  { value: "50", label: "IG 50건 (~$0.12)" },
+                  { value: "100", label: "IG 100건 (~$0.23)" },
+                ]}
+                onValueChange={(v) => setIgLimit(Number(v) as 30 | 50 | 100)}
+                className="lg:h-10"
+              />
             )}
             {(target === "both" || target === "yt") && (
-              <select
-                aria-label="YT 수집 개수"
-                value={ytLimit}
-                onChange={(e) => setYtLimit(Number(e.target.value) as 50 | 100)}
-                className="h-10 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
-              >
-                <option value={100}>YT 100건</option>
-                <option value={50}>YT 50건</option>
-              </select>
+              <Select
+                label="YT 수집 개수"
+                value={String(ytLimit)}
+                options={[
+                  { value: "100", label: "YT 100건" },
+                  { value: "50", label: "YT 50건" },
+                ]}
+                onValueChange={(v) => setYtLimit(Number(v) as 50 | 100)}
+                className="lg:h-10"
+              />
             )}
           </div>
           <Button type="submit" size="sm" className="order-1 h-11 px-4 lg:order-none lg:h-10" disabled={anySearching || !queryInput.trim()}>
@@ -1117,16 +1120,17 @@ export function YouTubeExplore({
           </div>
 
           <div className="grid w-full grid-cols-2 items-center gap-2 lg:flex lg:w-auto">
-            <select
-              aria-label="탐색 정렬"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "default" | "outlier" | "views")}
-              className="h-10 min-w-0 rounded-lg border border-zinc-200 bg-white px-2.5 lg:h-8 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none"
-            >
-              <option value="default">Clef · 취향순</option>
-              <option value="outlier">구독·팔로워 배수순 (Outlier)</option>
-              <option value="views">조회 · 재생순</option>
-            </select>
+            <Select
+                label="탐색 정렬"
+                value={sortBy}
+                options={[
+                { value: "default", label: "Clef · 취향순" },
+                { value: "outlier", label: "구독·팔로워 배수순" },
+                { value: "views", label: "조회 · 재생순" },
+              ]}
+                onValueChange={(v) => setSortBy(v as "default" | "outlier" | "views")}
+                className=""
+              />
             <input
               type="search"
               value={localSearch}

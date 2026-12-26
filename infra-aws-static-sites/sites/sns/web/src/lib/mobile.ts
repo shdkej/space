@@ -20,8 +20,9 @@ export function useMediaQuery(query: string): boolean {
 
 let pendingBack: number | undefined;
 
-/** 열린 동안 기록 한 칸을 추가해, 휴대폰 뒤로 가기가 사이트를 나가지 않고 창만 닫게 한다. */
-export function useBackToClose(open: boolean, onClose: () => void) {
+/** onClose가 true를 돌려주면 아래에 창이 더 있다는 뜻이라 기록을 다시 채운다.
+ * 열린 동안 기록 한 칸을 추가해, 휴대폰 뒤로 가기가 사이트를 나가지 않고 창만 닫게 한다. */
+export function useBackToClose(open: boolean, onClose: () => boolean | void) {
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -35,8 +36,11 @@ export function useBackToClose(open: boolean, onClose: () => void) {
     }
     let closedByBack = false;
     const onPop = () => {
-      closedByBack = true;
-      onCloseRef.current();
+      if (onCloseRef.current() === true) {
+        window.history.pushState({ snsOverlay: true }, "");
+      } else {
+        closedByBack = true;
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => {

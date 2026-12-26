@@ -15,7 +15,7 @@ import { EmbedStage } from "@/components/EmbedStage";
 import { cn } from "@/lib/utils";
 import { USE_TAGS, type SnsItem, type TriageStatus, type UseTag } from "@/types";
 
-const ACTIONS = [
+export const TRIAGE_ACTIONS = [
   { status: "채택", icon: Check, on: "adoptActive", off: "adopt" },
   { status: "보류", icon: Clock, on: "holdActive", off: "hold" },
   { status: "패스", icon: X, on: "passActive", off: "pass" },
@@ -31,7 +31,7 @@ interface MobileDeckProps {
   startId?: string;
   items: SnsItem[];
   synced: boolean;
-  toolbar: React.ReactNode;
+  toolbar: (position: React.ReactNode) => React.ReactNode;
   onPosition: (id: string) => void;
   onSeen: (id: string) => void;
   onTriage: (item: SnsItem, status: TriageStatus) => void;
@@ -104,14 +104,14 @@ export function MobileDeck({
   return (
     <section
       aria-label="한 장씩 판별"
-      className="mx-auto flex h-[calc(100vh-3.5rem)] h-[calc(100dvh-3.5rem)] w-full max-w-[600px] flex-col bg-white"
+      // 사파리 주소창은 100vh 안쪽을 덮는다. 보이는 화면 아래에 직접 붙인다.
+      className="fixed inset-x-0 bottom-0 top-14 mx-auto flex max-w-[600px] flex-col bg-white"
     >
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-100 px-3 py-1">
-        {toolbar}
-        <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-zinc-600" aria-live="polite">
+      {toolbar(
+        <span aria-live="polite">
           {Math.min(index + 1, ids.length)} / {ids.length}
         </span>
-      </div>
+      )}
 
       <div className="relative min-h-0 flex-1">
         {windowIds.map((id) => {
@@ -167,7 +167,7 @@ export function MobileDeck({
         <Button variant="ghost" className="h-14 px-0" aria-label="이전 소재" disabled={index === 0} onClick={() => goTo(index - 1)}>
           <ChevronLeft className="h-6 w-6" />
         </Button>
-        {ACTIONS.map(({ status, icon: Icon, on, off }) => {
+        {TRIAGE_ACTIONS.map(({ status, icon: Icon, on, off }) => {
           const active = current?.triage_status === status;
           return (
             <Button

@@ -18,7 +18,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
+import { Select } from "@/components/ui/select";
 import { EmbedStage } from "@/components/EmbedStage";
+import { CompactRow } from "@/components/CompactRow";
 import { IdeaCard } from "@/components/IdeaCard";
 import { MobileDeck } from "@/components/MobileDeck";
 import { Sidebar } from "@/components/Sidebar";
@@ -53,6 +55,13 @@ const QUEUE_TABS: { id: QueueTab; label: string; dot?: string }[] = [
   { id: "패스", label: "패스", dot: "bg-zinc-700" },
   { id: "제외", label: "제외", dot: "bg-slate-400" },
   { id: "전체", label: "전체" },
+];
+
+const SORT_OPTIONS = [
+  { value: "newest", label: "최신순" },
+  { value: "affinity", label: "취향순" },
+  { value: "clef", label: "적합도순" },
+  { value: "oldest", label: "오래된순" },
 ];
 
 function loadLocalOverrides(): Record<string, LocalOverride> {
@@ -168,8 +177,25 @@ export function App() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [mobileLimit, setMobileLimit] = React.useState(MOBILE_PAGE_SIZE);
   React.useEffect(() => setMobileLimit(MOBILE_PAGE_SIZE), [queueTab, sortBy, query, useTag]);
-  useBackToClose(!isDesktop && !!inspectItem, () => setInspectItem(null));
-  useBackToClose(!isDesktop && workspaceMode === "inbox" && mobileSidebarOpen, () => setMobileSidebarOpen(false));
+  // 목록에서 소재를 눌러 연 한 장씩 보기. 닫으면 보던 목록 위치로 돌아간다.
+  const [openedFromList, setOpenedFromList] = React.useState(false);
+  const listScrollRef = React.useRef(0);
+  React.useLayoutEffect(() => {
+    if (!openedFromList && listScrollRef.current) {
+      window.scrollTo(0, listScrollRef.current);
+      listScrollRef.current = 0;
+    }
+  }, [openedFromList]);
+  const inboxSidebarOpen = workspaceMode === "inbox" && mobileSidebarOpen;
+  useBackToClose(!isDesktop && (!!inspectItem || inboxSidebarOpen || openedFromList), () => {
+    if (inspectItem) setInspectItem(null);
+    else if (inboxSidebarOpen) setMobileSidebarOpen(false);
+    else {
+      setOpenedFromList(false);
+      return false;
+    }
+    return openedFromList;
+  });
 
   // 저장 API는 items.json 전체를 읽고 다시 쓴다. 동시에 보내면 앞의 판별이 사라지므로 한 건씩 보낸다.
   const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
@@ -714,7 +740,7 @@ export function App() {
   if (query.trim())
     activeChips.push({ key: "query", label: `“${query.trim()}”`, clear: () => setQuery("") });
 
-  const deckMode = !isDesktop && mobileView === "deck";
+  const deckMode = !isDesktop && (mobileView === "deck" || openedFromList);
   const deckKey = JSON.stringify([
     queueTab, sortBy, query, useTag, unseenOnly, topic, clefFit, sourceOrigin,
     platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly,
@@ -734,10 +760,46 @@ export function App() {
     if (!deckReady || workspaceMode !== "inbox") setDeckOpenKey("");
     else if (visibleItems.length > 0) setDeckOpenKey(deckKey);
   }, [deckReady, workspaceMode, visibleItems.length, deckKey]);
-  const showDeck = deckReady && (visibleItems.length > 0 || deckOpenKey === deckKey);
+  const showDeck =
+    workspaceMode === "inbox" && deckReady && (visibleItems.length > 0 || deckOpenKey === deckKey);
+
+  const showList = () => {
+    if (openedFromList) setOpenedFromList(false);
+    else updateMobileView("list");
+  };
+  const openFromList = (item: SnsItem) => {
+    listScrollRef.current = window.scrollY;
+    deckPositionRef.current = { key: deckKey, id: item.id };
+    setOpenedFromList(true);
+  };
+  const mobileToolbar = (position: React.ReactNode) => (
+    <div className="flex shrink-0 items-center gap-1 border-b border-zinc-200/70 bg-white px-3 py-1.5">
+      <Select
+        label="판별 상태"
+        value={queueTab}
+        options={QUEUE_TABS.map((t) => ({ value: t.id, label: t.label, dot: t.dot, count: queueCounts[t.id] }))}
+        onValueChange={(v) => setQueueTab(v as QueueTab)}
+      />
+      <Select
+        label="정렬 기준"
+        value={sortBy}
+        options={SORT_OPTIONS}
+        onValueChange={(v) => setSortBy(v as typeof sortBy)}
+      />
+      <Button
+        variant="ghost"
+        className="h-10 shrink-0 px-1.5 text-[13px]"
+        onClick={() => (deckMode ? showList() : updateMobileView("deck"))}
+      >
+        {deckMode ? <Rows3 className="h-4 w-4" /> : <GalleryHorizontal className="h-4 w-4" />}
+        {deckMode ? "목록" : "한 장씩"}
+      </Button>
+      <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-zinc-600">{position}</span>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className={cn("bg-background text-foreground", !showDeck && "min-h-screen")}>
       {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/85 px-3 sm:gap-3 sm:px-4 backdrop-blur-md lg:px-6">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
@@ -838,17 +900,13 @@ export function App() {
                 </kbd>
               </button>
 
-              <select
-                aria-label="정렬 기준"
+              <Select
+                label="정렬 기준"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "affinity" | "oldest")}
-                className="hidden h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none lg:block"
-              >
-                <option value="newest">최신 저장순</option>
-                <option value="affinity">추천 · 취향순</option>
-                <option value="clef">Clef 적합도순</option>
-                <option value="oldest">오래된순</option>
-              </select>
+                options={SORT_OPTIONS}
+                onValueChange={(v) => setSortBy(v as typeof sortBy)}
+                className="hidden lg:inline-flex"
+              />
 
               <div
                 role="group"
@@ -917,27 +975,8 @@ export function App() {
         </div>
       </header>
 
-      {/* Mobile Queue Tabs (Inbox only) */}
-      {workspaceMode === "inbox" && !showDeck && (
-        <div className="no-scrollbar sticky top-14 z-20 flex items-center gap-1.5 overflow-x-auto border-b border-zinc-200/70 bg-white px-3 py-1.5 sm:px-4 lg:hidden">
-          {QUEUE_TABS.map((tab) => {
-            const active = queueTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setQueueTab(tab.id)}
-                className={cn(
-                  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium",
-                  active ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
-                )}
-              >
-                <span>{tab.label}</span>
-                <span className="tabular-nums text-[11px] opacity-75">{queueCounts[tab.id]}</span>
-              </button>
-            );
-          })}
-        </div>
+      {workspaceMode === "inbox" && !isDesktop && !showDeck && (
+        <div className="sticky top-14 z-20">{mobileToolbar(`${visibleItems.length}건`)}</div>
       )}
 
       {/* Main Content: YouTube 100 Explore OR Notion Inbox */}
@@ -971,50 +1010,16 @@ export function App() {
               onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
               onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
               onInspect={handleInspect}
-              onShowList={() => updateMobileView("list")}
-              toolbar={
-                <>
-                  <select
-                    aria-label="판별 상태"
-                    value={queueTab}
-                    onChange={(e) => setQueueTab(e.target.value as QueueTab)}
-                    className="h-10 min-w-0 rounded-lg border border-zinc-200 bg-white px-1.5 font-medium text-zinc-900"
-                  >
-                    {QUEUE_TABS.map((tab) => (
-                      <option key={tab.id} value={tab.id}>
-                        {tab.label} {queueCounts[tab.id]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="정렬 기준"
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                    className="h-10 w-[92px] min-w-0 rounded-lg border border-zinc-200 bg-white px-1.5 font-medium text-zinc-700"
-                  >
-                    <option value="newest">최신순</option>
-                    <option value="affinity">취향순</option>
-                    <option value="clef">적합도순</option>
-                    <option value="oldest">오래된순</option>
-                  </select>
-                  <Button
-                    variant="ghost"
-                    className="h-10 shrink-0 px-2 text-xs"
-                    onClick={() => updateMobileView("list")}
-                  >
-                    <Rows3 className="h-4 w-4" />
-                    목록
-                  </Button>
-                </>
-              }
+              onShowList={showList}
+              toolbar={mobileToolbar}
             />
           </main>
         ) : (
-        <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+        <main className="min-w-0 flex-1 lg:px-10 lg:py-8">
           <div className={cn("mx-auto", layout === "focus" ? "max-w-[960px]" : "max-w-[1440px]")}>
             {/* Sub-header context & active filter chips */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
-              <div className="space-y-0.5">
+            <div className={cn("flex flex-wrap items-center justify-between gap-3 px-3 py-2 lg:mb-6 lg:p-0", activeChips.length === 0 && "max-lg:hidden")}>
+              <div className="hidden space-y-0.5 lg:block">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-zinc-900">{queueTab} 소재</span>
                   <span className="text-xs text-zinc-400 tabular-nums">
@@ -1025,24 +1030,6 @@ export function App() {
                   핵심 주제 <span className="font-medium text-zinc-700">미니멀라이프 · AI · 비즈니스</span> 기준으로 Cloudflare Clef가 적합도와 훅을 분석했습니다.
                 </p>
               </div>
-
-              <select
-                aria-label="정렬 기준"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "newest" | "clef" | "affinity" | "oldest")}
-                className="h-10 rounded-lg border border-zinc-200 bg-white px-2 font-medium text-zinc-700 focus:border-zinc-900 focus:outline-none lg:hidden"
-              >
-                <option value="newest">최신 저장순</option>
-                <option value="affinity">추천 · 취향순</option>
-                <option value="clef">Clef 적합도순</option>
-                <option value="oldest">오래된순</option>
-              </select>
-              {!isDesktop && mobileView === "list" && (
-                <Button variant="outline" className="h-10 px-3 text-xs" onClick={() => updateMobileView("deck")}>
-                  <GalleryHorizontal className="h-4 w-4" />
-                  한 장씩
-                </Button>
-              )}
 
               {activeChips.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1112,6 +1099,19 @@ export function App() {
                 </div>
               </div>
             ) : (
+              !isDesktop ? (
+              <div className="mx-auto max-w-[720px] border-t border-zinc-200/80">
+                {visibleItems.slice(0, mobileLimit).map((item) => (
+                  <CompactRow
+                    key={item.id}
+                    item={item}
+                    isSeen={!!seen[item.id]}
+                    onOpen={openFromList}
+                    onTriage={(it, status) => mutateTriage(it, { status })}
+                  />
+                ))}
+              </div>
+              ) : (
               <div
                 className={cn(
                   "grid items-start",
@@ -1120,7 +1120,7 @@ export function App() {
                     : "grid-cols-1 gap-5 md:grid-cols-2"
                 )}
               >
-                {(isDesktop ? visibleItems : visibleItems.slice(0, mobileLimit)).map((item) => (
+                {visibleItems.map((item) => (
                   <IdeaCard
                     key={item.id}
                     item={item}
@@ -1141,11 +1141,12 @@ export function App() {
                   />
                 ))}
               </div>
+              )
             )}
             {!isDesktop && !loading && !loadError && visibleItems.length > mobileLimit && (
               <Button
                 variant="outline"
-                className="mt-5 h-12 w-full"
+                className="mx-3 my-4 h-12 w-[calc(100%-1.5rem)]"
                 onClick={() => setMobileLimit((n) => n + MOBILE_PAGE_SIZE)}
               >
                 더 보기 ({visibleItems.length - mobileLimit}건 남음)

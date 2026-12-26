@@ -893,6 +893,16 @@ export function App() {
     else setAnchor({ id: item.id });
     apply();
   };
+  /** 모바일에서 용도를 바꾸면 소재가 목록에서 빠지므로, 이어 누른 손가락이 다음 소재를 바꾸지 않게 한다 */
+  const changeUseTag = (item: SnsItem, tag: UseTag) => {
+    if (Date.now() - lastJudgeRef.current < TAP_GUARD_MS) return;
+    lastJudgeRef.current = Date.now();
+    if (!showDeck && mobileView === "one" && useTag !== "all") {
+      const following = visibleItems[visibleItems.findIndex((it) => it.id === item.id) + 1];
+      if (following) setAnchor({ id: following.id });
+    }
+    mutateTriage(item, { use_tag: tag });
+  };
   const renderDetails = (item: SnsItem) => (
     <ItemDetails
       item={item}
@@ -902,7 +912,7 @@ export function App() {
       category={category}
       sourceOrigin={sourceOrigin}
       onRunClef={(it) => runClefForIds([it.id])}
-      onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
+      onUseTag={changeUseTag}
       onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
       onCopy={handleCopyItem}
       onFilterTopic={(it, v) => filterFrom(it, () => setTopic((cur) => (cur === v ? "all" : v)))}
@@ -1168,6 +1178,7 @@ export function App() {
               key={deckKey}
               initialIds={visibleItems.map((it) => it.id)}
               startId={["*", deckKey].includes(deckPositionRef.current.key) ? deckPositionRef.current.ids[0] : undefined}
+              useTag={useTag}
               items={items}
               synced={!!ownerPin}
               onPosition={handleDeckPosition}

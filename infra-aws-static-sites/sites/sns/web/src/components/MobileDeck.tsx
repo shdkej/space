@@ -11,6 +11,8 @@ interface MobileDeckProps {
   /** 처음 열 때의 순서를 고정한다. 판별한 소재도 이전 버튼으로 되돌아볼 수 있다. */
   initialIds: string[];
   startId?: string;
+  /** 보고 있는 용도. 다른 용도로 바꾼 소재는 바로 빠지고 다음 소재가 나온다. */
+  useTag: string;
   items: SnsItem[];
   synced: boolean;
   isSeen: (id: string) => boolean;
@@ -27,6 +29,7 @@ interface MobileDeckProps {
 export function MobileDeck({
   initialIds,
   startId,
+  useTag,
   items,
   synced,
   isSeen,
@@ -37,12 +40,20 @@ export function MobileDeck({
   onInspect,
   onShowList,
 }: MobileDeckProps) {
-  const [ids] = React.useState(initialIds);
+  const [order] = React.useState(initialIds);
   const [index, setIndex] = React.useState(() => Math.max(0, startId ? initialIds.indexOf(startId) : 0));
   const [undo, setUndo] = React.useState<UndoEntry | null>(null);
   const lastMoveRef = React.useRef(0);
 
   const byId = React.useMemo(() => new Map(items.map((it) => [it.id, it])), [items]);
+  const ids = React.useMemo(
+    () =>
+      order.filter((id) => {
+        const item = byId.get(id);
+        return item && (useTag === "all" || (item.use_tag || "소재") === useTag);
+      }),
+    [order, byId, useTag]
+  );
   const current = byId.get(ids[index]);
 
   React.useLayoutEffect(() => {
@@ -76,7 +87,7 @@ export function MobileDeck({
     const target = undo && byId.get(undo.id);
     if (!undo || !target) return;
     onTriage(target, undo.from);
-    goTo(ids.indexOf(undo.id));
+    if (ids.includes(undo.id)) goTo(ids.indexOf(undo.id));
     setUndo(null);
   };
 

@@ -102,3 +102,5 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 소스 `3ae2adf61def7fad73ed87bcf6e0171f99c893ea`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/51913307912)는 썸네일 타이틀·스튜디오 자막·템플릿 분위기에 조선일보명조, 우아한세리프, 히피체, 감다살체를 추가합니다. 템플릿 사진 목록은 `images.aws.shdkej.com/api/images` 대신 `upload.shdkej.com/list`에서 읽습니다. 영구 studio 볼륨과 인증 설정은 그대로 유지합니다.
 
 배포 직전 복구 기준은 소스 `bfe4e0eede86715113b8a450cc06409fab953b77`, revision **96**, digest `sha256:08c0e5119f85e9d0c8023ced14b7f1d0727c7cbbb3bc2a4aaca255a60897db1a`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다. 이전 버전은 `images.aws.shdkej.com` 목록 API를 쓰므로, 그 API를 없앤 뒤에 되돌리면 템플릿 사진 목록이 열리지 않습니다.
+
+2026-12-26 배포 결과: Space `a2400ab`를 Argo CD가 동기화(Synced/Healthy)해 revision **97**, ready 1/1, 재시작 0. 실제 이미지 `ghcr.io/shdkej/video-automation@sha256:b69c468bced2976c08ac17bad7ad94b682fb5db974d38fb93b35bf74c8112edd`. Pod 안에서 글꼴 파일 응답, 화면 번들의 새 글꼴 항목, 글꼴 4종 타이틀 렌더, 새 주소의 사진 목록 24건을 확인했고 외부 Basic Auth 401을 유지합니다. 이미지(약 2.4GB)를 받는 3분 22초 동안 Recreate 방식 때문에 서비스가 멈췄습니다. 로그인한 외부 화면에서의 MP4 출력은 확인하지 않았습니다.

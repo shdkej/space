@@ -41,6 +41,10 @@ COLLECT_STATUS=0
   --cache-control "no-cache, max-age=0" \
   --content-type "application/json; charset=utf-8"
 
+# 4. Keep small copies of new post images for the 레퍼런스 tab (never blocks the sync)
+"$PYTHON_BIN" "$SCRIPT_DIR/sync-ref-thumbs.py" --items "$SITE_DIR/dist/data/items.json" \
+  --bucket "$BUCKET" --aws "$AWS_BIN" || echo "[REF-THUMBS ERROR] some post images were not stored"
+
 if [ "$COLLECT_STATUS" -ne 0 ]; then
   echo "[$(date -u +%FT%TZ)] FAILED SNS daily collect (exit $COLLECT_STATUS); Notion sync and publish completed"
   exit "$COLLECT_STATUS"

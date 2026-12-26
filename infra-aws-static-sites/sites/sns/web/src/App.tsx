@@ -23,6 +23,7 @@ import { IdeaCard } from "@/components/IdeaCard";
 import { ItemDetails } from "@/components/ItemDetails";
 import { MobileCard, MobileRow, MobileTile } from "@/components/MobileCard";
 import { MobileDeck } from "@/components/MobileDeck";
+import { ReferenceBoard } from "@/components/ReferenceBoard";
 import { Sidebar } from "@/components/Sidebar";
 import { TAP_GUARD_MS, UndoBar, type UndoEntry } from "@/components/TriageControls";
 import { ViewMenu } from "@/components/ViewMenu";
@@ -119,8 +120,8 @@ export function App() {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
 
-  // Workspace mode: 소재함 (Notion) | YouTube 100 탐색 (S3)
-  const [workspaceMode, setWorkspaceMode] = React.useState<"inbox" | "youtube">("inbox");
+  // Workspace mode: 소재함 (Notion) | YouTube 100 탐색 (S3) | 레퍼런스 (SNS + 이미지 아카이브)
+  const [workspaceMode, setWorkspaceMode] = React.useState<"inbox" | "youtube" | "reference">("inbox");
 
   // Filters & view state
   const [queueTab, setQueueTab] = React.useState<QueueTab>("미판별");
@@ -965,7 +966,7 @@ export function App() {
               aria-selected={workspaceMode === "inbox"}
               onClick={() => setWorkspaceMode("inbox")}
               className={cn(
-                "h-9 rounded-lg px-3 text-xs font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
+                "h-9 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "inbox"
                   ? "bg-zinc-950/[0.07] text-zinc-950"
                   : "text-zinc-600 hover:text-zinc-950"
@@ -979,14 +980,28 @@ export function App() {
               aria-selected={workspaceMode === "youtube"}
               onClick={() => setWorkspaceMode("youtube")}
               className={cn(
-                "inline-flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
+                "inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "youtube"
                   ? "bg-zinc-950/[0.07] text-zinc-950"
                   : "text-zinc-600 hover:text-zinc-950"
               )}
             >
-              <Sparkles className="h-3 w-3 text-rose-600" />
+              <Sparkles className="hidden h-3 w-3 text-rose-600 sm:block" />
               소재 탐색
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === "reference"}
+              onClick={() => setWorkspaceMode("reference")}
+              className={cn(
+                "h-9 whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition sm:px-3 lg:h-auto lg:px-2.5 lg:py-1",
+                workspaceMode === "reference"
+                  ? "bg-zinc-950/[0.07] text-zinc-950"
+                  : "text-zinc-600 hover:text-zinc-950"
+              )}
+            >
+              레퍼런스
             </button>
           </div>
 
@@ -1087,7 +1102,7 @@ export function App() {
               }}
             >
               <KeyRound className="h-3.5 w-3.5" />
-              {pinVerified ? "PIN 연동 ON" : "PIN 연동"}
+              <span className="max-sm:sr-only">{pinVerified ? "PIN 연동 ON" : "PIN 연동"}</span>
             </Button>
           )}
         </div>
@@ -1110,6 +1125,17 @@ export function App() {
           }}
           showToast={showToast}
           criteriaPageUrl={criteriaPageUrl}
+        />
+      ) : workspaceMode === "reference" ? (
+        <ReferenceBoard
+          items={items}
+          itemsLoading={loading}
+          ownerPin={ownerPin}
+          onRequirePin={() => {
+            setPinError("");
+            setPinModalOpen(true);
+          }}
+          showToast={showToast}
         />
       ) : (
       <div className={cn("flex items-start", showListLayer && "min-h-[calc(100vh-3.5rem)]")}>

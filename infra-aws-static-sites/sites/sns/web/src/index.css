@@ -103,3 +103,17 @@
   background: rgb(228 228 231);
   border-radius: 999px;
 }
+
+/* 레퍼런스 크게 보기: 뒤 장면의 윤곽이 비치는 유리 면 */
+.glass-dialog {
+  background: #fff;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .glass-dialog {
+      background: rgb(255 255 255 / 0.44);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+    }
+  }
+}

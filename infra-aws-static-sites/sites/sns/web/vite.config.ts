@@ -21,6 +21,10 @@ export default defineConfig({
         target: "https://sns.aws.shdkej.com",
         changeOrigin: true,
       },
+      "/data/ref-thumbs": {
+        target: "https://sns.aws.shdkej.com",
+        changeOrigin: true,
+      },
     },
   },
 });

@@ -985,7 +985,7 @@ export function App() {
                   : "text-zinc-600 hover:text-zinc-950"
               )}
             >
-              <Sparkles className="h-3 w-3" />
+              <Sparkles className="h-3 w-3 text-rose-600" />
               소재 탐색
             </button>
           </div>

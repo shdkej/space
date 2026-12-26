@@ -1254,7 +1254,7 @@ export function YouTubeExplore({
                         className={cn(
                           "h-9 shrink-0 rounded-full border px-3 text-xs font-medium transition tabular-nums lg:h-auto lg:px-2 lg:py-0.5 lg:text-[10.5px]",
                           activeBid === b.board_id
-                            ? "border-zinc-300 bg-zinc-200 font-semibold text-zinc-950"
+                            ? "border-rose-700 bg-rose-700 text-white"
                             : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400"
                         )}
                       >

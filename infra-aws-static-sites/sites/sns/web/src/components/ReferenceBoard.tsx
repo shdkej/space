@@ -83,7 +83,7 @@ function Picture({ reference, large }: { reference: Reference; large?: boolean }
         // 유튜브는 없는 영상에 120px 폭의 회색 그림을 준다
         if (reference.item?.platform === "youtube" && e.currentTarget.naturalWidth <= 120) setFailed(true);
       }}
-      className={large ? "max-h-full max-w-full rounded-lg object-contain" : "block min-h-16 w-full"}
+      className={large ? "max-h-full max-w-full rounded-lg object-contain shadow-[0_16px_40px_-16px_rgb(24_24_27/0.5)]" : "block min-h-16 w-full"}
     />
   );
 }
@@ -509,71 +509,74 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, sh
                 if (e.key === "ArrowLeft") move(-1);
                 if (e.key === "ArrowRight") move(1);
               }}
-              className="glass-dialog fixed inset-x-0 bottom-0 z-50 flex h-[94dvh] flex-col rounded-t-2xl focus:outline-none lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:h-[calc(100dvh-3rem)] lg:w-[min(920px,calc(100vw-4rem))] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl"
+              className="glass-dialog fixed inset-x-0 bottom-0 z-50 flex h-[94dvh] flex-col overflow-hidden rounded-t-2xl focus:outline-none lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:h-[calc(100dvh-3rem)] lg:w-[min(920px,calc(100vw-4rem))] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl"
             >
-              <div className="flex min-h-0 flex-1 items-center justify-center p-3 lg:p-5">
+              {/* 사진은 반투명한 바닥에 두고, 조작부는 그 위로 올라온 흰 판에 모은다 */}
+              <div className="flex min-h-0 flex-1 items-center justify-center bg-zinc-950/[0.08] p-4 lg:p-6">
                 <Picture reference={current} large />
               </div>
-              <div className="shrink-0 space-y-2 px-3 pb-2 lg:px-5">
-                <div className="flex min-h-11 items-center justify-between gap-3">
-                  <DialogPrimitive.Title className="line-clamp-2 text-sm font-semibold text-zinc-950">
-                    {current.title}
-                  </DialogPrimitive.Title>
-                  <a
-                    href={current.item ? current.item.canonical_url || current.item.original_url : current.image}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-zinc-950 hover:bg-zinc-950/[0.07]"
+              <div className="relative shrink-0 rounded-t-2xl bg-white pt-1 shadow-[0_-1px_0_rgb(24_24_27/0.05),0_-12px_32px_-12px_rgb(24_24_27/0.25)]">
+                <div className="space-y-2 px-3 pb-2 lg:px-5">
+                  <div className="flex min-h-11 items-center justify-between gap-3">
+                    <DialogPrimitive.Title className="line-clamp-2 text-sm font-semibold text-zinc-950">
+                      {current.title}
+                    </DialogPrimitive.Title>
+                    <a
+                      href={current.item ? current.item.canonical_url || current.item.original_url : current.image}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-zinc-950 hover:bg-zinc-950/[0.07]"
+                    >
+                      {current.item ? `${platformName(current.item)}에서 보기` : "원본 보기"}
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                  {!current.item && (
+                    <PhotoTools
+                      key={current.id}
+                      note={data?.photos?.[current.id.slice(4)]?.note || ""}
+                      onSaveNote={(note) => saveNote(current.id.slice(4), note)}
+                      onDelete={(code) => removePhoto(current.id.slice(4), code)}
+                    />
+                  )}
+                  {/* 고른 분류를 다시 누르면 빠진다 */}
+                  <div role="group" aria-label="분류 바꾸기" className="grid grid-cols-3 gap-1.5 lg:grid-cols-6">
+                    {data?.categories.map((name) => {
+                      const on = saved[current.id] === name;
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          aria-pressed={on}
+                          title={on ? "다시 누르면 빼요" : undefined}
+                          onClick={() => classify(current, on ? "" : name)}
+                          className={cn(
+                            "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            on ? "bg-zinc-900 font-semibold text-white" : "bg-zinc-950/[0.05] font-medium text-zinc-800 hover:bg-zinc-950/[0.1]"
+                          )}
+                        >
+                          {name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="mx-auto grid w-full max-w-sm shrink-0 grid-cols-3 gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <button type="button" className={footerButton} disabled={open.index === 0} onClick={() => move(-1)}>
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    이전
+                  </button>
+                  <DialogPrimitive.Close className={footerButton}>닫기</DialogPrimitive.Close>
+                  <button
+                    type="button"
+                    className={footerButton}
+                    disabled={open.index >= open.ids.length - 1}
+                    onClick={() => move(1)}
                   >
-                    {current.item ? `${platformName(current.item)}에서 보기` : "원본 보기"}
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
+                    다음
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
-                {!current.item && (
-                  <PhotoTools
-                    key={current.id}
-                    note={data?.photos?.[current.id.slice(4)]?.note || ""}
-                    onSaveNote={(note) => saveNote(current.id.slice(4), note)}
-                    onDelete={(code) => removePhoto(current.id.slice(4), code)}
-                  />
-                )}
-                {/* 고른 분류를 다시 누르면 빠진다 */}
-                <div role="group" aria-label="분류 바꾸기" className="grid grid-cols-3 gap-1.5 lg:grid-cols-6">
-                  {data?.categories.map((name) => {
-                    const on = saved[current.id] === name;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        aria-pressed={on}
-                        title={on ? "다시 누르면 빼요" : undefined}
-                        onClick={() => classify(current, on ? "" : name)}
-                        className={cn(
-                          "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          on ? "bg-zinc-900 font-semibold text-white" : "bg-white/80 font-medium text-zinc-900 hover:bg-white"
-                        )}
-                      >
-                        {name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="mx-auto grid w-full max-w-sm shrink-0 grid-cols-3 gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                <button type="button" className={footerButton} disabled={open.index === 0} onClick={() => move(-1)}>
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  이전
-                </button>
-                <DialogPrimitive.Close className={footerButton}>닫기</DialogPrimitive.Close>
-                <button
-                  type="button"
-                  className={footerButton}
-                  disabled={open.index >= open.ids.length - 1}
-                  onClick={() => move(1)}
-                >
-                  다음
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
               </div>
             </DialogPrimitive.Content>
           )}

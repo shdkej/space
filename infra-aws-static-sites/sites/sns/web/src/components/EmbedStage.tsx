@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ArrowUpRight, Lock, Play } from "lucide-react";
+import { youTubeId } from "@/lib/itemView";
 import type { SnsItem } from "@/types";
 
 declare global {
@@ -37,12 +38,6 @@ function scheduleProcess() {
   }, 90);
 }
 
-function extractYouTubeId(item: SnsItem): string {
-  if (item.video_id) return item.video_id;
-  const m = item.canonical_url.match(/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : "";
-}
-
 interface EmbedStageProps {
   item: SnsItem;
   eager?: boolean;
@@ -52,6 +47,8 @@ interface EmbedStageProps {
   fitHeight?: number;
   /** 영상 설명과 조회수 줄을 빼고 콘텐츠만 보여준다 */
   bare?: boolean;
+  /** 2열 칸처럼 좁은 자리에 여백 없이 칸 너비에 맞춘다 */
+  tile?: boolean;
   maxHeightClass?: string;
 }
 
@@ -61,6 +58,7 @@ export const EmbedStage = React.memo(function EmbedStage({
   preload = false,
   fitHeight,
   bare = false,
+  tile = false,
   maxHeightClass = "h-[430px]",
 }: EmbedStageProps) {
   const viewportRef = React.useRef<HTMLDivElement>(null);
@@ -73,7 +71,7 @@ export const EmbedStage = React.memo(function EmbedStage({
   const embedHtml = React.useMemo(() => ({ __html: item.oembed_html }), [item.oembed_html]);
 
   const isYouTube = item.platform === "youtube";
-  const ytId = isYouTube ? extractYouTubeId(item) : "";
+  const ytId = isYouTube ? youTubeId(item) : "";
 
   // Lazy mount when approaching viewport (Meta platforms)
   React.useEffect(() => {
@@ -112,7 +110,8 @@ export const EmbedStage = React.memo(function EmbedStage({
 
     const recalc = () => {
       const naturalW = item.platform === "instagram" ? 328 : 316;
-      const availW = Math.max(200, vp.clientWidth - 20);
+      const availW = tile ? vp.clientWidth : Math.max(200, vp.clientWidth - 20);
+      if (availW <= 0) return;
       if (fitHeight !== undefined) {
         const w = Math.max(naturalW, Math.min(availW, 400));
         const full = Math.min(1, availW / w);
@@ -138,7 +137,7 @@ export const EmbedStage = React.memo(function EmbedStage({
     ro.observe(vp);
     ro.observe(sc);
     return () => ro.disconnect();
-  }, [isYouTube, hydrated, item.oembed_ok, item.platform, fitHeight]);
+  }, [isYouTube, hydrated, item.oembed_ok, item.platform, fitHeight, tile]);
 
   // YouTube fast thumbnail facade -> live nocookie iframe on click
   if (isYouTube && ytId) {
@@ -207,6 +206,26 @@ export const EmbedStage = React.memo(function EmbedStage({
     );
   }
 
+  if (bare && (!item.oembed_ok || !item.oembed_html)) {
+    return (
+      <div className="mx-4 flex h-11 items-center justify-between text-[13px] text-zinc-600">
+        <span className="inline-flex items-center gap-1.5">
+          <Lock className="h-3.5 w-3.5" />
+          임베드 비공개
+        </span>
+        <a
+          href={item.canonical_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 items-center gap-1 font-medium text-zinc-900"
+        >
+          원문에서 확인
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </a>
+      </div>
+    );
+  }
+
   if (!item.oembed_ok || !item.oembed_html) {
     return (
       <div className={`flex flex-col justify-between p-5 ${maxHeightClass} bg-zinc-50/70`}>
@@ -237,7 +256,7 @@ export const EmbedStage = React.memo(function EmbedStage({
     <div
       ref={viewportRef}
       data-hydrated={hydrated ? "true" : "false"}
-      className={`embed-viewport thin-scroll relative overflow-x-hidden overflow-y-hidden p-2.5 md:overflow-y-auto ${maxHeightClass}`}
+      className={`embed-viewport thin-scroll relative overflow-x-hidden overflow-y-hidden ${tile ? "" : "p-2.5"} ${bare || tile ? "" : "md:overflow-y-auto"} ${maxHeightClass}`}
     >
       {hydrated ? (
         <div ref={wrapRef} className="relative w-full">

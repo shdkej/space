@@ -26,6 +26,11 @@
     @apply border-border;
   }
 
+  /* 스크롤바가 생기고 없어질 때 화면 폭이 바뀌지 않게 한다 */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply bg-background text-foreground font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";

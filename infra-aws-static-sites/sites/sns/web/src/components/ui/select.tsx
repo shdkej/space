@@ -16,10 +16,12 @@ interface SelectProps {
   options: SelectOption[];
   onValueChange: (value: string) => void;
   className?: string;
+  /** 버튼 안에 선택값 대신 보여줄 내용. 선택값은 label에 넣어 읽어 준다. */
+  children?: React.ReactNode;
 }
 
 /** shadcn Select를 이 화면에서 쓰는 한 가지 형태로 묶은 것 */
-export function Select({ label, value, options, onValueChange, className }: SelectProps) {
+export function Select({ label, value, options, onValueChange, className, children }: SelectProps) {
   return (
     <SelectPrimitive.Root value={value} onValueChange={onValueChange}>
       <SelectPrimitive.Trigger
@@ -30,10 +32,14 @@ export function Select({ label, value, options, onValueChange, className }: Sele
           className
         )}
       >
-        <SelectPrimitive.Value />
-        <SelectPrimitive.Icon asChild>
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-        </SelectPrimitive.Icon>
+        {children ?? (
+          <>
+            <SelectPrimitive.Value />
+            <SelectPrimitive.Icon asChild>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            </SelectPrimitive.Icon>
+          </>
+        )}
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content

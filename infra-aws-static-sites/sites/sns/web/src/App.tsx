@@ -1,15 +1,14 @@
 import * as React from "react";
 import {
+  ArrowUpDown,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Clock,
   Copy,
   EyeOff,
-  GalleryHorizontal,
   KeyRound,
-  LayoutGrid,
   PanelRight,
-  Rows3,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -21,12 +20,16 @@ import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/u
 import { Select } from "@/components/ui/select";
 import { EmbedStage } from "@/components/EmbedStage";
 import { IdeaCard } from "@/components/IdeaCard";
-import { MobileCard } from "@/components/MobileCard";
+import { ItemDetails } from "@/components/ItemDetails";
+import { MobileCard, MobileRow, MobileTile } from "@/components/MobileCard";
 import { MobileDeck } from "@/components/MobileDeck";
 import { Sidebar } from "@/components/Sidebar";
+import { TAP_GUARD_MS, UndoBar, type UndoEntry } from "@/components/TriageControls";
+import { ViewMenu } from "@/components/ViewMenu";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { computeAffinityMap } from "@/lib/affinity";
 import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "@/lib/mobile";
+import { platformName } from "@/lib/itemView";
 import { cn } from "@/lib/utils";
 import type { ItemsPayload, SnsItem, TriageStatus, UseTag } from "@/types";
 
@@ -34,7 +37,34 @@ const PIN_STORAGE_KEY = "sns-owner-pin-v1";
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
 
-const MOBILE_VIEW_KEY = "sns-mobile-view-v1";
+const MOBILE_VIEW_KEY = "sns-mobile-view-v2";
+
+type MobileView = "list" | "deck" | "one" | "two";
+const MOBILE_VIEWS: { value: MobileView; label: string }[] = [
+  { value: "list", label: "목록" },
+  { value: "deck", label: "1건" },
+  { value: "one", label: "1열" },
+  { value: "two", label: "2열" },
+];
+const DESKTOP_VIEWS: { value: "focus" | "grid"; label: string }[] = [
+  { value: "focus", label: "1열" },
+  { value: "grid", label: "2열" },
+];
+
+function loadMobileView(): MobileView {
+  try {
+    const saved = localStorage.getItem(MOBILE_VIEW_KEY);
+    if (MOBILE_VIEWS.some((v) => v.value === saved)) return saved as MobileView;
+    // 앞 버전의 "목록"은 지금의 1열이다
+    return localStorage.getItem("sns-mobile-view-v1") === "list" ? "one" : "deck";
+  } catch {
+    return "deck";
+  }
+}
+
+/** 모바일 헤더(56)와 보기 메뉴(52)를 더한 높이 */
+const MOBILE_TOP = 108;
+
 const SEEN_STORAGE_KEY = "sns-seen-v1";
 
 function loadSeen(): Record<string, string> {
@@ -134,22 +164,7 @@ export function App() {
       return "focus";
     }
   });
-  const [mobileView, setMobileView] = React.useState<"deck" | "list">(() => {
-    try {
-      return localStorage.getItem(MOBILE_VIEW_KEY) === "list" ? "list" : "deck";
-    } catch {
-      return "deck";
-    }
-  });
-  const updateMobileView = (next: "deck" | "list") => {
-    setMobileView(next);
-    window.scrollTo(0, 0);
-    try {
-      localStorage.setItem(MOBILE_VIEW_KEY, next);
-    } catch {
-      // ignore
-    }
-  };
+  const [mobileView, setMobileView] = React.useState<MobileView>(loadMobileView);
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
 
@@ -191,7 +206,7 @@ export function App() {
     if (inspectItem) setInspectItem(null);
     else if (inboxSidebarOpen) setMobileSidebarOpen(false);
     else {
-      setOpenedFromList(false);
+      closeOpened();
       return false;
     }
     return openedFromList;
@@ -662,7 +677,7 @@ export function App() {
     (item: SnsItem) => {
       const lines = [
         `## ${item.title}`,
-        `- 플랫폼: ${item.platform === "threads" ? "Threads" : "Instagram"} (${item.author})`,
+        `- 플랫폼: ${platformName(item)} (${item.author})`,
         `- 카테고리: ${item.category} · ${item.format}`,
         item.clef
           ? `- Clef: 적합 ${item.clef.fit_label} · ${item.clef.topic} · ${item.clef.hook}`
@@ -686,7 +701,7 @@ export function App() {
       ...adopted.map((it, idx) =>
         [
           `### ${idx + 1}. ${it.title}`,
-          `- 플랫폼/작성자: ${it.platform === "threads" ? "Threads" : "Instagram"} · ${it.author}`,
+          `- 플랫폼/작성자: ${platformName(it)} · ${it.author}`,
           `- 주제/카테고리: ${it.clef?.topic || it.category} (${it.format})`,
           `- 요약: ${it.summary}`,
           `- 특징: ${it.traits}`,
@@ -745,11 +760,13 @@ export function App() {
     queueTab, sortBy, query, useTag, unseenOnly, topic, clefFit, sourceOrigin,
     platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly,
   ]);
-  // 탐색 탭이나 목록에 다녀와도 보던 소재에서 이어 본다
-  const deckPositionRef = React.useRef({ key: "", id: "" });
+  // 탐색 탭이나 목록에 다녀와도 보던 소재에서 이어 본다. ids는 보던 소재부터 뒤쪽 순서.
+  const deckPositionRef = React.useRef<{ key: string; ids: string[] }>({ key: "", ids: [] });
+  const [deckPosition, setDeckPosition] = React.useState({ index: 0, total: 0 });
   const handleDeckPosition = React.useCallback(
-    (id: string) => {
-      deckPositionRef.current = { key: deckKey, id };
+    (ids: string[], index: number, total: number) => {
+      deckPositionRef.current = { key: deckKey, ids };
+      setDeckPosition({ index, total });
     },
     [deckKey]
   );
@@ -765,44 +782,162 @@ export function App() {
 
   const showListLayer = !showDeck || openedFromList;
 
-  const showList = () => {
-    if (openedFromList) setOpenedFromList(false);
-    else updateMobileView("list");
-  };
+  const currentView: MobileView = openedFromList ? "deck" : mobileView;
+
+  // 보기를 바꾸거나 필터를 걸어도 보던 소재를 메뉴 바로 아래에 맞춘다
+  const [anchor, setAnchor] = React.useState<{ id: string } | null>(null);
+  React.useLayoutEffect(() => {
+    if (!anchor) return;
+    const index = visibleItems.findIndex((it) => it.id === anchor.id);
+    if (index >= mobileLimit) {
+      setMobileLimit(Math.ceil((index + 1) / MOBILE_PAGE_SIZE) * MOBILE_PAGE_SIZE);
+      return;
+    }
+    if (index === 0) window.scrollTo(0, 0);
+    else if (index > 0) document.querySelector(`main [data-id="${CSS.escape(anchor.id)}"]`)?.scrollIntoView();
+    setAnchor(null);
+  }, [anchor, visibleItems, mobileLimit]);
+
+  const deckItemId = () => deckPositionRef.current.ids.find((id) => visibleItems.some((it) => it.id === id));
+  const topItemId = () =>
+    [...document.querySelectorAll<HTMLElement>("main [data-id]")].find(
+      (el) => el.getBoundingClientRect().bottom > MOBILE_TOP + 40
+    )?.dataset.id;
+
+  const openedKeyRef = React.useRef("");
   const openFromList = (item: SnsItem) => {
-    deckPositionRef.current = { key: deckKey, id: item.id };
+    deckPositionRef.current = { key: deckKey, ids: [item.id] };
+    openedKeyRef.current = deckKey;
+    setListUndo(null);
     setOpenedFromList(true);
   };
-  const mobileToolbar = (position: React.ReactNode) => (
-    <div className="flex shrink-0 items-center gap-1 border-b border-zinc-200/70 bg-white px-3 py-1.5">
-      <Select
-        label="판별 상태"
-        value={queueTab}
-        options={QUEUE_TABS.map((t) => ({ value: t.id, label: t.label, dot: t.dot, count: queueCounts[t.id] }))}
-        onValueChange={(v) => setQueueTab(v as QueueTab)}
-      />
-      <Select
-        label="정렬 기준"
-        value={sortBy}
-        options={SORT_OPTIONS}
-        onValueChange={(v) => setSortBy(v as typeof sortBy)}
-      />
-      <Button
-        variant="ghost"
-        className="h-10 shrink-0 px-1.5 text-[13px]"
-        onClick={() => (deckMode ? showList() : updateMobileView("deck"))}
-      >
-        {deckMode ? <Rows3 className="h-4 w-4" /> : <GalleryHorizontal className="h-4 w-4" />}
-        {deckMode ? "목록" : "한 장씩"}
-      </Button>
-      <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-zinc-600">{position}</span>
+  const closeOpened = () => {
+    setOpenedFromList(false);
+    const id = deckItemId();
+    if (openedKeyRef.current !== deckKey && id) setAnchor({ id });
+  };
+  const changeMobileView = (next: MobileView) => {
+    if (next === currentView) return;
+    if (openedFromList && next === mobileView) {
+      closeOpened();
+      return;
+    }
+    const id = showDeck ? deckItemId() : topItemId();
+    if (next === "deck") deckPositionRef.current = { key: deckKey, ids: id ? [id] : [] };
+    else if (id) setAnchor({ id });
+    else window.scrollTo(0, 0);
+    setListUndo(null);
+    setOpenedFromList(false);
+    setMobileView(next);
+    try {
+      localStorage.setItem(MOBILE_VIEW_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
+
+  // 목록·1열·2열에서 바로 판별. 카드가 사라지면 다음 카드가 손가락 밑으로 온다.
+  const [listUndo, setListUndo] = React.useState<UndoEntry | null>(null);
+  const lastJudgeRef = React.useRef(0);
+  React.useEffect(() => {
+    if (!listUndo) return;
+    const t = window.setTimeout(() => setListUndo(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [listUndo]);
+  const judgeInList = (item: SnsItem, status: TriageStatus) => {
+    if (Date.now() - lastJudgeRef.current < TAP_GUARD_MS) return;
+    lastJudgeRef.current = Date.now();
+    const next = item.triage_status === status ? "미판별" : status;
+    if (mobileView === "one" && queueTab !== "전체") {
+      const following = visibleItems[visibleItems.findIndex((it) => it.id === item.id) + 1];
+      if (following) setAnchor({ id: following.id });
+    }
+    setListUndo({ id: item.id, from: item.triage_status, to: next });
+    mutateTriage(item, { status: next }, true);
+  };
+  const undoInList = () => {
+    const target = listUndo && items.find((it) => it.id === listUndo.id);
+    if (!listUndo || !target) return;
+    mutateTriage(target, { status: listUndo.from }, true);
+    if (mobileView === "one") setAnchor({ id: target.id });
+    setListUndo(null);
+  };
+
+  /** 소재 안의 칩으로 필터를 바꿔도 그 소재에 머문다 */
+  const filterFrom = (item: SnsItem, apply: () => void) => {
+    if (showDeck) deckPositionRef.current = { key: "*", ids: [item.id] };
+    else setAnchor({ id: item.id });
+    apply();
+  };
+  const renderDetails = (item: SnsItem) => (
+    <ItemDetails
+      item={item}
+      affinityBonus={affinityMap.get(item.id) || 0}
+      isClefRunning={clefRunningIds.has(item.id)}
+      topic={topic}
+      category={category}
+      sourceOrigin={sourceOrigin}
+      onRunClef={(it) => runClefForIds([it.id])}
+      onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
+      onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
+      onCopy={handleCopyItem}
+      onFilterTopic={(it, v) => filterFrom(it, () => setTopic((cur) => (cur === v ? "all" : v)))}
+      onFilterCategory={(it, v) => filterFrom(it, () => setCategory((cur) => (cur === v ? "all" : v)))}
+      onFilterSource={(it, v) => filterFrom(it, () => setSourceOrigin((cur) => (cur === v ? "all" : v)))}
+    />
+  );
+
+  const activeTab = QUEUE_TABS.find((t) => t.id === queueTab);
+  const sortLabel = SORT_OPTIONS.find((o) => o.value === sortBy)?.label;
+  const positionText = loading
+    ? "–"
+    : showDeck
+    ? `${Math.min(deckPosition.index + 1, deckPosition.total)}/${deckPosition.total}`
+    : `${visibleItems.length}건`;
+
+  /* 모바일 메뉴. 칸 너비가 고정이라 보기·상태·개수가 바뀌어도 움직이지 않는다. */
+  const mobileToolbar = (
+    <div className="sticky top-14 z-30 box-border h-[52px] border-b border-zinc-200/70 bg-white px-3 py-[3.5px]">
+      <div className="mx-auto grid max-w-[600px] grid-cols-[80px_44px_minmax(0,1fr)] items-center gap-1 min-[375px]:grid-cols-[88px_82px_minmax(0,1fr)] min-[375px]:gap-1.5">
+        <Select
+          label={`판별 상태: ${queueTab}, ${positionText}`}
+          value={queueTab}
+          options={QUEUE_TABS.map((t) => ({ value: t.id, label: t.label, dot: t.dot, count: queueCounts[t.id] }))}
+          onValueChange={(v) => setQueueTab(v as QueueTab)}
+          className="h-11 w-full gap-1 pl-2 pr-1.5 min-[375px]:pl-2.5 min-[375px]:pr-2"
+        >
+          <span className="min-w-0 text-left">
+            <span className="flex items-center gap-1 leading-4 text-zinc-900">
+              {activeTab?.dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", activeTab.dot)} />}
+              {queueTab}
+            </span>
+            <span className="block text-[11px] font-normal leading-[14px] tabular-nums text-zinc-600">{positionText}</span>
+          </span>
+          <ChevronDown className="h-3 w-3 shrink-0 text-zinc-500" />
+        </Select>
+        <Select
+          label={`정렬: ${sortLabel}`}
+          value={sortBy}
+          options={SORT_OPTIONS}
+          onValueChange={(v) => setSortBy(v as typeof sortBy)}
+          className="relative h-11 w-full justify-center gap-1 px-0 min-[375px]:justify-between min-[375px]:px-2"
+        >
+          <span className="hidden min-[375px]:inline">{sortLabel}</span>
+          <ChevronDown className="hidden h-3 w-3 shrink-0 text-zinc-500 min-[375px]:block" />
+          <ArrowUpDown className="h-4 w-4 min-[375px]:hidden" />
+          {sortBy !== "newest" && (
+            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-zinc-900 min-[375px]:hidden" />
+          )}
+        </Select>
+        <ViewMenu value={currentView} options={MOBILE_VIEWS} onChange={changeMobileView} />
+      </div>
     </div>
   );
 
   return (
     <div className={cn("bg-background text-foreground", showListLayer && "min-h-screen")}>
       {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/85 px-3 sm:gap-3 sm:px-4 backdrop-blur-md lg:px-6">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/85 px-3 max-lg:bg-white sm:gap-3 sm:px-4 backdrop-blur-md lg:px-6">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
           <div className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
@@ -909,36 +1044,7 @@ export function App() {
                 className="hidden lg:inline-flex"
               />
 
-              <div
-                role="group"
-                aria-label="레이아웃 전환"
-                className="hidden items-center rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 md:inline-flex"
-              >
-                <button
-                  type="button"
-                  onClick={() => updateLayout("focus")}
-                  className={cn(
-                    "inline-flex h-10 items-center gap-1 rounded-md px-3 text-xs lg:h-7 lg:px-2 font-medium transition",
-                    layout === "focus" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
-                  )}
-                  title="집중 보기 (1열 넓게)"
-                >
-                  <Rows3 className="h-3.5 w-3.5" />
-                  집중
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateLayout("grid")}
-                  className={cn(
-                    "inline-flex h-10 items-center gap-1 rounded-md px-3 text-xs lg:h-7 lg:px-2 font-medium transition",
-                    layout === "grid" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
-                  )}
-                  title="2열 보드"
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  2열
-                </button>
-              </div>
+              <ViewMenu value={layout} options={DESKTOP_VIEWS} onChange={updateLayout} className="hidden w-24 lg:grid" />
 
               <Button
                 variant="outline"
@@ -951,10 +1057,17 @@ export function App() {
                   }
                 }}
                 aria-label="검색 · 필터 사이드바"
-                className="h-10 lg:h-8"
+                className="relative h-10 lg:h-8"
               >
                 <SlidersHorizontal className="h-4 w-4 lg:hidden" />
-                <span className="lg:hidden">검색 · 필터{activeChips.length > 0 ? ` ${activeChips.length}` : ""}</span>
+                <span className="lg:hidden">
+                  <span className="hidden min-[375px]:inline">검색 · </span>필터
+                </span>
+                {activeChips.length > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-semibold tabular-nums text-white lg:hidden">
+                    {activeChips.length}
+                  </span>
+                )}
                 <PanelRight className="hidden h-3.5 w-3.5 lg:block" />
                 <span className="hidden lg:inline">사이드바</span>
               </Button>
@@ -976,9 +1089,7 @@ export function App() {
         </div>
       </header>
 
-      {workspaceMode === "inbox" && !isDesktop && showListLayer && (
-        <div className="sticky top-14 z-20" inert={showDeck}>{mobileToolbar(`${visibleItems.length}건`)}</div>
-      )}
+      {workspaceMode === "inbox" && !isDesktop && mobileToolbar}
 
       {/* Main Content: YouTube 100 Explore OR Notion Inbox */}
       {workspaceMode === "youtube" ? (
@@ -1001,17 +1112,16 @@ export function App() {
             <MobileDeck
               key={deckKey}
               initialIds={visibleItems.map((it) => it.id)}
-              startId={deckPositionRef.current.key === deckKey ? deckPositionRef.current.id : undefined}
+              startId={["*", deckKey].includes(deckPositionRef.current.key) ? deckPositionRef.current.ids[0] : undefined}
               items={items}
               synced={!!ownerPin}
               onPosition={handleDeckPosition}
               onSeen={markSeen}
               onTriage={(it, status) => mutateTriage(it, { status }, true)}
-              onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
-              onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
+              isSeen={(id) => !!seen[id]}
+              renderDetails={renderDetails}
               onInspect={handleInspect}
-              onShowList={showList}
-              toolbar={mobileToolbar}
+              onShowList={() => (openedFromList ? closeOpened() : changeMobileView("list"))}
             />
         )}
         {showListLayer && (
@@ -1100,15 +1210,28 @@ export function App() {
               </div>
             ) : (
               !isDesktop ? (
-              <div className="mx-auto max-w-[600px] space-y-2 bg-zinc-100">
-                {visibleItems.slice(0, mobileLimit).map((item) => (
-                  <MobileCard
-                    key={item.id}
-                    item={item}
-                    onOpen={openFromList}
-                    onTriage={(it, status) => mutateTriage(it, { status })}
-                  />
-                ))}
+              <div
+                key={mobileView}
+                className={cn(
+                  "mx-auto max-w-[600px] bg-zinc-100 [overflow-anchor:none]",
+                  mobileView === "two" ? "grid grid-cols-2 gap-2 p-2" : mobileView === "list" ? "" : "space-y-2"
+                )}
+              >
+                {visibleItems.slice(0, mobileLimit).map((item) => {
+                  const props = {
+                    item,
+                    isSeen: !!seen[item.id],
+                    onOpen: openFromList,
+                    onTriage: judgeInList,
+                  };
+                  if (mobileView === "list") return <MobileRow key={item.id} {...props} />;
+                  if (mobileView === "two") return <MobileTile key={item.id} {...props} />;
+                  return (
+                    <MobileCard key={item.id} {...props} onInspect={handleInspect}>
+                      {renderDetails(item)}
+                    </MobileCard>
+                  );
+                })}
               </div>
               ) : (
               <div
@@ -1376,6 +1499,16 @@ export function App() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* 다음 소재의 판별 버튼을 덮지 않도록 맨 위 줄 자리에 띄운다. */}
+      {listUndo && !isDesktop && workspaceMode === "inbox" && !showDeck && (
+        <UndoBar
+          entry={listUndo}
+          synced={!!ownerPin}
+          onUndo={undoInList}
+          className="fixed inset-x-3 top-1.5 z-40"
+        />
+      )}
 
       {/* Floating Toast */}
       {toast && (

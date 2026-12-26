@@ -5,6 +5,7 @@ Notion 데이터베이스 `소셜 미디어 콘텐츠`(`4342859c-e195-8170-ba9d-
 ## 화면 및 스택
 - **프론트엔드 (`web/` → `dist/`)**: React 19 + Vite + Tailwind CSS + Radix UI / shadcn 기반 (집중 1열 / 2열 보드 전환, 상단 판별 큐 탭, 우측 사이드바, `⌘K` 검색, 확대 모달).
 - **모바일 (1024px 미만)**: 소재 탐색의 영상·근거·저장 버튼은 카드를 누르면 하단 모달로 열리고, 이전/다음 이동과 휴대폰 뒤로 가기 닫기를 지원합니다. Instagram/YouTube는 탭으로 나누고 목록은 20건씩 더 불러옵니다. 소재함 카드는 핵심만 먼저 보이고 판별 버튼은 확대 모달 아래에 고정됩니다. 공통 동작은 `web/src/lib/mobile.ts`에 있습니다.
+- **모바일 소재함은 한 장씩 보기가 기본**입니다(`web/src/components/MobileDeck.tsx`). 콘텐츠와 판별 버튼이 한 화면에 있고, 누르면 저장하면서 다음 소재로 넘어갑니다. `되돌리기`와 이전/다음을 지원하며 `목록` 버튼으로 기존 카드 목록에 갈 수 있습니다. 저장 API가 `items.json` 전체를 다시 쓰므로 판별은 화면에서 한 건씩 순서대로 보냅니다.
 - **백엔드 (`/api/*`)**: 독립 서비스 `/home/sam/workspace/services/sns-triage-api/` (AWS Lambda Function URL, CloudFront `E2PEMYI82BH7HZ` `api_origins` 연결).
   - `GET /api/health` · `GET /api/items` (S3 최신 `data/items.json`, `no-store`)
   - `POST /api/auth/verify` · `POST /api/triage` · `POST /api/clef` (오너 PIN 검증, Notion `PATCH` + S3 반영, 기존 Secrets Manager `image-annotator/cloudflare-clef` 재사용)

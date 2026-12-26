@@ -5,6 +5,7 @@ import {
   Clock,
   Copy,
   EyeOff,
+  GalleryHorizontal,
   KeyRound,
   LayoutGrid,
   PanelRight,
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
 import { EmbedStage } from "@/components/EmbedStage";
 import { IdeaCard } from "@/components/IdeaCard";
+import { MobileDeck } from "@/components/MobileDeck";
 import { Sidebar } from "@/components/Sidebar";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { computeAffinityMap } from "@/lib/affinity";
@@ -30,6 +32,7 @@ const PIN_STORAGE_KEY = "sns-owner-pin-v1";
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
 
+const MOBILE_VIEW_KEY = "sns-mobile-view-v1";
 const SEEN_STORAGE_KEY = "sns-seen-v1";
 
 function loadSeen(): Record<string, string> {
@@ -122,6 +125,22 @@ export function App() {
       return "focus";
     }
   });
+  const [mobileView, setMobileView] = React.useState<"deck" | "list">(() => {
+    try {
+      return localStorage.getItem(MOBILE_VIEW_KEY) === "list" ? "list" : "deck";
+    } catch {
+      return "deck";
+    }
+  });
+  const updateMobileView = (next: "deck" | "list") => {
+    setMobileView(next);
+    window.scrollTo(0, 0);
+    try {
+      localStorage.setItem(MOBILE_VIEW_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
 
@@ -151,6 +170,17 @@ export function App() {
   React.useEffect(() => setMobileLimit(MOBILE_PAGE_SIZE), [queueTab, sortBy, query, useTag]);
   useBackToClose(!isDesktop && !!inspectItem, () => setInspectItem(null));
   useBackToClose(!isDesktop && workspaceMode === "inbox" && mobileSidebarOpen, () => setMobileSidebarOpen(false));
+
+  // 저장 API는 items.json 전체를 읽고 다시 쓴다. 동시에 보내면 앞의 판별이 사라지므로 한 건씩 보낸다.
+  const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
+  const pendingSavesRef = React.useRef(new Map<string, { count: number; confirmed: SnsItem }>());
+  React.useEffect(() => {
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (pendingSavesRef.current.size > 0) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, []);
 
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const toastTimerRef = React.useRef<number | undefined>(undefined);
@@ -391,7 +421,11 @@ export function App() {
 
   // Triage status & memo update (Notion + S3 via /api/triage, or local preview if PIN not set)
   const mutateTriage = React.useCallback(
-    async (item: SnsItem, patch: { status?: TriageStatus; memo?: string; use_tag?: UseTag }) => {
+    async (
+      item: SnsItem,
+      patch: { status?: TriageStatus; memo?: string; use_tag?: UseTag },
+      quiet = false
+    ) => {
       const nextStatus = patch.status ?? item.triage_status;
       const nextMemo = patch.memo ?? item.memo;
       const nextUse = patch.use_tag ?? item.use_tag ?? "소재";
@@ -409,7 +443,8 @@ export function App() {
         );
       }
 
-      if (!pinVerified || !ownerPin) {
+      // PIN 확인이 끝나기 전에 눌러도 서버로 보낸다. PIN이 틀리면 서버가 거절하고 되돌린다.
+      if (!ownerPin) {
         const ov = loadLocalOverrides();
         ov[item.id] = {
           ...ov[item.id],
@@ -418,6 +453,7 @@ export function App() {
           ...(patch.use_tag ? { use_tag: patch.use_tag, use_synced: false } : {}),
         };
         saveLocalOverrides(ov);
+        if (quiet) return;
         showToast(
           patch.status || patch.use_tag
             ? `브라우저에 '${patch.status || patch.use_tag}' 저장 (Notion 반영은 PIN 연동 필요)`
@@ -427,6 +463,14 @@ export function App() {
       }
 
       setBusyIds((s) => new Set(s).add(item.id));
+      const pending = pendingSavesRef.current;
+      const entry = pending.get(item.id) || { count: 0, confirmed: item };
+      entry.count += 1;
+      pending.set(item.id, entry);
+      const previous = saveQueueRef.current;
+      let release = () => {};
+      saveQueueRef.current = new Promise<void>((resolve) => (release = resolve));
+      await previous;
       try {
         const res = await fetch("/api/triage", {
           method: "POST",
@@ -445,32 +489,48 @@ export function App() {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.error || `HTTP ${res.status}`);
         }
+        entry.confirmed = {
+          ...entry.confirmed,
+          triage_status: patch.status ?? entry.confirmed.triage_status,
+          memo: patch.memo ?? entry.confirmed.memo,
+          use_tag: patch.use_tag ?? entry.confirmed.use_tag,
+        };
         if (patch.use_tag) {
           const ov = loadLocalOverrides();
           ov[item.id] = { ...ov[item.id], use_tag: patch.use_tag, use_synced: true };
           saveLocalOverrides(ov);
         }
-        showToast(
+        if (!quiet) showToast(
           patch.status || patch.use_tag
             ? `Notion에 '${patch.status || patch.use_tag}' 반영 완료`
             : "Notion에 메모 저장 완료"
         );
       } catch (err) {
-        // Rollback on failure
-        setItems((prev) =>
-          prev.map((x) => (x.id === item.id ? item : x))
-        );
-        setInspectItem((prev) => (prev?.id === item.id ? item : prev));
-        showToast(`저장 실패: ${err instanceof Error ? err.message : "오류"}`);
+        // Rollback on failure (같은 소재의 다음 저장이 남아 있으면 그 결과를 따른다)
+        if (entry.count === 1) {
+          const back = {
+            triage_status: entry.confirmed.triage_status,
+            memo: entry.confirmed.memo,
+            use_tag: entry.confirmed.use_tag,
+          };
+          setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, ...back } : x)));
+          setInspectItem((prev) => (prev?.id === item.id ? { ...prev, ...back } : prev));
+        }
+        showToast(`저장 실패 (${item.title.slice(0, 18)}): ${err instanceof Error ? err.message : "오류"}`);
       } finally {
-        setBusyIds((s) => {
-          const n = new Set(s);
-          n.delete(item.id);
-          return n;
-        });
+        release();
+        entry.count -= 1;
+        if (entry.count === 0) {
+          pending.delete(item.id);
+          setBusyIds((s) => {
+            const n = new Set(s);
+            n.delete(item.id);
+            return n;
+          });
+        }
       }
     },
-    [ownerPin, pinVerified, inspectItem, showToast, markSeen]
+    [ownerPin, inspectItem, showToast, markSeen]
   );
 
   // Live Cloudflare Clef scoring via /api/clef
@@ -654,6 +714,28 @@ export function App() {
   if (query.trim())
     activeChips.push({ key: "query", label: `“${query.trim()}”`, clear: () => setQuery("") });
 
+  const deckMode = !isDesktop && mobileView === "deck";
+  const deckKey = JSON.stringify([
+    queueTab, sortBy, query, useTag, unseenOnly, topic, clefFit, sourceOrigin,
+    platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly,
+  ]);
+  // 탐색 탭이나 목록에 다녀와도 보던 소재에서 이어 본다
+  const deckPositionRef = React.useRef({ key: "", id: "" });
+  const handleDeckPosition = React.useCallback(
+    (id: string) => {
+      deckPositionRef.current = { key: deckKey, id };
+    },
+    [deckKey]
+  );
+  const deckReady = deckMode && !loading && !loadError;
+  // 빈 목록에서 시작한 경우만 안내 화면을 쓴다. 판별로 비워진 경우는 카드 화면이 끝을 알린다.
+  const [deckOpenKey, setDeckOpenKey] = React.useState("");
+  React.useEffect(() => {
+    if (!deckReady || workspaceMode !== "inbox") setDeckOpenKey("");
+    else if (visibleItems.length > 0) setDeckOpenKey(deckKey);
+  }, [deckReady, workspaceMode, visibleItems.length, deckKey]);
+  const showDeck = deckReady && (visibleItems.length > 0 || deckOpenKey === deckKey);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
@@ -813,7 +895,7 @@ export function App() {
                 className="h-10 lg:h-8"
               >
                 <SlidersHorizontal className="h-4 w-4 lg:hidden" />
-                <span className="lg:hidden">검색 · 필터</span>
+                <span className="lg:hidden">검색 · 필터{activeChips.length > 0 ? ` ${activeChips.length}` : ""}</span>
                 <PanelRight className="hidden h-3.5 w-3.5 lg:block" />
                 <span className="hidden lg:inline">사이드바</span>
               </Button>
@@ -836,7 +918,7 @@ export function App() {
       </header>
 
       {/* Mobile Queue Tabs (Inbox only) */}
-      {workspaceMode === "inbox" && (
+      {workspaceMode === "inbox" && !showDeck && (
         <div className="no-scrollbar sticky top-14 z-20 flex items-center gap-1.5 overflow-x-auto border-b border-zinc-200/70 bg-white px-3 py-1.5 sm:px-4 lg:hidden">
           {QUEUE_TABS.map((tab) => {
             const active = queueTab === tab.id;
@@ -874,7 +956,60 @@ export function App() {
           criteriaPageUrl={criteriaPageUrl}
         />
       ) : (
-      <div className="flex min-h-[calc(100vh-3.5rem)] items-start">
+      <div className={cn("flex items-start", !showDeck && "min-h-[calc(100vh-3.5rem)]")}>
+        {showDeck ? (
+          <main className="min-w-0 flex-1">
+            <MobileDeck
+              key={deckKey}
+              initialIds={visibleItems.map((it) => it.id)}
+              startId={deckPositionRef.current.key === deckKey ? deckPositionRef.current.id : undefined}
+              items={items}
+              synced={!!ownerPin}
+              onPosition={handleDeckPosition}
+              onSeen={markSeen}
+              onTriage={(it, status) => mutateTriage(it, { status }, true)}
+              onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
+              onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
+              onInspect={handleInspect}
+              onShowList={() => updateMobileView("list")}
+              toolbar={
+                <>
+                  <select
+                    aria-label="판별 상태"
+                    value={queueTab}
+                    onChange={(e) => setQueueTab(e.target.value as QueueTab)}
+                    className="h-10 min-w-0 rounded-lg border border-zinc-200 bg-white px-1.5 font-medium text-zinc-900"
+                  >
+                    {QUEUE_TABS.map((tab) => (
+                      <option key={tab.id} value={tab.id}>
+                        {tab.label} {queueCounts[tab.id]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="정렬 기준"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                    className="h-10 w-[92px] min-w-0 rounded-lg border border-zinc-200 bg-white px-1.5 font-medium text-zinc-700"
+                  >
+                    <option value="newest">최신순</option>
+                    <option value="affinity">취향순</option>
+                    <option value="clef">적합도순</option>
+                    <option value="oldest">오래된순</option>
+                  </select>
+                  <Button
+                    variant="ghost"
+                    className="h-10 shrink-0 px-2 text-xs"
+                    onClick={() => updateMobileView("list")}
+                  >
+                    <Rows3 className="h-4 w-4" />
+                    목록
+                  </Button>
+                </>
+              }
+            />
+          </main>
+        ) : (
         <main className="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           <div className={cn("mx-auto", layout === "focus" ? "max-w-[960px]" : "max-w-[1440px]")}>
             {/* Sub-header context & active filter chips */}
@@ -902,6 +1037,12 @@ export function App() {
                 <option value="clef">Clef 적합도순</option>
                 <option value="oldest">오래된순</option>
               </select>
+              {!isDesktop && mobileView === "list" && (
+                <Button variant="outline" className="h-10 px-3 text-xs" onClick={() => updateMobileView("deck")}>
+                  <GalleryHorizontal className="h-4 w-4" />
+                  한 장씩
+                </Button>
+              )}
 
               {activeChips.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1012,6 +1153,7 @@ export function App() {
             )}
           </div>
         </main>
+        )}
 
         {/* Right Sidebar (Desktop collapsible + Mobile drawer) */}
         <Sidebar

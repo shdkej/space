@@ -46,19 +46,28 @@ function extractYouTubeId(item: SnsItem): string {
 interface EmbedStageProps {
   item: SnsItem;
   eager?: boolean;
+  /** 화면에 들어오기 전에 Meta 임베드를 불러온다 (YouTube는 썸네일 유지) */
+  preload?: boolean;
+  /** 주면 이 높이에 들어오도록 줄인다. 글자를 읽을 수 있는 크기까지만 줄인다. */
+  fitHeight?: number;
   maxHeightClass?: string;
 }
 
 export const EmbedStage = React.memo(function EmbedStage({
   item,
   eager = false,
+  preload = false,
+  fitHeight,
   maxHeightClass = "h-[430px]",
 }: EmbedStageProps) {
   const viewportRef = React.useRef<HTMLDivElement>(null);
   const scalerRef = React.useRef<HTMLDivElement>(null);
   const wrapRef = React.useRef<HTMLDivElement>(null);
-  const [hydrated, setHydrated] = React.useState(eager);
+  const [hydrated, setHydrated] = React.useState(eager || preload);
   const [ytPlaying, setYtPlaying] = React.useState(eager);
+
+  // 객체가 새로 만들어지면 React가 innerHTML을 다시 써서 임베드가 새로고침된다
+  const embedHtml = React.useMemo(() => ({ __html: item.oembed_html }), [item.oembed_html]);
 
   const isYouTube = item.platform === "youtube";
   const ytId = isYouTube ? extractYouTubeId(item) : "";
@@ -101,6 +110,19 @@ export const EmbedStage = React.memo(function EmbedStage({
     const recalc = () => {
       const naturalW = item.platform === "instagram" ? 328 : 316;
       const availW = Math.max(200, vp.clientWidth - 20);
+      if (fitHeight !== undefined) {
+        const w = Math.max(naturalW, Math.min(availW, 400));
+        const full = Math.min(1, availW / w);
+        sc.style.width = `${w}px`;
+        const fullH = sc.scrollHeight || 400;
+        const min = item.platform === "instagram" ? 0.6 : 0.85;
+        const scale = Math.min(full, Math.max(min, (fitHeight - 20) / fullH));
+        sc.style.transform = `scale(${scale.toFixed(4)})`;
+        wr.style.width = `${Math.floor(w * scale)}px`;
+        wr.style.margin = "0 auto";
+        wr.style.height = `${Math.ceil(fullH * scale)}px`;
+        return;
+      }
       const ratio = availW < naturalW ? availW / naturalW : 1;
       sc.style.width = ratio < 1 ? `${naturalW}px` : "100%";
       sc.style.transform = ratio < 1 ? `scale(${ratio.toFixed(4)})` : "none";
@@ -113,7 +135,7 @@ export const EmbedStage = React.memo(function EmbedStage({
     ro.observe(vp);
     ro.observe(sc);
     return () => ro.disconnect();
-  }, [isYouTube, hydrated, item.oembed_ok, item.platform]);
+  }, [isYouTube, hydrated, item.oembed_ok, item.platform, fitHeight]);
 
   // YouTube fast thumbnail facade -> live nocookie iframe on click
   if (isYouTube && ytId) {
@@ -215,7 +237,7 @@ export const EmbedStage = React.memo(function EmbedStage({
           <div
             ref={scalerRef}
             className="embed-scaler"
-            dangerouslySetInnerHTML={{ __html: item.oembed_html }}
+            dangerouslySetInnerHTML={embedHtml}
           />
         </div>
       ) : (

@@ -890,13 +890,7 @@ export function YouTubeExplore({
               </>
             );
 
-  return (
-    <div className="mx-auto max-w-[1460px] space-y-3 px-3 py-3 lg:space-y-5 lg:py-5 sm:px-6 lg:px-8">
-      {/* ONE Unified Top Search & Quota Card */}
-      <div className="rounded-2xl border border-zinc-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)] lg:p-5 lg:shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <div className={cn("flex-wrap items-center justify-between gap-3 lg:flex", optionsOpen ? "mb-3 flex lg:mb-0" : "hidden")}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold tracking-tight text-zinc-950">통합 소재 탐색</span>
+  const targetPicker = (
             <div className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5 text-xs">
               {(
                 [
@@ -920,9 +914,9 @@ export function YouTubeExplore({
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+  );
+  const quotaAndLinks = (
+    <>
             {quota && (
               <div
                 className="inline-flex items-center gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50/90 px-2.5 py-1 text-[11px] text-zinc-600 tabular-nums"
@@ -960,40 +954,19 @@ export function YouTubeExplore({
                 릴룸 ↗
               </a>
             </Button>
-          </div>
-        </div>
-
-        {/* Shared Search Form */}
-        <form
-          onSubmit={handleUnifiedSearch}
-          className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 lg:mt-3.5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_auto_auto]"
-        >
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-            <input
-              type="text"
-              value={queryInput}
-              onChange={(e) => setQueryInput(e.target.value)}
-              placeholder="키워드, #해시태그 또는 @인스타계정 (예: 미니멀라이프, AI 에이전트)"
-              className="h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50/70 lg:h-10 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none"
-            />
-          </div>
+    </>
+  );
+  const audienceField = (
           <input
             type="text"
             value={audienceInput}
             onChange={(e) => setAudienceInput(e.target.value)}
             placeholder="대상 시청자 (Clef 판정 기준)"
-            className={cn(
-              "order-2 col-span-2 h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 text-xs text-zinc-700 placeholder:text-zinc-400 focus:border-zinc-900 focus:bg-white focus:outline-none lg:order-none lg:col-span-1 lg:block lg:h-10",
-              !optionsOpen && "hidden"
-            )}
+            className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-700 placeholder:text-zinc-500 focus:border-zinc-900 focus:outline-none lg:h-10"
           />
-          <div
-            className={cn(
-              "order-3 col-span-2 flex-wrap items-center gap-1.5 lg:order-none lg:col-span-1 lg:flex lg:flex-nowrap",
-              optionsOpen ? "flex" : "hidden"
-            )}
-          >
+  );
+  const limitSelects = (
+    <>
             {(target === "both" || target === "ig") && (
               <Select
                 label="IG 수집 개수"
@@ -1019,8 +992,48 @@ export function YouTubeExplore({
                 className="lg:h-10"
               />
             )}
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-[1460px] space-y-3 px-3 pb-3 sm:px-6 lg:space-y-5 lg:px-8 lg:py-5">
+      {/* 검색 조작부. 모바일은 앱 메뉴에 붙은 회색 띠, PC는 회색 패널 */}
+      <div
+        className={cn(
+          "relative -mx-3 border-b border-zinc-300 bg-zinc-200/70 px-3 pt-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:bg-zinc-200/50 lg:p-5",
+          !isDesktop && optionsOpen && "z-[25] bg-zinc-200"
+        )}
+      >
+        {isDesktop && (
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold tracking-tight text-zinc-950">통합 소재 탐색</span>
+              {targetPicker}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">{quotaAndLinks}</div>
           </div>
-          <Button type="submit" size="sm" className="order-1 h-11 px-4 lg:order-none lg:h-10" disabled={anySearching || !queryInput.trim()}>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            setOptionsOpen(false);
+            handleUnifiedSearch(e);
+          }}
+          className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_auto_auto]"
+        >
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={queryInput}
+              onChange={(e) => setQueryInput(e.target.value)}
+              placeholder="키워드, #해시태그 또는 @인스타계정 (예: 미니멀라이프, AI 에이전트)"
+              className="h-11 w-full rounded-xl border border-zinc-200 bg-white lg:h-10 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-zinc-900 focus:outline-none"
+            />
+          </div>
+          {isDesktop && audienceField}
+          {isDesktop && <div className="flex items-center gap-1.5">{limitSelects}</div>}
+          <Button type="submit" size="sm" className="h-11 px-4 lg:h-10" disabled={anySearching || !queryInput.trim()}>
             {anySearching ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1033,15 +1046,16 @@ export function YouTubeExplore({
               </>
             )}
           </Button>
-        </form>
 
-        {/* 모바일: 옵션을 접어도 유료 수집량은 보이게 둔다 */}
-        <button
-          type="button"
-          aria-expanded={optionsOpen}
-          onClick={() => setOptionsOpen((v) => !v)}
-          className="mt-1 flex h-10 w-full items-center gap-1.5 text-left text-xs text-zinc-500 lg:hidden"
-        >
+          {/* 모바일: 옵션을 접어도 유료 수집량은 보이게 둔다 */}
+          {!isDesktop && (
+            <button
+              type="button"
+              aria-expanded={optionsOpen}
+              aria-controls="explore-options"
+              onClick={() => setOptionsOpen((v) => !v)}
+              className="col-span-2 flex h-11 w-full items-center gap-1.5 text-left text-xs text-zinc-700"
+            >
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1 truncate">
             탐색 옵션
@@ -1049,10 +1063,41 @@ export function YouTubeExplore({
             {target !== "ig" && ` · YT ${ytLimit}건`}
           </span>
           {optionsOpen ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
-        </button>
+            </button>
+          )}
 
-        {/* Presets + Shared Filters */}
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-100 pt-3 lg:mt-3">
+          {!isDesktop && optionsOpen && (
+            <div
+              id="explore-options"
+              role="group"
+              aria-label="탐색 옵션"
+              className="absolute inset-x-0 top-full max-h-[calc(100vh-15rem)] space-y-4 overflow-y-auto overscroll-contain rounded-b-2xl bg-white p-4 shadow-[0_24px_40px_-16px_rgba(0,0,0,0.35)]"
+            >
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-zinc-600">찾을 곳</p>
+                {targetPicker}
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-zinc-600">수집 개수</p>
+                <div className="flex flex-wrap items-center gap-1.5">{limitSelects}</div>
+              </div>
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-zinc-600">대상 시청자</p>
+                {audienceField}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-3">{quotaAndLinks}</div>
+            </div>
+          )}
+        </form>
+      </div>
+
+      {/* 옵션이 열려 있을 때 바깥을 누르면 닫는다. 본문은 밀리지 않고 가려진다. */}
+      {!isDesktop && optionsOpen && (
+        <div aria-hidden="true" onClick={() => setOptionsOpen(false)} className="fixed inset-0 z-[24] !mt-0 bg-zinc-950/30" />
+      )}
+
+      {/* 결과 필터 */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
             {(
               [
@@ -1069,7 +1114,7 @@ export function YouTubeExplore({
                 className={cn(
                   "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs lg:h-auto lg:px-2.5 lg:py-1 font-medium transition",
                   fitFilter === opt.id
-                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    ? "border-zinc-900 bg-white font-semibold text-zinc-950 ring-1 ring-inset ring-zinc-900"
                     : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
                 )}
               >
@@ -1140,7 +1185,6 @@ export function YouTubeExplore({
             />
           </div>
         </div>
-      </div>
 
       {/* ONE 2-Column Workspace: Left (IG List + YT List) | Right (ONE Shared Sticky Video Inspector) */}
       {loading ? (
@@ -1156,7 +1200,7 @@ export function YouTubeExplore({
             <div
               role="group"
               aria-label="플랫폼 선택"
-              className="sticky top-14 z-20 -mx-3 grid grid-cols-2 gap-1.5 bg-background/95 px-3 py-1.5 backdrop-blur-sm lg:hidden"
+              className="sticky top-14 z-20 -mx-3 grid grid-cols-2 border-b border-zinc-300 bg-background px-3 sm:-mx-6 sm:px-6 lg:hidden"
             >
               {(
                 [
@@ -1170,10 +1214,10 @@ export function YouTubeExplore({
                   aria-pressed={mobileSource === opt.id}
                   onClick={() => setMobileSource(opt.id)}
                   className={cn(
-                    "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition",
+                    "-mb-px inline-flex h-11 items-center justify-center gap-1.5 border-b-2 text-sm transition-colors",
                     mobileSource === opt.id
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-600"
+                      ? "border-zinc-900 font-semibold text-zinc-950"
+                      : "border-transparent font-medium text-zinc-600"
                   )}
                 >
                   {opt.busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1210,7 +1254,7 @@ export function YouTubeExplore({
                         className={cn(
                           "h-9 shrink-0 rounded-full border px-3 text-xs font-medium transition tabular-nums lg:h-auto lg:px-2 lg:py-0.5 lg:text-[10.5px]",
                           activeBid === b.board_id
-                            ? "border-rose-700 bg-rose-700 text-white"
+                            ? "border-zinc-300 bg-zinc-200 font-semibold text-zinc-950"
                             : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400"
                         )}
                       >
@@ -1374,7 +1418,7 @@ export function YouTubeExplore({
                         className={cn(
                           "h-9 shrink-0 rounded-full border px-3 text-xs font-medium transition tabular-nums lg:h-auto lg:px-2 lg:py-0.5 lg:text-[10.5px]",
                           activeBid === bid
-                            ? "border-zinc-900 bg-zinc-900 text-white"
+                            ? "border-zinc-300 bg-zinc-200 font-semibold text-zinc-950"
                             : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400"
                         )}
                       >

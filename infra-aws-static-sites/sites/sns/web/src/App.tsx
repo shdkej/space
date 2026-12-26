@@ -897,7 +897,7 @@ export function App() {
 
   /* 모바일 메뉴. 칸 너비가 고정이라 보기·상태·개수가 바뀌어도 움직이지 않는다. */
   const mobileToolbar = (
-    <div className="sticky top-14 z-30 box-border h-[52px] border-b border-zinc-200/70 bg-white px-3 py-[3.5px]">
+    <div className="sticky top-14 z-30 box-border h-[52px] border-b border-zinc-300 bg-[#ececee] px-3 py-[3.5px]">
       <div className="mx-auto grid max-w-[600px] grid-cols-[80px_44px_minmax(0,1fr)] items-center gap-1 min-[375px]:grid-cols-[88px_82px_minmax(0,1fr)] min-[375px]:gap-1.5">
         <Select
           label={`판별 상태: ${queueTab}, ${positionText}`}
@@ -933,24 +933,24 @@ export function App() {
 
   return (
     <div className={cn("bg-background text-foreground", showListLayer && "min-h-screen")}>
-      {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/85 px-3 max-lg:bg-white sm:gap-3 sm:px-4 backdrop-blur-md lg:px-6">
+      {/* 앱 메뉴(어두운 바) > 조작 줄(회색 띠) > 본문(흰색) 순으로 층을 나눈다 */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 bg-zinc-900 px-3 sm:gap-3 sm:px-4 lg:px-6">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
           <div className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white">
               <svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true">
                 <rect x="4" y="6" width="10" height="20" rx="2" fill="#18181B" />
                 <path d="M18 9H28M18 14H28M18 19H25M18 24H23" stroke="#71717A" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             </div>
-            <h1 className="sr-only text-[15px] sm:not-sr-only font-semibold tracking-tight text-zinc-950">소재 서랍</h1>
+            <h1 className="sr-only text-[15px] sm:not-sr-only font-semibold tracking-tight text-white">소재 서랍</h1>
           </div>
 
           {/* Workspace Switcher: 소재함 vs YouTube 100 탐색 */}
           <div
             role="tablist"
             aria-label="작업 공간"
-            className="flex items-center gap-0.5 rounded-lg border border-zinc-200/90 bg-zinc-100/80 p-0.5"
+            className="flex items-center gap-0.5"
           >
             <button
               type="button"
@@ -960,8 +960,8 @@ export function App() {
               className={cn(
                 "h-9 rounded-md px-3 text-xs font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "inbox"
-                  ? "bg-white text-zinc-950 shadow-sm"
-                  : "text-zinc-500 hover:text-zinc-900"
+                  ? "bg-white/15 text-white"
+                  : "text-zinc-400 hover:text-white"
               )}
             >
               소재함
@@ -974,11 +974,11 @@ export function App() {
               className={cn(
                 "inline-flex h-9 items-center gap-1 rounded-md px-3 text-xs font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "youtube"
-                  ? "bg-white text-zinc-950 shadow-sm"
-                  : "text-zinc-500 hover:text-zinc-900"
+                  ? "bg-white/15 text-white"
+                  : "text-zinc-400 hover:text-white"
               )}
             >
-              <Sparkles className="h-3 w-3 text-rose-600" />
+              <Sparkles className="h-3 w-3" />
               소재 탐색
             </button>
           </div>
@@ -987,7 +987,7 @@ export function App() {
           {workspaceMode === "inbox" && (
             <nav
               aria-label="판별 상태 탭"
-              className="hidden items-center gap-1 rounded-full border border-zinc-200/80 bg-zinc-100/70 p-1 lg:flex"
+              className="hidden items-center gap-1 rounded-full bg-white/10 p-1 lg:flex"
             >
               {QUEUE_TABS.map((tab) => {
                 const active = queueTab === tab.id;
@@ -1000,12 +1000,12 @@ export function App() {
                       "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all",
                       active
                         ? "bg-white text-zinc-950 shadow-sm"
-                        : "text-zinc-500 hover:text-zinc-900"
+                        : "text-zinc-300 hover:text-white"
                     )}
                   >
                     {tab.dot && <span className={cn("h-1.5 w-1.5 rounded-full", tab.dot)} />}
                     <span>{tab.label}</span>
-                    <span className="tabular-nums text-[11px] text-zinc-400">{queueCounts[tab.id]}</span>
+                    <span className={cn("tabular-nums text-[11px]", active ? "text-zinc-500" : "text-zinc-400")}>{queueCounts[tab.id]}</span>
                   </button>
                 );
               })}
@@ -1024,11 +1024,11 @@ export function App() {
                   setMobileSidebarOpen(true);
                   window.setTimeout(() => searchInputRef.current?.focus(), 40);
                 }}
-                className="hidden h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 text-xs text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900 sm:inline-flex"
+                className="hidden h-8 items-center gap-2 rounded-lg border border-white/20 px-2.5 text-xs text-zinc-200 transition hover:border-white/40 hover:text-white sm:inline-flex"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span>검색</span>
-                <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 ring-1 ring-inset ring-zinc-200">
+                <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
                   ⌘K
                 </kbd>
               </button>
@@ -1054,14 +1054,14 @@ export function App() {
                   }
                 }}
                 aria-label="검색 · 필터 사이드바"
-                className="relative h-10 lg:h-8"
+                className="relative h-10 border-white/20 bg-transparent text-zinc-200 hover:border-white/40 hover:bg-white/10 hover:text-white lg:h-8"
               >
                 <SlidersHorizontal className="h-4 w-4 lg:hidden" />
                 <span className="lg:hidden">
                   <span className="hidden min-[375px]:inline">검색 · </span>필터
                 </span>
                 {activeChips.length > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-semibold tabular-nums text-white lg:hidden">
+                  <span className="absolute -right-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-semibold tabular-nums text-zinc-950 lg:hidden">
                     {activeChips.length}
                   </span>
                 )}
@@ -1073,7 +1073,7 @@ export function App() {
             <Button
               variant="outline"
               size="sm"
-              className="h-10 lg:h-8"
+              className="h-10 border-white/20 bg-transparent text-zinc-200 hover:border-white/40 hover:bg-white/10 hover:text-white lg:h-8"
               onClick={() => {
                 setPinError("");
                 setPinModalOpen(true);

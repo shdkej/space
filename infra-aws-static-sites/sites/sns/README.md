@@ -6,6 +6,7 @@ Notion 데이터베이스 `소셜 미디어 콘텐츠`(`4342859c-e195-8170-ba9d-
 - **프론트엔드 (`web/` → `dist/`)**: React 19 + Vite + Tailwind CSS + Radix UI / shadcn 기반 (집중 1열 / 2열 보드 전환, 상단 판별 큐 탭, 우측 사이드바, `⌘K` 검색, 확대 모달).
 - **모바일 (1024px 미만)**: 소재 탐색의 영상·근거·저장 버튼은 카드를 누르면 하단 모달로 열리고, 이전/다음 이동과 휴대폰 뒤로 가기 닫기를 지원합니다. Instagram/YouTube는 탭으로 나누고 목록은 20건씩 더 불러옵니다. 공통 동작은 `web/src/lib/mobile.ts`에 있습니다.
 - **모바일 소재함은 `목록 · 1건 · 1열 · 2열`을 한 메뉴에서 고릅니다**(기본 `1건`, `web/src/components/ViewMenu.tsx`). 메뉴 줄은 한 번만 렌더해 보기를 바꿔도 폭과 위치가 같고, 보던 소재도 유지합니다. `1건`(`MobileDeck.tsx`)은 판별 버튼을 화면 아래에 고정하고 누르면 다음 소재로 넘어갑니다. `1열`·`목록`·`2열`은 `MobileCard.tsx`에 있습니다. `1건`과 `1열`은 PC 카드의 정보를 모두 보여 주며(`ItemDetails.tsx`), `목록`과 `2열`은 소재를 누르면 `1건`으로 열립니다. 네 보기 모두 `되돌리기`를 지원합니다. 사파리 주소창에 가리지 않도록 높이를 `vh`로 계산하지 않고 화면 아래에 고정합니다. 저장 API가 `items.json` 전체를 다시 쓰므로 판별은 한 건씩 순서대로 보냅니다.
+- **메뉴와 본문은 세 층으로 나눕니다**: 앱 메뉴는 어두운 바, 보기·검색 조작부는 회색 띠, 본문은 밝은 배경입니다. 모바일 소재 탐색의 `탐색 옵션`은 검색창 아래에 겹쳐 열리므로 검색창과 본문이 밀리지 않습니다. 옵션을 접어도 유료 수집량은 버튼에 표시합니다.
 - **백엔드 (`/api/*`)**: 독립 서비스 `/home/sam/workspace/services/sns-triage-api/` (AWS Lambda Function URL, CloudFront `E2PEMYI82BH7HZ` `api_origins` 연결).
   - `GET /api/health` · `GET /api/items` (S3 최신 `data/items.json`, `no-store`)
   - `POST /api/auth/verify` · `POST /api/triage` · `POST /api/clef` (오너 PIN 검증, Notion `PATCH` + S3 반영, 기존 Secrets Manager `image-annotator/cloudflare-clef` 재사용)

@@ -93,12 +93,12 @@ interface ReferenceBoardProps {
   itemsLoading: boolean;
   ownerPin: string;
   onRequirePin: () => void;
-  /** 소재함의 용도를 '레퍼런스'에서 '소재'로 되돌린다. */
-  onUnmark: (item: SnsItem) => void;
+  /** 글을 소재함과 Notion 원본에서 지운다. 실패하면 안내 문구를 담아 던진다. */
+  onDeleteItem: (item: SnsItem) => Promise<void>;
   showToast: (msg: string) => void;
 }
 
-export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, onUnmark, showToast }: ReferenceBoardProps) {
+export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, onDeleteItem, showToast }: ReferenceBoardProps) {
   const [data, setData] = React.useState<ReferencePayload | null>(null);
   const [error, setError] = React.useState(false);
   const [category, setCategory] = React.useState(ALL);
@@ -113,6 +113,9 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, on
   // 열어 둔 동안에는 분류를 바꿔도 이전·다음 순서가 바뀌지 않게 목록을 고정한다
   const [open, setOpen] = React.useState<{ ids: string[]; index: number } | null>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
+  // 원본까지 지울지 묻고 있는 글
+  const [confirmId, setConfirmId] = React.useState("");
+  const [deleting, setDeleting] = React.useState(false);
 
   const isWide = useMediaQuery("(min-width: 1280px)");
   const isDesktop = useMediaQuery("(min-width: 1024px)");
@@ -182,6 +185,7 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, on
   const current = open ? byId.get(open.ids[open.index]) : undefined;
   const move = (step: number) =>
     setOpen((o) => (o && o.ids[o.index + step] ? { ...o, index: o.index + step } : o));
+  React.useEffect(() => setConfirmId(""), [current?.id]);
   useBackToClose(!isDesktop && !!current, () => setOpen(null));
 
   const requirePin = () => {
@@ -234,23 +238,36 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, on
       return o && ids.length ? { ids, index: Math.min(o.index, ids.length - 1) } : null;
     });
 
-  /** SNS 글을 레퍼런스에서만 뺀다. 글은 소재함에 그대로 남는다. */
+  /** 소재로 쓰는 글은 분류만 지운다. 글은 소재함에 그대로 남는다. */
   const removeItem = async (reference: Reference) => {
-    if (!reference.item || requirePin()) return;
+    if (requirePin()) return;
     const before = saved[reference.id];
-    if (before) {
-      applyCategory(reference.id, "");
-      try {
-        await post("", { id: reference.id, category: "" });
-      } catch (err) {
-        applyCategory(reference.id, before);
-        showToast(`빼지 못했어요. ${reason(err)}`.trim());
-        return;
-      }
+    applyCategory(reference.id, "");
+    try {
+      await post("", { id: reference.id, category: "" });
+    } catch (err) {
+      applyCategory(reference.id, before);
+      showToast(`빼지 못했어요. ${reason(err)}`.trim());
+      return;
     }
     dropFromOpen(reference.id);
     showToast("레퍼런스에서 뺐어요. 글은 소재함에 남아 있어요.");
-    if (marked(reference)) onUnmark(reference.item);
+  };
+
+  /** 용도가 '레퍼런스'인 글은 소재함과 Notion 원본에서도 지운다. */
+  const deleteItem = async (reference: Reference) => {
+    if (!reference.item || requirePin()) return;
+    setDeleting(true);
+    try {
+      await onDeleteItem(reference.item);
+      applyCategory(reference.id, "");
+      dropFromOpen(reference.id);
+      showToast("글을 지웠어요. Notion 휴지통에서 되살릴 수 있어요.");
+    } catch (err) {
+      showToast(`지우지 못했어요. ${reason(err)}`.trim());
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const upload = async (files: File[]) => {
@@ -554,10 +571,10 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, on
                       {current.item && isReference(current) && (
                         <button
                           type="button"
-                          onClick={() => removeItem(current)}
+                          onClick={() => (marked(current) ? !requirePin() && setConfirmId(current.id) : removeItem(current))}
                           className="inline-flex h-11 items-center rounded-lg px-2 text-[13px] font-semibold text-red-700 hover:bg-zinc-950/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          레퍼런스에서 빼기
+                          {marked(current) ? "삭제" : "레퍼런스에서 빼기"}
                         </button>
                       )}
                       <a
@@ -571,6 +588,31 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, on
                       </a>
                     </div>
                   </div>
+                  {confirmId === current.id && (
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-xl bg-zinc-950/[0.04] py-1.5 pl-3.5 pr-1.5">
+                      <p role="alert" className="min-w-0 flex-1 basis-56 py-1 text-sm text-zinc-950">
+                        이 글을 지울까요? 소재함과 Notion 원본에서도 지워져요.
+                      </p>
+                      <div className="flex shrink-0 gap-1">
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={() => setConfirmId("")}
+                          className="h-11 rounded-lg px-3 text-[13px] font-semibold text-zinc-950 hover:bg-zinc-950/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                        >
+                          취소
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={() => deleteItem(current)}
+                          className="h-11 rounded-lg bg-red-700 px-4 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40"
+                        >
+                          {deleting ? "지우는 중" : "글 지우기"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {!current.item && (
                     <PhotoTools
                       key={current.id}

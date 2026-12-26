@@ -462,6 +462,29 @@ export function App() {
   };
 
   // Triage status & memo update (Notion + S3 via /api/triage, or local preview if PIN not set)
+  /** 글을 Notion 원본과 소재함에서 지운다. 판별 저장과 겹치지 않게 같은 줄에서 순서를 기다린다. */
+  const deleteItem = async (item: SnsItem) => {
+    const previous = saveQueueRef.current;
+    let release = () => {};
+    saveQueueRef.current = new Promise<void>((resolve) => (release = resolve));
+    await previous;
+    try {
+      const res = await fetch("/api/references/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+        body: JSON.stringify({ id: `sns:${item.id}` }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "");
+    } finally {
+      release();
+    }
+    const ov = loadLocalOverrides();
+    delete ov[item.id];
+    saveLocalOverrides(ov);
+    setInspectItem((prev) => (prev?.id === item.id ? null : prev));
+    setItems((prev) => prev.filter((x) => x.id !== item.id));
+  };
+
   const mutateTriage = React.useCallback(
     async (
       item: SnsItem,
@@ -1135,7 +1158,7 @@ export function App() {
             setPinError("");
             setPinModalOpen(true);
           }}
-          onUnmark={(it) => mutateTriage(it, { use_tag: "소재" }, true)}
+          onDeleteItem={deleteItem}
           showToast={showToast}
         />
       ) : (

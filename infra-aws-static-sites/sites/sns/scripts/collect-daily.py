@@ -547,6 +547,15 @@ def main() -> None:
 
     # 2. Deduplicate against live Notion DB
     existing = fetch_existing_notion_urls(notion_token, args.db_id)
+    # Posts collected before stay out even after the user deletes them from Notion
+    metrics_cache_path = (args.receipt.parent / "metrics-cache.json") if args.receipt else (Path.home() / ".local/state/sns-daily-collect/metrics-cache.json")
+    metrics_cache: dict[str, dict] = {}
+    if metrics_cache_path.exists():
+        try:
+            metrics_cache = json.loads(metrics_cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            metrics_cache = {}
+    existing |= set(metrics_cache)
     fresh = [c for c in discovered if c["canonical_url"] not in existing]
     print(f"After Notion dedup: {len(fresh)} new candidates.")
 
@@ -600,13 +609,6 @@ def main() -> None:
         print(f"Clef failed to score {clef_failed}/{len(verified)} candidates.")
 
     inserted: list[dict] = []
-    metrics_cache_path = (args.receipt.parent / "metrics-cache.json") if args.receipt else (Path.home() / ".local/state/sns-daily-collect/metrics-cache.json")
-    metrics_cache: dict[str, dict] = {}
-    if not args.dry_run and metrics_cache_path.exists():
-        try:
-            metrics_cache = json.loads(metrics_cache_path.read_text(encoding="utf-8"))
-        except Exception:
-            metrics_cache = {}
 
     for item in selected:
         if args.dry_run:

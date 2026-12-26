@@ -1,2 +1,0 @@
-# Local contract tests (not bundled in the Lambda ZIP)
-moto[dynamodb]>=5,<6

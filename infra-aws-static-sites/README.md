@@ -51,8 +51,7 @@ Review every planned change before applying. The `image-annotator` Lambda,
 table, artifact bucket and site are declared on `main` since 2026-12-26; before
 that they existed only on `codex/clef-image-sorter`, so a plan from `main`
 proposed deleting them. Do not run Terraform for this stack from that branch.
-A plan should show nothing to destroy. The Policycock launch signup table and
-the matching `app_feedback` changes are declared but not deployed.
+A plan from `main` should report no changes.
 The live `image-annotator` environment holds credentials that are not in this
 repository, so Terraform ignores changes to it.
 
@@ -181,41 +180,14 @@ The image converter (`miniapp-image-tools`) and 모두의정책 (`policycock`) s
 
 The independent service source, tests, zip packaging and manual OIDC release workflow live in the private [Policycock signup repository](https://github.com/shdkej/policycock-launch-signup). Its workflow pins a commit of this repository and invokes `scripts/deploy-policycock-signup.py --package <zip>`. The deployment role trusts the service repository's `main` branch. Its ARN and owner/sender address are secrets in that repository.
 
-The CLI deployer owns the Seoul function `policycock-launch-signup`, its Function URL, log group with 14-day retention and the `policycock-launch-registrations` table. The existing execution role is `PolicycockSignupRuntime`. It deploys closed by default. Explicit mode open enables owner-only direct registration. Both modes verify the HTTPS response and CORS without sending email. Re-running the deployer checks the package hash and existing configuration. The shared feedback service and its Terraform table are separate.
+The CLI deployer owns the Seoul function `policycock-launch-signup`, its Function URL, log group with 14-day retention and the `policycock-launch-registrations` table. The existing execution role is `PolicycockSignupRuntime`. It deploys closed by default. Explicit mode open enables owner-only direct registration. Both modes verify the HTTPS response and CORS without sending email. Re-running the deployer checks the package hash and existing configuration. The shared feedback service is separate.
 
 Before opening the web form, set the verified URL from the service workflow output as the Space repository variable `POLICYCOCK_SIGNUP_URL`. Set `POLICYCOCK_SIGNUP_ENABLED=true` and redeploy the site only after the service is accepting registrations. Use `EXPECTED_SIGNUP_URL` with the live browser verifier to check the exact endpoint.
 
 Launch registration uses v3 consent and sends the submitted address and receipt only to the verified operator mailbox. The database stores a normalized address hash, receipt, hashed capabilities, state and expiry. Per UTC day the service permits 300 new-registration mail attempts and 25 withdrawal mail attempts. Successful delivery also depends on the shared Seoul SES account quota over the preceding 24 hours. Withdrawal immediately removes the registration, even if operator notification is delayed. Mailbox and trash cleanup are performed manually. Before sending a one-time launch announcement by Gmail, look up the consistently read registration by the SHA-256 of the trimmed lowercase address and match its receipt, registered state and unexpired TTL. The private service README describes ambiguous SES sends, reconciliation, retry and deletion.
 
-### Existing shared feedback implementation
+### Shared feedback
 
-`app-feedback` keeps its existing feedback flow. The new launch-notice route
-uses a single DynamoDB item per normalized address with conditional state
-transitions; withdrawal atomically deletes the item. The table stores the
-address, opaque receipt, and numeric Unix-seconds TTL. Registration defaults
-to closed. The requester receives the confirmation link. For registrations
-that explicitly accept `launch-notice-v2`, confirmation sends the verified
-address and receipt to the private Terraform input
-`policycock_signup_owner_email`. Earlier consent versions retain receipt-only
-notifications. Keep the designated operator mailbox in private variables.
-The dashboard should use the currently confirmed database records when sending
-the launch notice. Reconcile the mailbox against current receipts and verify
-deletion from the mailbox (including trash) on withdrawal, expiry, or launch.
-
-This v2 path belongs to the shared Lambda. Its Terraform switch is independent of the v3 dedicated service. Do not enable the shared signup route to release the dedicated form.
-
-Run isolated local tests with `python -m venv <private-venv>`, install
-`lambda/requirements-test.txt`, then run
-`<private-venv>/bin/python -m unittest discover -s lambda -p test_app_feedback.py`.
-Tests use Moto and fake SES; they do not access AWS credentials or send mail.
-
-DynamoDB TTL is asynchronous and may delete items **days after** expiration.
-The application rejects expired confirmation and replaces expired records on
-re-request, but this alone does **not** prove physical removal by the promised
-one-year deadline. Do not activate signup until an independently verified
-retention/deletion mechanism and a launch-send-and-delete path are ready.
-SES and DynamoDB cannot guarantee exactly-once owner notification together:
-uncertain sends stay claimed for manual reconciliation rather than automatic
-retries. Before any AWS apply, verify the canonical state and private vars,
-inspect the **whole** plan for out-of-scope changes and removals, and review
-on-demand DynamoDB and SES costs.
+`app-feedback` stores feedback in S3 and mails the owner. Its unused signup
+route was removed on 2026-12-26. Test it with
+`python3 -m unittest discover -s lambda -p 'test_*.py'`.

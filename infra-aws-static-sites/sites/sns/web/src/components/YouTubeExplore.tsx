@@ -996,12 +996,12 @@ export function YouTubeExplore({
   );
 
   return (
-    <div className="mx-auto max-w-[1460px] space-y-3 px-3 pb-3 sm:px-6 lg:space-y-5 lg:px-8 lg:py-5">
-      {/* 검색 조작부. 모바일은 앱 메뉴에 붙은 회색 띠, PC는 회색 패널 */}
+    <div className="mx-auto max-w-[1460px] space-y-3 px-2 pb-3 pt-2 sm:px-6 lg:space-y-5 lg:px-8 lg:py-5">
+      {/* 검색 조작부도 앱 메뉴와 같은 떠 있는 판이다 */}
       <div
         className={cn(
-          "relative -mx-3 border-b border-zinc-300 bg-zinc-200/70 px-3 pt-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:bg-zinc-200/50 lg:p-5",
-          !isDesktop && optionsOpen && "z-[25] bg-zinc-200"
+          "float-panel relative rounded-2xl px-2 pt-2 lg:p-5",
+          !isDesktop && optionsOpen && "z-[25] rounded-b-none !bg-white"
         )}
       >
         {isDesktop && (
@@ -1054,7 +1054,7 @@ export function YouTubeExplore({
               aria-expanded={optionsOpen}
               aria-controls="explore-options"
               onClick={() => setOptionsOpen((v) => !v)}
-              className="col-span-2 flex h-11 w-full items-center gap-1.5 text-left text-xs text-zinc-700"
+              className="col-span-2 flex h-11 w-full items-center gap-1.5 px-1 text-left text-xs text-zinc-700"
             >
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1 truncate">
@@ -1071,7 +1071,7 @@ export function YouTubeExplore({
               id="explore-options"
               role="group"
               aria-label="탐색 옵션"
-              className="absolute inset-x-0 top-full max-h-[calc(100vh-15rem)] space-y-4 overflow-y-auto overscroll-contain rounded-b-2xl bg-white p-4 shadow-[0_24px_40px_-16px_rgba(0,0,0,0.35)]"
+              className="absolute inset-x-0 top-full max-h-[calc(100vh-15rem)] space-y-4 overflow-y-auto overscroll-contain rounded-b-2xl border-t border-zinc-100 bg-white p-3 shadow-[0_24px_40px_-16px_rgba(0,0,0,0.35)]"
             >
               <div>
                 <p className="mb-1.5 text-xs font-medium text-zinc-600">찾을 곳</p>
@@ -1093,12 +1093,12 @@ export function YouTubeExplore({
 
       {/* 옵션이 열려 있을 때 바깥을 누르면 닫는다. 본문은 밀리지 않고 가려진다. */}
       {!isDesktop && optionsOpen && (
-        <div aria-hidden="true" onClick={() => setOptionsOpen(false)} className="fixed inset-0 z-[24] !mt-0 bg-zinc-950/30" />
+        <div aria-hidden="true" onClick={() => setOptionsOpen(false)} className="fixed inset-0 z-[24] !mt-0 bg-zinc-950/20" />
       )}
 
       {/* 결과 필터 */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
+          <div className="no-scrollbar -mx-2 flex w-[calc(100%+1rem)] items-center gap-1.5 overflow-x-auto px-2 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
             {(
               [
                 { id: "all", label: "전체", count: totalCombined },
@@ -1200,7 +1200,7 @@ export function YouTubeExplore({
             <div
               role="group"
               aria-label="플랫폼 선택"
-              className="sticky top-14 z-20 -mx-3 grid grid-cols-2 border-b border-zinc-300 bg-background px-3 sm:-mx-6 sm:px-6 lg:hidden"
+              className="float-panel sticky top-[62px] z-20 grid grid-cols-2 gap-1 rounded-2xl p-1 lg:hidden"
             >
               {(
                 [
@@ -1214,10 +1214,10 @@ export function YouTubeExplore({
                   aria-pressed={mobileSource === opt.id}
                   onClick={() => setMobileSource(opt.id)}
                   className={cn(
-                    "-mb-px inline-flex h-11 items-center justify-center gap-1.5 border-b-2 text-sm transition-colors",
+                    "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm transition-colors",
                     mobileSource === opt.id
-                      ? "border-zinc-900 font-semibold text-zinc-950"
-                      : "border-transparent font-medium text-zinc-600"
+                      ? "bg-zinc-950/[0.07] font-semibold text-zinc-950"
+                      : "font-medium text-zinc-600"
                   )}
                 >
                   {opt.busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -1243,7 +1243,7 @@ export function YouTubeExplore({
                   </span>
                 </div>
 
-                <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
+                <div className="no-scrollbar -mx-2 flex w-[calc(100%+1rem)] items-center gap-1.5 overflow-x-auto px-2 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
                   {igRecent.slice(0, 5).map((b) => {
                     const activeBid = igBoard?.board_id || igBoard?.day;
                     return (
@@ -1406,7 +1406,7 @@ export function YouTubeExplore({
                   </span>
                 </div>
 
-                <div className="no-scrollbar -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
+                <div className="no-scrollbar -mx-2 flex w-[calc(100%+1rem)] items-center gap-1.5 overflow-x-auto px-2 lg:mx-0 lg:w-auto lg:flex-wrap lg:overflow-visible lg:px-0">
                   {ytRecent.slice(0, 6).map((d) => {
                     const bid = d.board_id || d.day;
                     const activeBid = ytBoard?.board_id || ytBoard?.day;

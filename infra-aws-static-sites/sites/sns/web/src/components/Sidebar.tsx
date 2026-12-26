@@ -163,7 +163,7 @@ export function Sidebar({
         id="sidebar"
         aria-label="사이드바"
         className={cn(
-          "thin-scroll fixed right-0 top-0 z-50 flex h-screen h-[100dvh] w-[min(340px,88vw)] flex-col border-l border-zinc-200/80 bg-white transition-transform duration-200 lg:visible lg:sticky lg:top-14 lg:z-10 lg:w-[288px] lg:h-[calc(100vh-3.5rem)]",
+          "thin-scroll fixed right-0 top-0 z-50 flex h-screen h-[100dvh] w-[min(340px,88vw)] flex-col border-l border-zinc-200/80 bg-white transition-transform duration-200 lg:visible lg:border-l-0 lg:bg-transparent lg:sticky lg:top-14 lg:z-10 lg:w-[288px] lg:h-[calc(100vh-3.5rem)]",
           mobileOpen ? "translate-x-0" : "invisible translate-x-full",
           desktopOpen ? "lg:translate-x-0 lg:flex" : "lg:hidden"
         )}

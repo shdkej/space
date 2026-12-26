@@ -87,8 +87,9 @@ export function MobileDeck({
     <section
       aria-label="한 장씩 판별"
       // 사파리 주소창은 100vh 안쪽을 덮는다. 보이는 화면 아래에 직접 붙인다.
-      className="fixed inset-x-0 bottom-0 top-[108px] z-20 mx-auto flex max-w-[600px] flex-col bg-white"
+      className="fixed inset-x-0 inset-y-0 z-20 mx-auto flex max-w-[600px] flex-col bg-white"
     >
+      {/* 카드는 화면 전체를 쓰고, 위아래 메뉴는 그 위에 떠 있다 */}
       <div className="relative min-h-0 flex-1">
         {windowIds.map((id) => {
           const item = byId.get(id);
@@ -121,11 +122,11 @@ export function MobileDeck({
         )}
 
         {undo && (
-          <UndoBar entry={undo} synced={synced} onUndo={handleUndo} className="absolute inset-x-3 bottom-2 z-10" />
+          <UndoBar entry={undo} synced={synced} onUndo={handleUndo} className="absolute inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-10" />
         )}
       </div>
 
-      <div className="grid shrink-0 grid-cols-[40px_repeat(4,minmax(0,1fr))_40px] gap-1.5 border-t border-zinc-200 bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div className="float-panel absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 grid grid-cols-[36px_repeat(4,minmax(0,1fr))_36px] gap-1.5 rounded-2xl p-1.5">
         <Button variant="ghost" className="h-14 px-0" aria-label="이전 소재" disabled={index === 0} onClick={() => goTo(index - 1)}>
           <ChevronLeft className="h-6 w-6" />
         </Button>
@@ -173,6 +174,8 @@ interface DeckSlideProps {
 
 /** 콘텐츠 아래로 이만큼은 비워, 정보가 더 있다는 것이 보이게 한다 */
 const INFO_PEEK = 40;
+/** 떠 있는 위 메뉴(108px)와 판별 버튼 줄(76px)이 가리는 높이 */
+const MENU_INSET = 108 + 76;
 
 function DeckSlide({ item, active, isSeen, position, onInspect, children }: DeckSlideProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -183,7 +186,7 @@ function DeckSlide({ item, active, isSeen, position, onInspect, children }: Deck
     const box = scrollRef.current;
     const head = headRef.current;
     if (!box || !head) return;
-    const measure = () => setFitHeight(box.clientHeight - head.offsetHeight - INFO_PEEK);
+    const measure = () => setFitHeight(box.clientHeight - head.offsetHeight - INFO_PEEK - MENU_INSET);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(box);
@@ -197,7 +200,7 @@ function DeckSlide({ item, active, isSeen, position, onInspect, children }: Deck
       data-deck-id={item.id}
       inert={!active}
       className={cn(
-        "absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-white",
+        "absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-white pt-[108px]",
         !active && "invisible"
       )}
     >
@@ -205,7 +208,7 @@ function DeckSlide({ item, active, isSeen, position, onInspect, children }: Deck
         <ItemHead item={item} isSeen={isSeen} position={position} wrapAuthor onInspect={onInspect} />
       </div>
       <EmbedStage item={item} preload fitHeight={fitHeight} bare maxHeightClass="" />
-      <div className="pb-16 pt-3">{children}</div>
+      <div className="pb-36 pt-3">{children}</div>
     </div>
   );
 }

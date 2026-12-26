@@ -47,13 +47,11 @@ On another PC, pull this repository, install Terraform `>= 1.10.0`, and run
 `terraform init` (or `terraform init -reconfigure` if an old local state exists)
 to sync against the shared S3 state.
 
-Review every planned change before applying. The `image-annotator` Lambda,
-table, artifact bucket and site are declared on `main` since 2026-12-26; before
-that they existed only on `codex/clef-image-sorter`, so a plan from `main`
-proposed deleting them. Do not run Terraform for this stack from that branch.
-A plan from `main` should report no changes.
-The live `image-annotator` environment holds credentials that are not in this
-repository, so Terraform ignores changes to it.
+Review every planned change before applying. A plan from `main` should report
+no changes. Do not run Terraform for this stack from the old
+`codex/clef-image-sorter` branch: it still declares the image archive, which was
+removed on 2026-12-26. The Lambda artifact bucket and the
+`image-annotator/cloudflare-clef` secret remain because other services use them.
 
 Policycock was initialized with the shared module
 in an isolated empty state, then its module address was merged into the

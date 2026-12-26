@@ -3,17 +3,12 @@
     "blog": "252603434",
     "afzma": "523848883",
     "policycock": "565383231",
-    "Virtue": "566078860",
-    "miniapp-image-tools": "566086976"
+    "Virtue": "566078860"
   },
   "posthog": {
     "policycock": {
       "project": "424014",
       "app_id": "policycock"
-    },
-    "miniapp-image-tools": {
-      "project": "424014",
-      "app_id": "miniapp-image-tools"
     },
     "blog": {
       "project": "424014",

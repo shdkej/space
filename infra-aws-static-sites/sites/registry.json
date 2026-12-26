@@ -166,7 +166,6 @@
     {"category": "글·지식", "name": "디지털 컨텐츠 소장은 어떻게 해야 할까", "parent": "shdkej.com", "summary": "2020-11-11", "url": "https://shdkej.com/digital_content/"},
     {"category": "글·지식", "name": "ERP 서버 개발 스텝 바이 스텝 & 회고", "parent": "shdkej.com", "summary": "2020-03-23", "url": "https://shdkej.com/deploy_erp_server_story/"},
     {"category": "도구", "name": "사진정리 · Clef", "parent": "Image Archive", "summary": "사진을 올리면 주제별로 분류", "url": "https://images.aws.shdkej.com/sort/"},
-    {"category": "도구", "name": "이미지 작업대", "parent": "Image Archive", "summary": "이미지 크기와 형식 바꾸기", "url": "https://images.aws.shdkej.com/tools/image-converter/"},
     {"category": "도구", "name": "Video Automation", "parent": "Reel Room", "summary": "영상 하나로 롱폼·숏츠·썸네일 만들기", "url": "https://github.com/shdkej/video-automation"},
     {"category": "코드", "name": "note-server", "summary": "Go로 만든 노트 서버", "url": "https://github.com/shdkej/note-server"},
     {"category": "코드", "name": "note-reminder", "summary": "노트를 다시 꺼내 주는 알림", "url": "https://github.com/shdkej/note-reminder"},

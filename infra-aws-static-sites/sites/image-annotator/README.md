@@ -78,13 +78,9 @@ Vite 개발 서버와 빌드 결과의 경로는 `/sort/`입니다. 로컬 Vite�
 1. 서비스 테스트 후 source commit을 push하고 `scripts/package.py`로 SHA 기반 ZIP을 만듭니다. 비공개 S3 artifact 버킷에 덮어쓰기 없이 올립니다.
 2. Space release JSON을 갱신하고 AWS Terraform plan의 변경 범위를 확인해 적용합니다. Clef 토큰·계정은 `image-annotator/cloudflare-clef` Secrets Manager에만 저장합니다. 기존 OpenAI secret과 Lambda 환경 설정은 유지합니다.
 3. 업로드 Worker 변경은 `infra-cloudflare-images`의 기존 Terraform 원격 backend로 배포합니다.
-4. 프런트 소스와 `dist/`는 Space `main`이 정본입니다. 첫 화면 `index.html`/`styles.css`만 변경할 때는 전용 수동 Action을 사용합니다. 이 Action은 기존 버킷·CloudFront alias와 `/sort/`·변환기 객체를 확인하고 두 객체만 덮어쓴 뒤 CDN 무효화·라이브 내용 일치를 검사합니다. 실패하면 실행 중 저장한 이전 두 객체의 복원을 시도합니다.
+4. 프런트 소스와 `dist/`는 Space `main`이 정본입니다.
 
-```bash
-gh workflow run image-annotator-home-release.yml --repo shdkej/space --ref main
-```
-
-`app.js`를 포함한 `dist/` 변경을 main에 push하면 `static-site-aws-template.yml`이 자동 실행됩니다. 변환기 경로 `tools/image-converter/`는 이 배포에서 제외됩니다. 이 workflow는 S3에 `sync --delete`를 실행하므로 버킷의 다른 작성자 소유 객체·제외 필터·공유 concurrency를 먼저 대조해야 합니다. 새 첫 화면 링크만 게시하려고 전체 배포를 실행하지 않습니다. 변경된 사이트 자동 감지는 `sites/registry.json`의 실제 도메인을 사용합니다. 다른 사이트의 배포는 필요하지 않습니다.
+`app.js`를 포함한 `dist/` 변경을 main에 push하면 `static-site-aws-template.yml`이 자동 실행됩니다. 이 workflow는 S3에 `sync --delete`를 실행하므로 버킷의 다른 작성자 소유 객체·제외 필터·공유 concurrency를 먼저 대조해야 합니다. 변경된 사이트 자동 감지는 `sites/registry.json`의 실제 도메인을 사용합니다. 다른 사이트의 배포는 필요하지 않습니다.
 
 5. `/api/health`, `/api/sort/health`의 revision, 업로드·분류·태그 재조회·새로고침·모바일/데스크톱 실제 렌더를 확인합니다. 검증 기록은 [DEPLOYMENT.md](DEPLOYMENT.md)에 남깁니다.
 

@@ -113,7 +113,7 @@ jobs:
               | sort -u \
               | while read -r app; do
                   # These apps use explicit release targets.
-                  [[ "$app" == "miniapp-image-tools" || "$app" == "status" ]] && continue
+                  [[ "$app" == "status" ]] && continue
                   if [[ ! -d "infra-aws-static-sites/sites/$app/dist" ]] && ! jq -e --arg app "$app" 'any(.sites[]; .app == $app)' infra-aws-static-sites/sites/registry.json >/dev/null; then
                     continue
                   fi
@@ -170,7 +170,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
     concurrency:
-      group: ${{ matrix.app == 'status' && 'status-web-release' || matrix.domain == 'images.aws.shdkej.com' && 'images-image-converter-release' || format('static-site-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.app) }}
+      group: ${{ matrix.app == 'status' && 'status-web-release' || format('static-site-{0}-{1}-{2}', github.run_id, github.run_attempt, matrix.app) }}
       cancel-in-progress: false
       queue: max
 
@@ -289,11 +289,6 @@ jobs:
             --exclude "metrics-history.json"
             --exclude "runtime-map-config.js"
           )
-          if [ "$DOMAIN_NAME" = "images.aws.shdkej.com" ]; then
-            # The manual image-converter release owns both the trailing-slash
-            # route object and every object below this prefix.
-            exclusions+=(--exclude "tools/image-converter/" --exclude "tools/image-converter/*")
-          fi
           sync_options=(--delete)
           if [ "$DOMAIN_NAME" = "minimalcollector.com" ]; then
             # Preserve runtime-published or site-external objects.
@@ -350,8 +345,6 @@ jobs:
 
       - name: Upload nested directory index routes
         shell: bash
-        env:
-          DOMAIN_NAME: ${{ matrix.domain }}
         run: |
           set -euo pipefail
 
@@ -362,10 +355,6 @@ jobs:
             relative="${file#${{ matrix.build_dir }}/}"
             directory="${relative%/index.html}"
             if [ "$directory" = "$relative" ] || [ "$directory" = "." ]; then
-              continue
-            fi
-            # The dedicated release owns this exact S3 REST trailing-slash key.
-            if [ "$DOMAIN_NAME" = "images.aws.shdkej.com" ] && [ "$directory" = "tools/image-converter" ]; then
               continue
             fi
 

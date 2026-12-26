@@ -174,7 +174,7 @@ For Lambda/API integration, put API Gateway or Lambda Function URL behind CloudF
 
 ## Shared PostHog project
 
-The image converter (`miniapp-image-tools`) and 모두의정책 (`policycock`) share the US Default project **424014** and the existing public ingestion key provisioned through `POSTHOG_MINIAPP_PROJECT_TOKEN`. Filter product metrics by `properties.app_id` and `properties.traffic_kind = 'user'`. Synthetic QA uses `?qa=1` and a per-page `qa_run_id`. Query credentials belong outside the browser. The release workflow renders the public key into each app's deployable artifact.
+모두의정책 (`policycock`) uses the US Default project **424014** and the existing public ingestion key provisioned through `POSTHOG_MINIAPP_PROJECT_TOKEN`. Filter product metrics by `properties.app_id` and `properties.traffic_kind = 'user'`. Synthetic QA uses `?qa=1` and a per-page `qa_run_id`. Query credentials belong outside the browser. The release workflow renders the public key into each app's deployable artifact.
 
 ## Policycock launch signup
 

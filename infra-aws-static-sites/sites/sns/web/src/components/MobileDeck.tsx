@@ -105,7 +105,7 @@ export function MobileDeck({
     <section
       aria-label="한 장씩 판별"
       // 사파리 주소창은 100vh 안쪽을 덮는다. 보이는 화면 아래에 직접 붙인다.
-      className="fixed inset-x-0 bottom-0 top-14 mx-auto flex max-w-[600px] flex-col bg-white"
+      className="fixed inset-x-0 bottom-0 top-14 z-20 mx-auto flex max-w-[600px] flex-col bg-white"
     >
       {toolbar(
         <span aria-live="polite">

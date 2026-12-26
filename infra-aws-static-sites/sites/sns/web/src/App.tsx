@@ -20,8 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { EmbedStage } from "@/components/EmbedStage";
-import { CompactRow } from "@/components/CompactRow";
 import { IdeaCard } from "@/components/IdeaCard";
+import { MobileCard } from "@/components/MobileCard";
 import { MobileDeck } from "@/components/MobileDeck";
 import { Sidebar } from "@/components/Sidebar";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
@@ -177,14 +177,14 @@ export function App() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [mobileLimit, setMobileLimit] = React.useState(MOBILE_PAGE_SIZE);
   React.useEffect(() => setMobileLimit(MOBILE_PAGE_SIZE), [queueTab, sortBy, query, useTag]);
-  // 목록에서 소재를 눌러 연 한 장씩 보기. 닫으면 보던 목록 위치로 돌아간다.
+  // 목록에서 소재를 눌러 연 한 장씩 보기. 목록은 그 아래에 그대로 두어 위치와 불러온 임베드를 지킨다.
   const [openedFromList, setOpenedFromList] = React.useState(false);
-  const listScrollRef = React.useRef(0);
-  React.useLayoutEffect(() => {
-    if (!openedFromList && listScrollRef.current) {
-      window.scrollTo(0, listScrollRef.current);
-      listScrollRef.current = 0;
-    }
+  React.useEffect(() => {
+    if (!openedFromList) return;
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = "";
+    };
   }, [openedFromList]);
   const inboxSidebarOpen = workspaceMode === "inbox" && mobileSidebarOpen;
   useBackToClose(!isDesktop && (!!inspectItem || inboxSidebarOpen || openedFromList), () => {
@@ -763,12 +763,13 @@ export function App() {
   const showDeck =
     workspaceMode === "inbox" && deckReady && (visibleItems.length > 0 || deckOpenKey === deckKey);
 
+  const showListLayer = !showDeck || openedFromList;
+
   const showList = () => {
     if (openedFromList) setOpenedFromList(false);
     else updateMobileView("list");
   };
   const openFromList = (item: SnsItem) => {
-    listScrollRef.current = window.scrollY;
     deckPositionRef.current = { key: deckKey, id: item.id };
     setOpenedFromList(true);
   };
@@ -799,7 +800,7 @@ export function App() {
   );
 
   return (
-    <div className={cn("bg-background text-foreground", !showDeck && "min-h-screen")}>
+    <div className={cn("bg-background text-foreground", showListLayer && "min-h-screen")}>
       {/* Top Glass Header (21st.dev-style minimal bar with pill queue tabs) */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/85 px-3 sm:gap-3 sm:px-4 backdrop-blur-md lg:px-6">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
@@ -975,8 +976,8 @@ export function App() {
         </div>
       </header>
 
-      {workspaceMode === "inbox" && !isDesktop && !showDeck && (
-        <div className="sticky top-14 z-20">{mobileToolbar(`${visibleItems.length}건`)}</div>
+      {workspaceMode === "inbox" && !isDesktop && showListLayer && (
+        <div className="sticky top-14 z-20" inert={showDeck}>{mobileToolbar(`${visibleItems.length}건`)}</div>
       )}
 
       {/* Main Content: YouTube 100 Explore OR Notion Inbox */}
@@ -995,9 +996,8 @@ export function App() {
           criteriaPageUrl={criteriaPageUrl}
         />
       ) : (
-      <div className={cn("flex items-start", !showDeck && "min-h-[calc(100vh-3.5rem)]")}>
-        {showDeck ? (
-          <main className="min-w-0 flex-1">
+      <div className={cn("flex items-start", showListLayer && "min-h-[calc(100vh-3.5rem)]")}>
+        {showDeck && (
             <MobileDeck
               key={deckKey}
               initialIds={visibleItems.map((it) => it.id)}
@@ -1013,9 +1013,9 @@ export function App() {
               onShowList={showList}
               toolbar={mobileToolbar}
             />
-          </main>
-        ) : (
-        <main className="min-w-0 flex-1 lg:px-10 lg:py-8">
+        )}
+        {showListLayer && (
+        <main className="min-w-0 flex-1 lg:px-10 lg:py-8" inert={showDeck}>
           <div className={cn("mx-auto", layout === "focus" ? "max-w-[960px]" : "max-w-[1440px]")}>
             {/* Sub-header context & active filter chips */}
             <div className={cn("flex flex-wrap items-center justify-between gap-3 px-3 py-2 lg:mb-6 lg:p-0", activeChips.length === 0 && "max-lg:hidden")}>
@@ -1100,12 +1100,11 @@ export function App() {
               </div>
             ) : (
               !isDesktop ? (
-              <div className="mx-auto max-w-[720px] border-t border-zinc-200/80">
+              <div className="mx-auto max-w-[600px] space-y-2 bg-zinc-100">
                 {visibleItems.slice(0, mobileLimit).map((item) => (
-                  <CompactRow
+                  <MobileCard
                     key={item.id}
                     item={item}
-                    isSeen={!!seen[item.id]}
                     onOpen={openFromList}
                     onTriage={(it, status) => mutateTriage(it, { status })}
                   />

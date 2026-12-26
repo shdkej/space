@@ -50,6 +50,8 @@ interface EmbedStageProps {
   preload?: boolean;
   /** 주면 이 높이에 들어오도록 줄인다. 글자를 읽을 수 있는 크기까지만 줄인다. */
   fitHeight?: number;
+  /** 영상 설명과 조회수 줄을 빼고 콘텐츠만 보여준다 */
+  bare?: boolean;
   maxHeightClass?: string;
 }
 
@@ -58,6 +60,7 @@ export const EmbedStage = React.memo(function EmbedStage({
   eager = false,
   preload = false,
   fitHeight,
+  bare = false,
   maxHeightClass = "h-[430px]",
 }: EmbedStageProps) {
   const viewportRef = React.useRef<HTMLDivElement>(null);
@@ -140,7 +143,7 @@ export const EmbedStage = React.memo(function EmbedStage({
   // YouTube fast thumbnail facade -> live nocookie iframe on click
   if (isYouTube && ytId) {
     return (
-      <div className={`flex flex-col justify-between p-3.5 ${maxHeightClass} bg-zinc-50/70`}>
+      <div className={`flex flex-col justify-between ${bare ? "px-3" : "bg-zinc-50/70 p-3.5"} ${maxHeightClass}`}>
         <div className="relative w-full overflow-hidden rounded-xl border border-zinc-200/80 bg-zinc-950 aspect-video">
           {ytPlaying ? (
             <iframe
@@ -175,6 +178,8 @@ export const EmbedStage = React.memo(function EmbedStage({
           )}
         </div>
 
+        {!bare && (
+        <>
         <div className="mt-3 flex-1 overflow-y-auto thin-scroll rounded-xl border border-zinc-200/70 bg-white/90 p-3">
           <div className="mb-1 text-[10.5px] font-semibold text-zinc-400">
             {item.captions ? "첫 30초 자막" : "영상 설명"}
@@ -196,6 +201,8 @@ export const EmbedStage = React.memo(function EmbedStage({
             <ArrowUpRight className="h-3 w-3" />
           </a>
         </div>
+        </>
+        )}
       </div>
     );
   }

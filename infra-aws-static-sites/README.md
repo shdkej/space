@@ -47,10 +47,16 @@ On another PC, pull this repository, install Terraform `>= 1.10.0`, and run
 `terraform init` (or `terraform init -reconfigure` if an old local state exists)
 to sync against the shared S3 state.
 
-Review every planned change before applying. On 2026-11-14, even a new-app
-target plan included deletion of the legacy `image-annotator` resources
-because that module remains in state after its registry hosting changed.
-That plan was not applied. Policycock was initialized with the shared module
+Review every planned change before applying. The `image-annotator` Lambda,
+table, artifact bucket and site are declared on `main` since 2026-12-26; before
+that they existed only on `codex/clef-image-sorter`, so a plan from `main`
+proposed deleting them. Do not run Terraform for this stack from that branch.
+A plan should show nothing to destroy. The Policycock launch signup table and
+the matching `app_feedback` changes are declared but not deployed.
+The live `image-annotator` environment holds credentials that are not in this
+repository, so Terraform ignores changes to it.
+
+Policycock was initialized with the shared module
 in an isolated empty state, then its module address was merged into the
 canonical state with all existing resource records preserved. See its
 deployment guide for the initial creation and state transfer procedure.

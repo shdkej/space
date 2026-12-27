@@ -27,7 +27,9 @@
   },
   "accounts": {
     "threads": [
-      "choi.openai"
+      "choi.openai",
+      "_daily.u_",
+      "_orot__"
     ],
     "instagram": [
       "ordinaryn.life",

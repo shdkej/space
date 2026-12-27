@@ -118,3 +118,5 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 소스 `baf4cac35e374586471983f26f0439149eb933d4`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/52189804589)는 히피체를 HS봄바람체 3.0(무료 사용·수정·재배포 가능)으로, 질주체를 태나다체(SIL OFL 1.1)로 바꿉니다. 분위기는 `cute` 대신 `breezy`, `speedy` 대신 `sturdy`입니다. 배포 전 studio 볼륨에 없어지는 글꼴이나 분위기를 쓴 프로젝트는 없었습니다. 영구 studio 볼륨과 인증 설정은 그대로 유지합니다.
 
 배포 직전 복구 기준은 소스 `679098e9b81a3f7bb7f74a2d489d79290cc54555`, revision **98**, digest `sha256:1d8ac1f968ebaf68b3736bb901f19038d11c8fbc442166cb0e3028482ed1c446`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다. 이전 버전은 `bombaram`·`tenada`·`breezy`·`sturdy`를 모르므로, 이 값을 쓴 프로젝트는 되돌리기 전에 다른 글꼴로 바꿉니다.
+
+라이브 확인: revision **99**, digest `sha256:3e6c643b92e5bee6874fa9e7f3a1d77525075b27a576d5d0c3a01735d1686c4f`, 재시작 0회, Argo CD Synced·Healthy입니다. 새 글꼴 두 파일은 200, 히피체·질주체 파일은 404이고 화면 번들에도 두 이름이 없습니다. studio 볼륨 43개 파일 중 `local-jobs.sqlite3`만 배포 전과 다르고, 외부 주소는 인증 요구(401)로 응답합니다.

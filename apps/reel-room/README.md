@@ -110,3 +110,5 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 소스 `679098e9b81a3f7bb7f74a2d489d79290cc54555`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/52184637240)는 썸네일 타이틀·스튜디오 자막·템플릿 분위기에 질주체(SIL OFL 1.1)를 추가합니다. 재배포가 금지되어 쓰지 못한 군함이말문트였체를 대신합니다. 영구 studio 볼륨과 인증 설정은 그대로 유지합니다.
 
 배포 직전 복구 기준은 소스 `3ae2adf61def7fad73ed87bcf6e0171f99c893ea`, revision **97**, digest `sha256:b69c468bced2976c08ac17bad7ad94b682fb5db974d38fb93b35bf74c8112edd`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다. 이전 버전은 글꼴 `jilju`와 분위기 `speedy`를 모르므로, 이 값을 쓴 프로젝트는 되돌리기 전에 다른 글꼴로 바꿉니다.
+
+2026-12-28 배포 결과: Space `faa96c7`을 Argo CD가 동기화(Synced/Healthy)해 revision **98**, ready 1/1, 재시작 0. 실제 이미지 `ghcr.io/shdkej/video-automation@sha256:1d8ac1f968ebaf68b3736bb901f19038d11c8fbc442166cb0e3028482ed1c446`. Pod 안에서 글꼴 파일 응답, 화면 번들의 질주체 항목, 질주체 타이틀 렌더를 확인했습니다. studio 볼륨 파일 43개 중 42개의 SHA256이 배포 전과 같고, 작업 대기열 DB `local-jobs.sqlite3`만 달라졌습니다. 외부 Basic Auth 401을 유지합니다. 로그인한 외부 화면은 확인하지 않았습니다.

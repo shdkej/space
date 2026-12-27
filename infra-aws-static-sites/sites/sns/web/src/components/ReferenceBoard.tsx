@@ -6,6 +6,7 @@ import { ViewMenu } from "@/components/ViewMenu";
 import { platformName, youTubeId } from "@/lib/itemView";
 import { useBackToClose, useMediaQuery } from "@/lib/mobile";
 import { shrinkPhoto } from "@/lib/photo";
+import { ownerFetch } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import type { SnsItem } from "@/types";
 
@@ -91,14 +92,14 @@ function Picture({ reference, large }: { reference: Reference; large?: boolean }
 interface ReferenceBoardProps {
   items: SnsItem[];
   itemsLoading: boolean;
-  ownerPin: string;
+  canSave: boolean;
   onRequirePin: () => void;
   /** 글을 소재함과 Notion 원본에서 지운다. 실패하면 안내 문구를 담아 던진다. */
   onDeleteItem: (item: SnsItem) => Promise<void>;
   showToast: (msg: string) => void;
 }
 
-export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, onDeleteItem, showToast }: ReferenceBoardProps) {
+export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onDeleteItem, showToast }: ReferenceBoardProps) {
   const [data, setData] = React.useState<ReferencePayload | null>(null);
   const [error, setError] = React.useState(false);
   const [category, setCategory] = React.useState(ALL);
@@ -189,18 +190,18 @@ export function ReferenceBoard({ items, itemsLoading, ownerPin, onRequirePin, on
   useBackToClose(!isDesktop && !!current, () => setOpen(null));
 
   const requirePin = () => {
-    if (ownerPin) return false;
+    if (canSave) return false;
     setOpen(null);
     onRequirePin();
-    showToast("저장하려면 오너 PIN을 입력해 주세요.");
+    showToast("저장하려면 로그인해 주세요.");
     return true;
   };
 
   /** 저장 요청. 실패하면 서버가 준 안내 문구와 상태 코드를 담아 던진다. */
   const post = async (path: string, body: Record<string, string>) => {
-    const res = await fetch(`/api/references${path}`, {
+    const res = await ownerFetch(`/api/references${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));

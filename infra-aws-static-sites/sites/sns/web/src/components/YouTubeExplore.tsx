@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle, MOBILE_SHEET } from "@/components/ui/dialog";
 import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "@/lib/mobile";
+import { ownerFetch } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import type {
   ApifyQuota,
@@ -37,7 +38,7 @@ import type {
 } from "@/types";
 
 interface YouTubeExploreProps {
-  ownerPin: string;
+  canSave: boolean;
   pinVerified: boolean;
   onRequirePin: () => void;
   onPromoted: () => void;
@@ -130,7 +131,7 @@ function ScaledIgEmbed({
 }
 
 export function YouTubeExplore({
-  ownerPin,
+  canSave,
   pinVerified,
   onRequirePin,
   onPromoted,
@@ -341,9 +342,9 @@ export function YouTubeExplore({
         return;
       }
       try {
-        const res = await fetch("/api/ig/poll", {
+        const res = await ownerFetch("/api/ig/poll", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ run_id: runId }),
         });
         const data = await res.json();
@@ -371,16 +372,16 @@ export function YouTubeExplore({
         showToast(`IG 탐색 실패: ${err instanceof Error ? err.message : "오류"}`);
       }
     },
-    [ownerPin, showToast]
+    [canSave, showToast]
   );
 
   const handleUnifiedSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const rawQ = queryInput.trim();
     if (!rawQ) return;
-    if (!pinVerified || !ownerPin) {
+    if (!pinVerified || !canSave) {
       onRequirePin();
-      showToast("소재 탐색을 실행하려면 오너 PIN을 입력해 주세요.");
+      showToast("소재 탐색을 실행하려면 로그인해 주세요.");
       return;
     }
 
@@ -398,9 +399,9 @@ export function YouTubeExplore({
       setIgCollapsed(false);
       setIgSearching(true);
       setIgPollLabel("IG 시작 중...");
-      fetch("/api/ig/search", {
+      ownerFetch("/api/ig/search", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           query: rawQ,
           audience: audienceInput.trim(),
@@ -424,9 +425,9 @@ export function YouTubeExplore({
       setYtCollapsed(false);
       setYtSearching(true);
       const ytQ = rawQ.replace(/^#+/, "").trim();
-      fetch("/api/yt/search", {
+      ownerFetch("/api/yt/search", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           query: ytQ,
           audience: audienceInput.trim(),
@@ -454,16 +455,16 @@ export function YouTubeExplore({
   };
 
   const handleDeepReview = async () => {
-    if (!pinVerified || !ownerPin) {
+    if (!pinVerified || !canSave) {
       onRequirePin();
       return;
     }
     setReviewBusy(true);
     try {
       if (activeIg && igBoard) {
-        const res = await fetch("/api/ig/review", {
+        const res = await ownerFetch("/api/ig/review", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             board_id: igBoard.board_id || igBoard.day,
             shortcode: activeIg.shortcode,
@@ -487,9 +488,9 @@ export function YouTubeExplore({
         );
         showToast("IG 심층 검토 완료");
       } else if (activeYt && ytBoard) {
-        const res = await fetch("/api/yt/review", {
+        const res = await ownerFetch("/api/yt/review", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             board_id: ytBoard.board_id || ytBoard.day,
             day: ytBoard.day,
@@ -522,17 +523,17 @@ export function YouTubeExplore({
   };
 
   const handlePromote = async (pickToday: boolean) => {
-    if (!pinVerified || !ownerPin) {
+    if (!pinVerified || !canSave) {
       onRequirePin();
-      showToast("소재함 저장을 위해 오너 PIN을 입력해 주세요.");
+      showToast("소재함 저장을 위해 로그인해 주세요.");
       return;
     }
     setPromoteBusy(true);
     try {
       if (activeIg && igBoard) {
-        const res = await fetch("/api/ig/promote", {
+        const res = await ownerFetch("/api/ig/promote", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             board_id: igBoard.board_id || igBoard.day,
             shortcode: activeIg.shortcode,
@@ -556,9 +557,9 @@ export function YouTubeExplore({
             : prev
         );
       } else if (activeYt && ytBoard) {
-        const res = await fetch("/api/yt/promote", {
+        const res = await ownerFetch("/api/yt/promote", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             board_id: ytBoard.board_id || ytBoard.day,
             day: ytBoard.day,

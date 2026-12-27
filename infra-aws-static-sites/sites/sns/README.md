@@ -15,8 +15,14 @@ Notion 데이터베이스 `소셜 미디어 콘텐츠`(`4342859c-e195-8170-ba9d-
   - Instagram·Threads 그림 주소는 만료되므로 `scripts/sync-ref-thumbs.py`가 작은 사본을 `data/ref-thumbs/`에 둡니다. 매일 동기화 끝에 새 글만 받고, 받지 못한 글은 제목으로 보여 줍니다.
 - **백엔드 (`/api/*`)**: 독립 서비스 `/home/sam/workspace/services/sns-triage-api/` (AWS Lambda Function URL, CloudFront `E2PEMYI82BH7HZ` `api_origins` 연결).
   - `GET /api/health` · `GET /api/items` (S3 최신 `data/items.json`, `no-store`)
-  - `GET /api/references` · `POST /api/references` (레퍼런스 분류 조회·저장), `POST /api/references/{photo,note,delete,suggest}` (사진 올리기·메모·사진과 글 삭제·Clef 분류). 저장은 모두 오너 PIN 필요
-  - `POST /api/auth/verify` · `POST /api/triage` · `POST /api/clef` (오너 PIN 검증, Notion `PATCH` + S3 반영, 기존 Secrets Manager `image-annotator/cloudflare-clef` 재사용)
+  - `GET /api/references` · `POST /api/references` (레퍼런스 분류 조회·저장), `POST /api/references/{photo,note,delete,suggest}` (사진 올리기·메모·사진과 글 삭제·Clef 분류). 저장은 모두 오너 로그인 필요
+  - `POST /api/auth/verify` · `POST /api/triage` · `POST /api/clef` (오너 로그인 확인, Notion `PATCH` + S3 반영, 기존 Secrets Manager `image-annotator/cloudflare-clef` 재사용)
+
+## 로그인
+- 저장·수집·Clef 판정은 오너의 **구글 로그인**이나 예비용 **오너 PIN**이 있어야 합니다. 목록 보기는 로그인 없이 열려 있습니다.
+- 구글이 준 토큰을 Supabase Auth(`customer-management-seoul`) 세션으로 바꾸고(`web/src/lib/auth.ts`, `web/src/components/GoogleLogin.tsx`), `sns-triage-api`가 요청마다 오너 계정인지 확인합니다. 다른 계정은 저장할 수 없습니다.
+- 클라이언트 ID와 Supabase publishable key는 공개되는 값입니다. 클라이언트 시크릿과 `service_role` 키는 쓰지 않습니다.
+- 주소를 추가하면 Google Cloud OAuth 클라이언트의 승인된 JavaScript 원본에도 넣어야 합니다. 동의 화면이 `테스트` 상태면 등록한 테스트 사용자만 로그인됩니다.
 
 ## 개발 및 빌드
 ```bash

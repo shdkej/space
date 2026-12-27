@@ -24,17 +24,18 @@ import { ItemDetails } from "@/components/ItemDetails";
 import { MobileCard, MobileRow, MobileTile } from "@/components/MobileCard";
 import { MobileDeck } from "@/components/MobileDeck";
 import { ReferenceBoard } from "@/components/ReferenceBoard";
+import { GoogleLogin } from "@/components/GoogleLogin";
 import { Sidebar } from "@/components/Sidebar";
 import { TAP_GUARD_MS, UndoBar, type UndoEntry } from "@/components/TriageControls";
 import { ViewMenu } from "@/components/ViewMenu";
 import { YouTubeExplore } from "@/components/YouTubeExplore";
 import { computeAffinityMap } from "@/lib/affinity";
 import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "@/lib/mobile";
+import { hasCredential, ownerFetch, savePin, signOut, supabase } from "@/lib/auth";
 import { platformName } from "@/lib/itemView";
 import { cn } from "@/lib/utils";
 import type { ItemsPayload, SnsItem, TriageStatus, UseTag } from "@/types";
 
-const PIN_STORAGE_KEY = "sns-owner-pin-v1";
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
 
@@ -170,13 +171,9 @@ export function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
 
   // Triage / Clef / Auth state
-  const [ownerPin, setOwnerPin] = React.useState<string>(() => {
-    try {
-      return localStorage.getItem(PIN_STORAGE_KEY) || "";
-    } catch {
-      return "";
-    }
-  });
+  /** 저장된 로그인이나 PIN이 있음. 서버 확인이 끝나면 pinVerified가 켜진다. */
+  const [canSave, setCanSave] = React.useState(hasCredential);
+  const [accountEmail, setAccountEmail] = React.useState("");
   const [pinVerified, setPinVerified] = React.useState(false);
   const [pinModalOpen, setPinModalOpen] = React.useState(false);
   const [pinInput, setPinInput] = React.useState("");
@@ -263,7 +260,7 @@ export function App() {
           triage_status: (it.triage_status || ov?.triage_status || "미판별") as TriageStatus,
           memo: it.memo || ov?.memo || "",
           // Notion에 저장된 값은 서버가 용도를 내려주면 서버를 따르고,
-          // 동기화가 용도를 빠뜨렸거나 아직 저장 전(PIN 없음)이면 브라우저 값을 쓴다
+          // 동기화가 용도를 빠뜨렸거나 아직 저장 전(로그인 안 함)이면 브라우저 값을 쓴다
           use_tag: (ov?.use_tag && (!ov.use_synced || !it.use_tag) ? ov.use_tag : it.use_tag) || "소재",
         };
       });
@@ -283,19 +280,56 @@ export function App() {
     fetchItems();
   }, [fetchItems]);
 
-  // Verify saved PIN silently on boot
+  // 저장된 로그인·PIN을 처음 열 때 조용히 확인한다
   React.useEffect(() => {
-    if (!ownerPin) {
-      setPinVerified(false);
-      return;
-    }
-    fetch("/api/auth/verify", {
-      method: "POST",
-      headers: { "X-Owner-Pin": ownerPin },
-    })
+    if (!hasCredential()) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setAccountEmail(data.session?.user.email || "");
+      setCanSave(hasCredential());
+    });
+    ownerFetch("/api/auth/verify", { method: "POST" })
       .then((r) => setPinVerified(r.ok))
       .catch(() => setPinVerified(false));
-  }, [ownerPin]);
+  }, []);
+
+  const finishLogin = () => {
+    setCanSave(true);
+    setPinVerified(true);
+    setPinModalOpen(false);
+    setPinInput("");
+    showToast("로그인했습니다. 이제 Notion에 바로 저장됩니다.");
+  };
+
+  const handleGoogleSignedIn = async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const email = data.session?.user.email || "";
+      const r = await ownerFetch("/api/auth/verify", { method: "POST" });
+      if (r.ok) {
+        setAccountEmail(email);
+        finishLogin();
+        return;
+      }
+      await supabase.auth.signOut({ scope: "local" });
+      setPinError(
+        r.status === 401
+          ? `${email} 계정에는 저장 권한이 없습니다. 다른 계정으로 로그인해 주세요.`
+          : "로그인을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
+      );
+    } catch {
+      await supabase.auth.signOut({ scope: "local" });
+      setPinError("API 서버에 연결할 수 없습니다.");
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    setCanSave(false);
+    setPinVerified(false);
+    setAccountEmail("");
+    setPinModalOpen(false);
+    showToast("로그아웃했습니다.");
+  };
 
   // Persist layout choice
   const updateLayout = (next: "focus" | "grid") => {
@@ -444,16 +478,8 @@ export function App() {
         setPinError("PIN이 일치하지 않습니다.");
         return;
       }
-      setOwnerPin(cleaned);
-      setPinVerified(true);
-      try {
-        localStorage.setItem(PIN_STORAGE_KEY, cleaned);
-      } catch {
-        // ignore
-      }
-      setPinModalOpen(false);
-      setPinInput("");
-      showToast("Notion · Clef 쓰기 연동이 활성화되었습니다.");
+      savePin(cleaned);
+      finishLogin();
     } catch {
       setPinError("API 서버에 연결할 수 없습니다.");
     } finally {
@@ -461,7 +487,7 @@ export function App() {
     }
   };
 
-  // Triage status & memo update (Notion + S3 via /api/triage, or local preview if PIN not set)
+  // Triage status & memo update (Notion + S3 via /api/triage, or local preview if not signed in)
   /** 글을 Notion 원본과 소재함에서 지운다. 판별 저장과 겹치지 않게 같은 줄에서 순서를 기다린다. */
   const deleteItem = async (item: SnsItem) => {
     const previous = saveQueueRef.current;
@@ -469,9 +495,9 @@ export function App() {
     saveQueueRef.current = new Promise<void>((resolve) => (release = resolve));
     await previous;
     try {
-      const res = await fetch("/api/references/delete", {
+      const res = await ownerFetch("/api/references/delete", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Owner-Pin": ownerPin },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: `sns:${item.id}` }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "");
@@ -508,8 +534,8 @@ export function App() {
         );
       }
 
-      // PIN 확인이 끝나기 전에 눌러도 서버로 보낸다. PIN이 틀리면 서버가 거절하고 되돌린다.
-      if (!ownerPin) {
+      // 로그인 확인이 끝나기 전에 눌러도 서버로 보낸다. 권한이 없으면 서버가 거절하고 되돌린다.
+      if (!canSave) {
         const ov = loadLocalOverrides();
         ov[item.id] = {
           ...ov[item.id],
@@ -521,7 +547,7 @@ export function App() {
         if (quiet) return;
         showToast(
           patch.status || patch.use_tag
-            ? `브라우저에 '${patch.status || patch.use_tag}' 저장 (Notion 반영은 PIN 연동 필요)`
+            ? `브라우저에 '${patch.status || patch.use_tag}' 저장 (Notion 반영은 로그인 필요)`
             : "브라우저에 메모 저장됨"
         );
         return;
@@ -537,11 +563,10 @@ export function App() {
       saveQueueRef.current = new Promise<void>((resolve) => (release = resolve));
       await previous;
       try {
-        const res = await fetch("/api/triage", {
+        const res = await ownerFetch("/api/triage", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            "X-Owner-Pin": ownerPin,
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({
             id: item.id,
@@ -595,26 +620,25 @@ export function App() {
         }
       }
     },
-    [ownerPin, inspectItem, showToast, markSeen]
+    [canSave, inspectItem, showToast, markSeen]
   );
 
   // Live Cloudflare Clef scoring via /api/clef
   const runClefForIds = React.useCallback(
     async (ids: string[]) => {
-      if (!pinVerified || !ownerPin) {
+      if (!pinVerified || !canSave) {
         setPinModalOpen(true);
-        showToast("Clef 판정을 실행하려면 오너 PIN을 입력해 주세요.");
+        showToast("Clef 판정을 실행하려면 로그인해 주세요.");
         return;
       }
       const batch = ids.slice(0, 10);
       if (!batch.length) return;
       setClefRunningIds((prev) => new Set([...prev, ...batch]));
       try {
-        const res = await fetch("/api/clef", {
+        const res = await ownerFetch("/api/clef", {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            "X-Owner-Pin": ownerPin,
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({ ids: batch, refresh_criteria: true }),
         });
@@ -638,7 +662,7 @@ export function App() {
         });
       }
     },
-    [ownerPin, pinVerified, showToast]
+    [canSave, pinVerified, showToast]
   );
 
   const handleBatchClef = async () => {
@@ -653,16 +677,15 @@ export function App() {
   };
 
   const handleNotionSync = async () => {
-    if (!pinVerified || !ownerPin) {
+    if (!pinVerified || !canSave) {
       setPinModalOpen(true);
-      showToast("Notion 동기화를 실행하려면 오너 PIN을 입력해 주세요.");
+      showToast("Notion 동기화를 실행하려면 로그인해 주세요.");
       return;
     }
     setSyncBusy(true);
     try {
-      const res = await fetch("/api/sync", {
+      const res = await ownerFetch("/api/sync", {
         method: "POST",
-        headers: { "X-Owner-Pin": ownerPin },
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -1135,7 +1158,7 @@ export function App() {
               }}
             >
               <KeyRound className="h-3.5 w-3.5" />
-              <span className="max-sm:sr-only">{pinVerified ? "PIN 연동 ON" : "PIN 연동"}</span>
+              <span className="max-sm:sr-only">{pinVerified ? "로그인됨" : "로그인"}</span>
             </Button>
           )}
         </div>
@@ -1147,7 +1170,7 @@ export function App() {
       {/* Main Content: YouTube 100 Explore OR Notion Inbox */}
       {workspaceMode === "youtube" ? (
         <YouTubeExplore
-          ownerPin={ownerPin}
+          canSave={canSave}
           pinVerified={pinVerified}
           onRequirePin={() => {
             setPinError("");
@@ -1163,7 +1186,7 @@ export function App() {
         <ReferenceBoard
           items={items}
           itemsLoading={loading}
-          ownerPin={ownerPin}
+          canSave={canSave}
           onRequirePin={() => {
             setPinError("");
             setPinModalOpen(true);
@@ -1180,7 +1203,7 @@ export function App() {
               startId={["*", deckKey].includes(deckPositionRef.current.key) ? deckPositionRef.current.ids[0] : undefined}
               useTag={useTag}
               items={items}
-              synced={!!ownerPin}
+              synced={canSave}
               onPosition={handleDeckPosition}
               onSeen={markSeen}
               onTriage={(it, status) => mutateTriage(it, { status }, true)}
@@ -1520,7 +1543,7 @@ export function App() {
         )}
       </Dialog>
 
-      {/* Owner PIN Modal */}
+      {/* 로그인 창 */}
       <Dialog open={pinModalOpen} onOpenChange={setPinModalOpen}>
         <DialogContent className="w-[min(400px,calc(100vw-2rem))] p-6">
           <div className="space-y-4">
@@ -1528,46 +1551,46 @@ export function App() {
               <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-100 text-zinc-900">
                 <KeyRound className="h-4 w-4" />
               </div>
-              <h2 className="pt-1 text-base font-semibold text-zinc-950">Notion · Clef 오너 연동</h2>
-              <p className="text-xs leading-relaxed text-zinc-500">
-                PIN을 1회 입력하면 채택·보류·패스·메모와 Cloudflare Clef 판정이 Notion DB와 S3에 즉시 저장됩니다.
+              <DialogTitle className="pt-1 text-base font-semibold text-zinc-950">
+                {pinVerified ? "로그인됨" : "로그인"}
+              </DialogTitle>
+              <p className="break-all text-xs leading-relaxed text-zinc-500">
+                {pinVerified
+                  ? accountEmail || "오너 PIN으로 연결되어 있습니다."
+                  : "로그인하면 채택·보류·패스와 메모가 Notion에 바로 저장됩니다."}
               </p>
             </div>
 
-            <form onSubmit={handleVerifyPin} className="space-y-3">
-              <input
-                type="password"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="오너 PIN 입력"
-                autoFocus
-                className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-sm focus:border-zinc-900 focus:bg-white focus:outline-none"
-              />
-              {pinError && <p className="text-xs font-medium text-rose-600">{pinError}</p>}
-              <div className="flex items-center justify-between gap-2 pt-1">
-                {pinVerified ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setOwnerPin("");
-                      setPinVerified(false);
-                      localStorage.removeItem(PIN_STORAGE_KEY);
-                      setPinModalOpen(false);
-                      showToast("PIN 연동을 해제했습니다.");
-                    }}
-                  >
-                    연동 해제
-                  </Button>
-                ) : (
-                  <span />
+            {pinVerified ? (
+              <Button type="button" variant="outline" size="sm" className="h-11 w-full" onClick={handleSignOut}>
+                로그아웃
+              </Button>
+            ) : (
+              <>
+                <GoogleLogin onSignedIn={handleGoogleSignedIn} onError={setPinError} />
+                {pinError && (
+                  <p role="alert" className="text-xs font-medium text-rose-600">
+                    {pinError}
+                  </p>
                 )}
-                <Button type="submit" size="sm" disabled={pinChecking || !pinInput.trim()}>
-                  {pinChecking ? "확인 중..." : "연동하기"}
-                </Button>
-              </div>
-            </form>
+                <details className="text-xs text-zinc-500">
+                  <summary className="cursor-pointer py-2">PIN으로 로그인</summary>
+                  <form onSubmit={handleVerifyPin} className="flex gap-2 pt-1">
+                    <input
+                      type="password"
+                      value={pinInput}
+                      onChange={(e) => setPinInput(e.target.value)}
+                      placeholder="오너 PIN 입력"
+                      aria-label="오너 PIN"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 text-base text-zinc-950 focus:border-zinc-900 focus:bg-white focus:outline-none lg:text-sm"
+                    />
+                    <Button type="submit" size="sm" className="h-11" disabled={pinChecking || !pinInput.trim()}>
+                      {pinChecking ? "확인 중..." : "확인"}
+                    </Button>
+                  </form>
+                </details>
+              </>
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -1576,7 +1599,7 @@ export function App() {
       {listUndo && !isDesktop && workspaceMode === "inbox" && !showDeck && (
         <UndoBar
           entry={listUndo}
-          synced={!!ownerPin}
+          synced={canSave}
           onUndo={undoInList}
           className="fixed inset-x-3 top-1.5 z-40"
         />

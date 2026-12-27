@@ -213,7 +213,7 @@ export function Sidebar({
                 ) : (
                   <>
                     <KeyRound className="h-3 w-3" />
-                    PIN 연동
+                    로그인
                   </>
                 )}
               </button>

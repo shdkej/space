@@ -79,7 +79,7 @@ export function UndoBar({
     >
       <span className="min-w-0 truncate">
         {entry.to}
-        {!synced && <span className="text-zinc-300"> · Notion 미저장 (PIN 필요)</span>}
+        {!synced && <span className="text-zinc-300"> · Notion 미저장 (로그인 필요)</span>}
       </span>
       <button type="button" onClick={onUndo} className="inline-flex h-11 shrink-0 items-center gap-1 px-3 font-semibold">
         <Undo2 className="h-3.5 w-3.5" />

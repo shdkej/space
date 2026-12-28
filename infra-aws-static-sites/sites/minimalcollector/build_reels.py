@@ -28,6 +28,21 @@ def write_page(path, title, fallback, entrance=False):
     path.write_text(html.replace("{{title}}", escape(title)).replace("{{fallback}}", fallback))
 
 
+def media(view, label):
+    """Check the files of one language and return its no-script markup."""
+    html = ""
+    names = [view[key] for key in ("video", "poster") if view.get("video")] + view.get("cards", [])
+    for name in names:
+        if not (DIST / "reels" / name).is_file():
+            raise FileNotFoundError(name)
+    if view.get("video"):
+        html += f'<video controls preload="none" src="reels/{escape(view["video"])}"></video>'
+    first = 2 if view.get("video") else 1
+    for index, name in enumerate(view.get("cards", []), first):
+        html += f'<img loading="lazy" width="270" src="reels/{escape(name)}" alt="{escape(label)} {index}">'
+    return html
+
+
 links = []
 seen = set()
 for episode in episodes:
@@ -39,20 +54,12 @@ for episode in episodes:
     title = escape(episode["title"])
     links.append(f'<li><a href="{path}">{number:02} {title}</a></li>')
     content = f"<h2>{title}</h2>"
-    if episode.get("video"):
-        for key in ("video", "poster"):
-            if not (DIST / "reels" / episode[key]).is_file():
-                raise FileNotFoundError(episode[key])
-        content += f'<video controls preload="none" src="reels/{escape(episode["video"])}"></video>'
+    content += media(episode, episode["subject"])
     content += "".join(f"<p>{escape(p)}</p>" for p in episode["paragraphs"])
     en = episode.get("en")
     if en:
         content += f'<section lang="en"><h3>English · {escape(en["title"])}</h3>'
-        if en.get("video"):
-            for key in ("video", "poster"):
-                if not (DIST / "reels" / en[key]).is_file():
-                    raise FileNotFoundError(en[key])
-            content += f'<video controls preload="none" src="reels/{escape(en["video"])}"></video>'
+        content += media(en, en["subject"])
         content += "".join(f"<p>{escape(p)}</p>" for p in en["paragraphs"]) + "</section>"
     content += "<h3>사진·영상·음원 크레디트</h3>"
     for credit in episode.get("credits", []):

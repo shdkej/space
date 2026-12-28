@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><base href="/">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#403b32">
+<meta name="description" content="돌계단을 지나 오후 빛이 드는 작업실로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
+<title>한 번도 안 열어 본 기본앱이 있나요? · Minimal Collector</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
+<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script><script src="consent.js" defer></script>
+</head><body class="studio">
+<aside id="analytics-choice" class="analytics-choice" aria-label="화면 이용 기록 선택" hidden>
+  <p>어디서 길을 잃는지 살펴 작업실을 다듬고 싶어요. 동의하면 Microsoft Clarity로 화면 이동·클릭·스크롤을 기록합니다. 동의하지 않아도 그대로 둘러볼 수 있어요. <a href="privacy.html">자세히 보기</a></p>
+  <div><button type="button" data-analytics="no">기록 없이 둘러보기</button><button type="button" data-analytics="yes">화면 이용 기록에 동의</button></div>
+</aside>
+<button type="button" id="analytics-settings" class="analytics-settings">분석 설정</button>
+<main class="foyer" hidden>
+<div class="scenery" aria-hidden="true">
+  <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>
+</div>
+<div class="shade"></div>
+<a class="threshold" href="workroom.html" aria-label="목문을 열고 작업실로 들어가기"></a>
+<div class="credit">사진 <a href="https://commons.wikimedia.org/wiki/File:Biblioteca_medicea_laurenziana,_vestibolo_e_scala_di_michelangelo,_03.jpg" rel="external">Francesco Bini</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> · 목문 합성</div>
+<footer class="entry-caption">
+<div><p class="location" lang="it">Biblioteca Medicea Laurenziana <span> / </span> Firenze</p>
+<h1 lang="en">Minimal Collector</h1></div>
+<a class="enter" href="workroom.html">문 열기 <span aria-hidden="true">⟶</span></a>
+</footer>
+</main>
+<div class="room" data-view="reels" >
+<div class="workroom-stage">
+  <div class="workroom-camera"><div class="workroom-frame">
+    <nav class="furniture" inert aria-label="작업실 가구">
+      <a class="wood-front" href="studio.html" aria-label="서랍 열기"><span>서랍</span></a>
+      <a class="rail-front" href="reels.html" aria-label="미니멀 모으기 열기"><span>미니멀 모으기</span></a>
+      <div class="wall-sheets">
+        <a href="guides/brand.html" aria-label="브랜드 아이덴티티 보기"><img src="guides/brand-wall.png" alt="" width="1280" height="2720"></a>
+        <a href="guides/design.html" aria-label="디자인 시스템 보기"><img src="guides/design-wall.png" alt="" width="1440" height="2140"></a>
+      </div>
+    </nav>
+  </div></div>
+</div>
+<header class="room-header">
+  <a class="room-back" href="workroom.html" aria-label="작업실로 돌아가기"><span aria-hidden="true">←</span> <b>작업실</b></a>
+  <nav class="studio-menu"  aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav>
+</header>
+<main class="room-overview" hidden><h1>작업실</h1></main>
+<main class="cabinet" hidden aria-label="주제별 서랍"></main>
+<main class="collection-wall"  aria-labelledby="collection-title">
+<div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
+<div class="wall-tools" hidden>
+<form class="episode-jump"><label for="episode-number">회차 번호</label>
+<input id="episode-number" type="text" inputmode="numeric" pattern="[0-9]+" required size="3" autocomplete="off">
+<button type="submit">이동</button></form>
+<nav aria-label="수납장 이동"><button type="button" class="bay-prev" aria-label="이전 모듈">←</button><button type="button" class="bay-next" aria-label="다음 모듈">→</button></nav>
+</div>
+<div class="track-wall"><div id="reel-drawer"></div></div>
+</main>
+<dialog class="viewing" aria-labelledby="piece-title">
+  <div class="viewer-backdrop" aria-hidden="true"></div>
+  <figure><div class="mount"><img alt=""></div>
+    <figcaption><p class="category"></p><h2 id="piece-title"></h2><p class="description"></p>
+    <p class="position"></p></figcaption>
+  </figure>
+  <nav class="viewer-controls" aria-label="전시물 조작">
+    <button type="button" class="previous" aria-label="이전 전시물">←</button>
+    <button type="button" class="close-view" aria-label="전시물 닫기" autofocus>×</button>
+    <button type="button" class="next" aria-label="다음 전시물">→</button>
+  </nav>
+</dialog>
+
+<dialog class="reel-view" aria-labelledby="reel-title">
+<div class="viewer-backdrop" aria-hidden="true"></div>
+<div class="reel-spread"><div class="screen"></div><article class="reel-copy">
+<div class="reel-lang" role="tablist" aria-label="언어 · Language" hidden><button type="button" role="tab" data-lang="ko" aria-selected="true">한국어</button><button type="button" role="tab" data-lang="en" aria-selected="false" lang="en">English</button></div>
+<p class="reel-meta"></p><h2 id="reel-title"></h2><h3></h3><div class="reel-text"></div><footer></footer>
+</article></div>
+<nav class="viewer-controls" aria-label="릴스 조작">
+  <button type="button" class="reel-prev" aria-label="이전 릴스">←</button>
+  <button type="button" class="reel-close" aria-label="릴스 닫기" autofocus>×</button>
+  <button type="button" class="reel-next" aria-label="다음 릴스">→</button>
+</nav></dialog></div>
+<noscript><h2>한 번도 안 열어 본 기본앱이 있나요?</h2><video controls preload="none" src="reels/06-iphone-apps.mp4"></video><img loading="lazy" width="270" src="reels/06-iphone-apps-02.webp" alt="지워도 되는 아이폰 기본앱 2"><img loading="lazy" width="270" src="reels/06-iphone-apps-03.webp" alt="지워도 되는 아이폰 기본앱 3"><img loading="lazy" width="270" src="reels/06-iphone-apps-04.webp" alt="지워도 되는 아이폰 기본앱 4"><img loading="lazy" width="270" src="reels/06-iphone-apps-05.webp" alt="지워도 되는 아이폰 기본앱 5"><img loading="lazy" width="270" src="reels/06-iphone-apps-06.webp" alt="지워도 되는 아이폰 기본앱 6"><img loading="lazy" width="270" src="reels/06-iphone-apps-07.webp" alt="지워도 되는 아이폰 기본앱 7"><img loading="lazy" width="270" src="reels/06-iphone-apps-08.webp" alt="지워도 되는 아이폰 기본앱 8"><img loading="lazy" width="270" src="reels/06-iphone-apps-09.webp" alt="지워도 되는 아이폰 기본앱 9"><p>Apple이 삭제할 수 있다고 안내한 기본앱 30개를 상황별로 나눴습니다. 지우면 함께 사라지는 것도 같이 적었습니다.</p><p>1. 한 번도 안 열었다면 6개. 팁, 주식, 나침반, 측정, Freeform, 번역</p><p>2. 음악과 영상을 다른 앱으로 본다면 5개. 음악, 팟캐스트, Apple TV, Books, iTunes Store</p><p>3. 이미 대신 쓰는 앱이 있다면 6개. 지도, Mail, 캘린더, 메모, 미리 알림, 날씨</p><p>4. 지워도 하던 일은 그대로 되는 2개. 연락처, FaceTime</p><p>5. 연결할 기기가 없다면 3개. 홈, Watch, 피트니스</p><p>6. 지울 수는 있지만 한 번 더 생각할 8개. 계산기, 시계, 파일, 지갑, 나의 찾기, 건강, 단축어, 음성 메모</p><p>앱을 지우면 관련 데이터도 지워지니 메모처럼 남길 것은 먼저 옮겨 두세요. 애플워치를 쓴다면 워치에서도 함께 지워집니다. 앱은 App Store에서 다시 받을 수 있습니다.</p><p>저는 다 지우는 것보다, 남길 앱을 한 번 골라 보는 일이 더 마음에 듭니다.</p><section lang="en"><h3>English · Is there one you’ve never opened?</h3><img loading="lazy" width="270" src="reels/06-iphone-apps-en-01.webp" alt="Built-in iPhone apps you can delete 1"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-02.webp" alt="Built-in iPhone apps you can delete 2"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-03.webp" alt="Built-in iPhone apps you can delete 3"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-04.webp" alt="Built-in iPhone apps you can delete 4"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-05.webp" alt="Built-in iPhone apps you can delete 5"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-06.webp" alt="Built-in iPhone apps you can delete 6"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-07.webp" alt="Built-in iPhone apps you can delete 7"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-08.webp" alt="Built-in iPhone apps you can delete 8"><img loading="lazy" width="270" src="reels/06-iphone-apps-en-09.webp" alt="Built-in iPhone apps you can delete 9"><p>Apple lists 31 built-in iPhone apps you can delete. I sorted them by situation and noted what goes away with them.</p><p>1. Never opened them: 6. Tips, Stocks, Compass, Measure, Freeform, Translate</p><p>2. You listen, watch or read elsewhere: 6. Music, Podcasts, Apple TV, Books, iTunes Store, News (only in some countries)</p><p>3. Already replaced: 6. Maps, Mail, Calendar, Notes, Reminders, Weather</p><p>4. You can still call without them: 2. Contacts, FaceTime</p><p>5. No devices to pair: 3. Home, Watch, Fitness</p><p>6. Think twice: 8. Calculator, Clock, Files, Wallet, Find My, Health, Shortcuts, Voice Memos</p><p>Deleting an app also deletes its data, so move things like notes first. If you have an Apple Watch, the app is deleted there too. You can download any of them again from the App Store.</p><p>More than deleting them all, I like going through them once and choosing which ones stay.</p></section><h3>사진·영상·음원 크레디트</h3><p>목록과 삭제 영향 · Apple 지원 ‘iPhone, iPad 또는 Apple Watch에서 Apple 내장 앱 삭제하기’(2026년 6월 23일). 상황별 분류는 직접 했습니다. · <a href="https://support.apple.com/ko-kr/118582">원본 자료</a></p><p>앱 아이콘 · 앱을 알아보게 하려고 썼으며 아이콘과 이름의 권리는 Apple에 있습니다.</p></noscript></body></html>

@@ -193,47 +193,19 @@ const episodes = [
   },
   {
     "number": 4,
-    "category": "물건",
-    "subject": "덴마크의 크래프트맨",
-    "title": "이 방의 분위기는 의자에서 온 걸까?",
+    "category": "생활",
+    "subject": "'ISFJ'의 미니멀 루틴",
+    "title": "'ISFJ'가 미니멀에 자꾸 실패하는 이유",
     "paragraphs": [
-      "덴마크 가구를 보다 보면 의자 하나를 보다가 어느새 방 전체를 보게 돼요. 핀 율의 집 사진이 그랬어요. 책이 빼곡한 벽, 창에서 들어오는 햇빛, 식탁을 둘러싼 의자까지 같이 보고 싶었거든요.",
-      "1. 다른 덴마크 디자이너인 한스 웨그너의 위시본 체어에서는 그 느낌을 가까이서 살펴봤어요. 등받이에서 팔걸이까지 나무 한 줄기가 휘어져요. 가운데 Y자 나무가 그 곡선을 받쳐요. 좌판을 가까이 보면 손으로 엮은 종이끈 한 올 한 올이 보여요.",
-      "2. 다시 방을 보니, 의자 사이로 보이는 바닥이나 식탁 아래의 빈자리에도 눈이 가요. 저도 다음에 뭘 만들면 완성한 것만 크게 들여다보다 끝내지 않고, 실제로 놓일 곳에 두고 한 걸음 물러나 보고 싶어요."
+      "철학이 아니라 루틴이 필요해서예요. 크게 비웠는데 한 달 뒤 다시 차 있다면, 물건이 돌아갈 자리가 없어서일 수 있어요. 한 번에 크게 비우는 건 ISFJ 방식이 아니에요. 매일 같은 메뉴도 괜찮은 ISFJ라면, 미니멀도 반복으로 만들어 보세요. 다른 SJ(ISTJ·ESTJ·ESFJ)도 비슷해요.",
+      "1. 물건마다 자리 하나. 새 물건은 둘 자리부터 정해요.",
+      "2. 하나 들이면 하나 내보내기. 새 컵 하나 들이면, 헌 컵 하나 보내요.",
+      "3. 같은 건 한 종류로. 수건은 같은 걸로 맞춰요. 고를 일이 줄어요.",
+      "저는 정리할 시간 자체를 없애고, 3초 만에 제자리에 두는 동선만 남기는 게 효과적인 거 같아요"
     ],
-    "video": "04-danish-craft.mp4",
-    "poster": "04-danish-craft.webp",
+    "video": "04-isfj-routine.mp4",
+    "poster": "04-isfj-routine.webp",
     "credits": [
-      {
-        "text": "Finn Juhl House interior.jpg · John Lord from Edinburgh, Scotland. 화면 비율에 맞춰 편집.",
-        "source": "https://commons.wikimedia.org/wiki/File:Finn_Juhl_House_interior.jpg",
-        "license": "https://creativecommons.org/licenses/by/2.0",
-        "label": "CC BY 2.0"
-      },
-      {
-        "text": "Wegner Furniture on display at Linds Bolighus.jpg · 촬영자 미상, arkiv.dk. 화면 비율에 맞춰 편집. 덴마크 기준 퍼블릭 도메인 표기입니다.",
-        "source": "https://commons.wikimedia.org/wiki/File:Wegner_Furniture_on_display_at_Linds_Bolighus.jpg",
-        "license": "https://commons.wikimedia.org/wiki/Template:PD-Denmark50",
-        "label": "Public domain (PD-Denmark50)"
-      },
-      {
-        "text": "Hans J Wegner Wishbone Chair.jpg · Frode Larsen / Nasjonalmuseet. 화면 비율에 맞춰 편집. 좌판 디테일은 이 사진의 일부입니다.",
-        "source": "https://commons.wikimedia.org/wiki/File:Hans_J_Wegner_Wishbone_Chair.jpg",
-        "license": "https://creativecommons.org/licenses/by/4.0",
-        "label": "CC BY 4.0"
-      },
-      {
-        "text": "Hans Wegner - Y Chair detail.jpg · robin red from Toronto, Canada. 화면 비율에 맞춰 편집.",
-        "source": "https://commons.wikimedia.org/wiki/File:Hans_Wegner_-_Y_Chair_detail.jpg",
-        "license": "https://creativecommons.org/licenses/by/2.0",
-        "label": "CC BY 2.0"
-      },
-      {
-        "text": "WIshbone Chairs on display at Illums Bolighus.jpg · Ew3234. 화면 비율에 맞춰 편집. 편집 사진에도 같은 라이선스를 적용합니다.",
-        "source": "https://commons.wikimedia.org/wiki/File:WIshbone_Chairs_on_display_at_Illums_Bolighus.jpg",
-        "license": "https://creativecommons.org/licenses/by-sa/4.0",
-        "label": "CC BY-SA 4.0"
-      },
       {
         "text": "전환음 · artisticdude, Swishes Sound Pack 중 swish-4 편집.",
         "source": "https://opengameart.org/content/swishes-sound-pack",
@@ -242,15 +214,18 @@ const episodes = [
       }
     ],
     "en": {
-      "category": "Objects",
-      "subject": "Danish Craftsmen",
-      "title": "Did the mood of this room come from the chair?",
+      "category": "Lifestyle",
+      "subject": "The 'ISFJ' minimal routine",
+      "title": "Why do 'ISFJs' keep failing at minimalism?",
       "paragraphs": [
-        "With Danish furniture, I look at one chair and soon find myself looking at the whole room. Finn Juhl’s house photo did that to me: the wall packed with books, sunlight from the window, the chairs around the table, all of it.",
-        "1. With Hans Wegner’s Wishbone chair, by another Danish designer, I got a close look at that feeling. A single strand of wood bends from the backrest into the armrests, and a Y-shaped piece in the middle supports the curve. Up close, you can see the hand-woven paper cord, strand by strand.",
-        "2. Looking at the room again, my eyes go to the floor between the chairs and the empty space under the table. Next time I make something, I don’t want to stop at admiring the finished piece. I want to put it where it will actually sit and step back.",
-        "(The video narration and subtitles are in Korean. An English video is coming.)"
-      ]
+        "You don’t need a philosophy, you need a routine. If you cleared everything out and it filled back up a month later, maybe nothing had a place to go back to. One big purge isn’t the ISFJ way. If you’re fine with the same lunch every day, make minimalism a repeat too. Other 'SJ' types (ISTJ·ESTJ·ESFJ) are similar.",
+        "1. A place for everything. Pick its spot before it comes home.",
+        "2. One in, one out. New mug in, old mug out.",
+        "3. One kind of each. Keep all your towels the same. Fewer choices to make.",
+        "I think what works is skipping tidying time altogether and keeping only a 3-second path back to each thing’s spot."
+      ],
+      "video": "04-isfj-routine-en.mp4",
+      "poster": "04-isfj-routine-en.webp"
     }
   },
   {
@@ -289,5 +264,255 @@ const episodes = [
       "video": "05-brain-stacking-en.mp4",
       "poster": "05-brain-stacking-en.webp"
     }
+  },
+  {
+    "number": 6,
+    "category": "디지털 기기",
+    "subject": "지워도 되는 아이폰 기본앱",
+    "title": "한 번도 안 열어 본 기본앱이 있나요?",
+    "paragraphs": [
+      "Apple이 삭제할 수 있다고 안내한 기본앱 30개를 상황별로 나눴습니다. 지우면 함께 사라지는 것도 같이 적었습니다.",
+      "1. 한 번도 안 열었다면 6개. 팁, 주식, 나침반, 측정, Freeform, 번역",
+      "2. 음악과 영상을 다른 앱으로 본다면 5개. 음악, 팟캐스트, Apple TV, Books, iTunes Store",
+      "3. 이미 대신 쓰는 앱이 있다면 6개. 지도, Mail, 캘린더, 메모, 미리 알림, 날씨",
+      "4. 지워도 하던 일은 그대로 되는 2개. 연락처, FaceTime",
+      "5. 연결할 기기가 없다면 3개. 홈, Watch, 피트니스",
+      "6. 지울 수는 있지만 한 번 더 생각할 8개. 계산기, 시계, 파일, 지갑, 나의 찾기, 건강, 단축어, 음성 메모",
+      "앱을 지우면 관련 데이터도 지워지니 메모처럼 남길 것은 먼저 옮겨 두세요. 애플워치를 쓴다면 워치에서도 함께 지워집니다. 앱은 App Store에서 다시 받을 수 있습니다.",
+      "저는 다 지우는 것보다, 남길 앱을 한 번 골라 보는 일이 더 마음에 듭니다."
+    ],
+    "video": "06-iphone-apps.mp4",
+    "poster": "06-iphone-apps.webp",
+    "cards": [
+      "06-iphone-apps-02.webp",
+      "06-iphone-apps-03.webp",
+      "06-iphone-apps-04.webp",
+      "06-iphone-apps-05.webp",
+      "06-iphone-apps-06.webp",
+      "06-iphone-apps-07.webp",
+      "06-iphone-apps-08.webp",
+      "06-iphone-apps-09.webp"
+    ],
+    "credits": [
+      {
+        "text": "목록과 삭제 영향 · Apple 지원 ‘iPhone, iPad 또는 Apple Watch에서 Apple 내장 앱 삭제하기’(2026년 6월 23일). 상황별 분류는 직접 했습니다.",
+        "source": "https://support.apple.com/ko-kr/118582"
+      },
+      {
+        "text": "앱 아이콘 · 앱을 알아보게 하려고 썼으며 아이콘과 이름의 권리는 Apple에 있습니다."
+      }
+    ],
+    "en": {
+      "category": "Digital devices",
+      "subject": "Built-in iPhone apps you can delete",
+      "title": "Is there one you’ve never opened?",
+      "paragraphs": [
+        "Apple lists 31 built-in iPhone apps you can delete. I sorted them by situation and noted what goes away with them.",
+        "1. Never opened them: 6. Tips, Stocks, Compass, Measure, Freeform, Translate",
+        "2. You listen, watch or read elsewhere: 6. Music, Podcasts, Apple TV, Books, iTunes Store, News (only in some countries)",
+        "3. Already replaced: 6. Maps, Mail, Calendar, Notes, Reminders, Weather",
+        "4. You can still call without them: 2. Contacts, FaceTime",
+        "5. No devices to pair: 3. Home, Watch, Fitness",
+        "6. Think twice: 8. Calculator, Clock, Files, Wallet, Find My, Health, Shortcuts, Voice Memos",
+        "Deleting an app also deletes its data, so move things like notes first. If you have an Apple Watch, the app is deleted there too. You can download any of them again from the App Store.",
+        "More than deleting them all, I like going through them once and choosing which ones stay."
+      ],
+      "cards": [
+        "06-iphone-apps-en-01.webp",
+        "06-iphone-apps-en-02.webp",
+        "06-iphone-apps-en-03.webp",
+        "06-iphone-apps-en-04.webp",
+        "06-iphone-apps-en-05.webp",
+        "06-iphone-apps-en-06.webp",
+        "06-iphone-apps-en-07.webp",
+        "06-iphone-apps-en-08.webp",
+        "06-iphone-apps-en-09.webp"
+      ]
+    }
+  },
+  {
+    "number": 7,
+    "category": "생활 습관",
+    "subject": "개발자 출신 백수의 정리법 6가지",
+    "title": "양말 고르는 시간도 아까운 개발자 출신 백수의 정리법 6가지",
+    "paragraphs": [
+      "신경 쓸 부분을 줄이기 위해 한 것들을 모았습니다. 개발할 때 지저분한 코드나 불필요한 인프라를 없애던 성격이 생활에도 그대로 나왔습니다.",
+      "1. 휴대폰은 멀리. 알림을 끄고 바탕화면도 정리했습니다.",
+      "2. 떠오르는 생각은 바로 노트에. 계속 기억하고 있지 않아도 됩니다.",
+      "3. 수건, 양말, 팬티는 한 종류만. 아무거나 집으면 됩니다.",
+      "4. 출근 복장은 단순하게. 뭘 입을지 고민할 일을 줄였습니다.",
+      "5. 주머니에는 최소한만. 뒤적일 일이 줄어듭니다.",
+      "6. 반복되는 일은 규칙으로. 머리는 매달 첫째 주 주말에 자릅니다.",
+      "저는 집중하려고 애쓰는 것보다, 신경 쓸 거리를 미리 줄여 두는 쪽이 맞습니다."
+    ],
+    "video": "07-less-to-mind.mp4",
+    "poster": "07-less-to-mind.webp",
+    "cards": [
+      "07-less-to-mind-02.webp",
+      "07-less-to-mind-03.webp",
+      "07-less-to-mind-04.webp",
+      "07-less-to-mind-05.webp",
+      "07-less-to-mind-06.webp",
+      "07-less-to-mind-07.webp",
+      "07-less-to-mind-08.webp",
+      "07-less-to-mind-09.webp"
+    ],
+    "credits": [
+      {
+        "text": "양말 선반 · Fujiphilm · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/colorful-folded-socks-on-retail-shelves-1QFtbqeBP_8",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "소지품 · Ignat Kushnarev · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/everyday-carry-items-on-white-surface-_fNO3JwCW0s",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "수건 · Murat Ts. · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/a-stack-of-folded-towels-sitting-on-a-towel-rack-7GCHCT-y1HI",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "행거 · Or Hakim · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/a-white-shopping-cart-b10EcFcbpdw",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "지갑 · Nubelson Fernandes · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/a-black-wallet-sitting-on-top-of-a-white-table-lIbyDnJBi54",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "이발 도구 · Andrea Donato · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/silver-link-bracelet-round-analog-watch-beside-black-leather-pouch-and-silver-and-gold-link-bracelet-KTP6PvqCryg",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "세 번째, 네 번째 장은 수집자의 실제 화면입니다."
+      }
+    ],
+    "en": {
+      "category": "Lifestyle",
+      "subject": "6 simple habits from a jobless ex-developer",
+      "title": "No time to pick socks",
+      "paragraphs": [
+        "These are the things I did to have less to keep track of. As a developer I kept removing messy code and infrastructure we didn’t need, and it turns out I live that way too.",
+        "1. Phone out of reach, notifications off. I cleared my home screen too.",
+        "2. Thoughts go straight into my notes. I don’t have to keep them in my head.",
+        "3. One kind of towel, sock and underwear. I just grab whichever one is there.",
+        "4. Work clothes, kept simple. I spend less time deciding what to wear.",
+        "5. Almost nothing in my pockets. Less digging around.",
+        "6. If it repeats, make it a rule. I get a haircut the first weekend of every month.",
+        "For me, having less to think about works better than trying harder to focus."
+      ],
+      "cards": [
+        "07-less-to-mind-en-01.webp",
+        "07-less-to-mind-en-02.webp",
+        "07-less-to-mind-en-03.webp",
+        "07-less-to-mind-en-04.webp",
+        "07-less-to-mind-en-05.webp",
+        "07-less-to-mind-en-06.webp",
+        "07-less-to-mind-en-07.webp",
+        "07-less-to-mind-en-08.webp",
+        "07-less-to-mind-en-09.webp"
+      ]
+    }
+  },
+  {
+    "number": 8,
+    "category": "물건",
+    "subject": "올해 내 손에 남긴 물건들",
+    "title": "집을 통째로 비운다면 뭘 남기실 건가요?",
+    "paragraphs": [
+      "120일 여행을 준비하면서 이사까지 했습니다. 가구는 전부 당근했고, 이불, 향수, 주방도구도 비웠습니다. 그 난리에 살아남은 물건들을 모았습니다.",
+      "1. 캐리어. 들키면 당근행이었습니다.",
+      "2. 배낭. 평소에도 계속 멜 수 있는 걸로 샀습니다.",
+      "3. 신발. 뉴발란스 990v6랑 호카 호파라 1.",
+      "4. 매일 쓰는 기기. 아이패드랑 애플워치, 충전기.",
+      "5. 책과 편지. 편지는 다시 살 수가 없으니까요.",
+      "6. 여행 자석. 이집트에서 사 온 스카프도요.",
+      "반팔티, 팬티, 양말, 수건은 못 남겼습니다. 다녀오면 전부 다시 사야 합니다.",
+      "저는 뭘 버렸는지보다 뭘 남겼는지가 더 중요합니다."
+    ],
+    "video": "08-kept-things.mp4",
+    "poster": "08-kept-things.webp",
+    "cards": [
+      "08-kept-things-02.webp",
+      "08-kept-things-03.webp",
+      "08-kept-things-04.webp",
+      "08-kept-things-05.webp",
+      "08-kept-things-06.webp",
+      "08-kept-things-07.webp",
+      "08-kept-things-08.webp",
+      "08-kept-things-09.webp",
+      "08-kept-things-10.webp",
+      "08-kept-things-11.webp"
+    ],
+    "credits": [
+      {
+        "text": "선물 · Jornada Produtora · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/daInAb9XYr8",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "편지 · Siora Photography · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/AURzUUZQnWA",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "애플워치 · Daniel Korpai · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/hbTKIbuMmBI",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "아이패드(표지) · Alvan Nee · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/DD3v7ie7seg",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "상자 속 고양이 · Oli Zubenko · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/kobBSNm3ecM",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "책과 편지 · Olga Shashkina · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/jjwL6YjIo94",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "자석 · Cong Wang · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/RqEEq4uF6jo",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "놀란 고양이 · hang niu · Unsplash. 화면에 맞게 편집.",
+        "source": "https://unsplash.com/photos/Tn8DLxwuDMA",
+        "license": "https://unsplash.com/license",
+        "label": "Unsplash License"
+      },
+      {
+        "text": "이모지 · Twemoji 15.1.0",
+        "source": "https://github.com/jdecked/twemoji",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "label": "CC BY 4.0"
+      },
+      {
+        "text": "표지의 두 사람과 배낭, 세 번째부터 여섯 번째, 열 번째 장은 수집자의 실제 사진입니다."
+      }
+    ]
   }
 ];

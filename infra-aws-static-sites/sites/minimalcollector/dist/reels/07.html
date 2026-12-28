@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><base href="/">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#403b32">
+<meta name="description" content="돌계단을 지나 오후 빛이 드는 작업실로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
+<title>양말 고르는 시간도 아까운 개발자 출신 백수의 정리법 6가지 · Minimal Collector</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
+<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script><script src="consent.js" defer></script>
+</head><body class="studio">
+<aside id="analytics-choice" class="analytics-choice" aria-label="화면 이용 기록 선택" hidden>
+  <p>어디서 길을 잃는지 살펴 작업실을 다듬고 싶어요. 동의하면 Microsoft Clarity로 화면 이동·클릭·스크롤을 기록합니다. 동의하지 않아도 그대로 둘러볼 수 있어요. <a href="privacy.html">자세히 보기</a></p>
+  <div><button type="button" data-analytics="no">기록 없이 둘러보기</button><button type="button" data-analytics="yes">화면 이용 기록에 동의</button></div>
+</aside>
+<button type="button" id="analytics-settings" class="analytics-settings">분석 설정</button>
+<main class="foyer" hidden>
+<div class="scenery" aria-hidden="true">
+  <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>
+</div>
+<div class="shade"></div>
+<a class="threshold" href="workroom.html" aria-label="목문을 열고 작업실로 들어가기"></a>
+<div class="credit">사진 <a href="https://commons.wikimedia.org/wiki/File:Biblioteca_medicea_laurenziana,_vestibolo_e_scala_di_michelangelo,_03.jpg" rel="external">Francesco Bini</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> · 목문 합성</div>
+<footer class="entry-caption">
+<div><p class="location" lang="it">Biblioteca Medicea Laurenziana <span> / </span> Firenze</p>
+<h1 lang="en">Minimal Collector</h1></div>
+<a class="enter" href="workroom.html">문 열기 <span aria-hidden="true">⟶</span></a>
+</footer>
+</main>
+<div class="room" data-view="reels" >
+<div class="workroom-stage">
+  <div class="workroom-camera"><div class="workroom-frame">
+    <nav class="furniture" inert aria-label="작업실 가구">
+      <a class="wood-front" href="studio.html" aria-label="서랍 열기"><span>서랍</span></a>
+      <a class="rail-front" href="reels.html" aria-label="미니멀 모으기 열기"><span>미니멀 모으기</span></a>
+      <div class="wall-sheets">
+        <a href="guides/brand.html" aria-label="브랜드 아이덴티티 보기"><img src="guides/brand-wall.png" alt="" width="1280" height="2720"></a>
+        <a href="guides/design.html" aria-label="디자인 시스템 보기"><img src="guides/design-wall.png" alt="" width="1440" height="2140"></a>
+      </div>
+    </nav>
+  </div></div>
+</div>
+<header class="room-header">
+  <a class="room-back" href="workroom.html" aria-label="작업실로 돌아가기"><span aria-hidden="true">←</span> <b>작업실</b></a>
+  <nav class="studio-menu"  aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav>
+</header>
+<main class="room-overview" hidden><h1>작업실</h1></main>
+<main class="cabinet" hidden aria-label="주제별 서랍"></main>
+<main class="collection-wall"  aria-labelledby="collection-title">
+<div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
+<div class="wall-tools" hidden>
+<form class="episode-jump"><label for="episode-number">회차 번호</label>
+<input id="episode-number" type="text" inputmode="numeric" pattern="[0-9]+" required size="3" autocomplete="off">
+<button type="submit">이동</button></form>
+<nav aria-label="수납장 이동"><button type="button" class="bay-prev" aria-label="이전 모듈">←</button><button type="button" class="bay-next" aria-label="다음 모듈">→</button></nav>
+</div>
+<div class="track-wall"><div id="reel-drawer"></div></div>
+</main>
+<dialog class="viewing" aria-labelledby="piece-title">
+  <div class="viewer-backdrop" aria-hidden="true"></div>
+  <figure><div class="mount"><img alt=""></div>
+    <figcaption><p class="category"></p><h2 id="piece-title"></h2><p class="description"></p>
+    <p class="position"></p></figcaption>
+  </figure>
+  <nav class="viewer-controls" aria-label="전시물 조작">
+    <button type="button" class="previous" aria-label="이전 전시물">←</button>
+    <button type="button" class="close-view" aria-label="전시물 닫기" autofocus>×</button>
+    <button type="button" class="next" aria-label="다음 전시물">→</button>
+  </nav>
+</dialog>
+
+<dialog class="reel-view" aria-labelledby="reel-title">
+<div class="viewer-backdrop" aria-hidden="true"></div>
+<div class="reel-spread"><div class="screen"></div><article class="reel-copy">
+<div class="reel-lang" role="tablist" aria-label="언어 · Language" hidden><button type="button" role="tab" data-lang="ko" aria-selected="true">한국어</button><button type="button" role="tab" data-lang="en" aria-selected="false" lang="en">English</button></div>
+<p class="reel-meta"></p><h2 id="reel-title"></h2><h3></h3><div class="reel-text"></div><footer></footer>
+</article></div>
+<nav class="viewer-controls" aria-label="릴스 조작">
+  <button type="button" class="reel-prev" aria-label="이전 릴스">←</button>
+  <button type="button" class="reel-close" aria-label="릴스 닫기" autofocus>×</button>
+  <button type="button" class="reel-next" aria-label="다음 릴스">→</button>
+</nav></dialog></div>
+<noscript><h2>양말 고르는 시간도 아까운 개발자 출신 백수의 정리법 6가지</h2><video controls preload="none" src="reels/07-less-to-mind.mp4"></video><img loading="lazy" width="270" src="reels/07-less-to-mind-02.webp" alt="개발자 출신 백수의 정리법 6가지 2"><img loading="lazy" width="270" src="reels/07-less-to-mind-03.webp" alt="개발자 출신 백수의 정리법 6가지 3"><img loading="lazy" width="270" src="reels/07-less-to-mind-04.webp" alt="개발자 출신 백수의 정리법 6가지 4"><img loading="lazy" width="270" src="reels/07-less-to-mind-05.webp" alt="개발자 출신 백수의 정리법 6가지 5"><img loading="lazy" width="270" src="reels/07-less-to-mind-06.webp" alt="개발자 출신 백수의 정리법 6가지 6"><img loading="lazy" width="270" src="reels/07-less-to-mind-07.webp" alt="개발자 출신 백수의 정리법 6가지 7"><img loading="lazy" width="270" src="reels/07-less-to-mind-08.webp" alt="개발자 출신 백수의 정리법 6가지 8"><img loading="lazy" width="270" src="reels/07-less-to-mind-09.webp" alt="개발자 출신 백수의 정리법 6가지 9"><p>신경 쓸 부분을 줄이기 위해 한 것들을 모았습니다. 개발할 때 지저분한 코드나 불필요한 인프라를 없애던 성격이 생활에도 그대로 나왔습니다.</p><p>1. 휴대폰은 멀리. 알림을 끄고 바탕화면도 정리했습니다.</p><p>2. 떠오르는 생각은 바로 노트에. 계속 기억하고 있지 않아도 됩니다.</p><p>3. 수건, 양말, 팬티는 한 종류만. 아무거나 집으면 됩니다.</p><p>4. 출근 복장은 단순하게. 뭘 입을지 고민할 일을 줄였습니다.</p><p>5. 주머니에는 최소한만. 뒤적일 일이 줄어듭니다.</p><p>6. 반복되는 일은 규칙으로. 머리는 매달 첫째 주 주말에 자릅니다.</p><p>저는 집중하려고 애쓰는 것보다, 신경 쓸 거리를 미리 줄여 두는 쪽이 맞습니다.</p><section lang="en"><h3>English · No time to pick socks</h3><img loading="lazy" width="270" src="reels/07-less-to-mind-en-01.webp" alt="6 simple habits from a jobless ex-developer 1"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-02.webp" alt="6 simple habits from a jobless ex-developer 2"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-03.webp" alt="6 simple habits from a jobless ex-developer 3"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-04.webp" alt="6 simple habits from a jobless ex-developer 4"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-05.webp" alt="6 simple habits from a jobless ex-developer 5"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-06.webp" alt="6 simple habits from a jobless ex-developer 6"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-07.webp" alt="6 simple habits from a jobless ex-developer 7"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-08.webp" alt="6 simple habits from a jobless ex-developer 8"><img loading="lazy" width="270" src="reels/07-less-to-mind-en-09.webp" alt="6 simple habits from a jobless ex-developer 9"><p>These are the things I did to have less to keep track of. As a developer I kept removing messy code and infrastructure we didn’t need, and it turns out I live that way too.</p><p>1. Phone out of reach, notifications off. I cleared my home screen too.</p><p>2. Thoughts go straight into my notes. I don’t have to keep them in my head.</p><p>3. One kind of towel, sock and underwear. I just grab whichever one is there.</p><p>4. Work clothes, kept simple. I spend less time deciding what to wear.</p><p>5. Almost nothing in my pockets. Less digging around.</p><p>6. If it repeats, make it a rule. I get a haircut the first weekend of every month.</p><p>For me, having less to think about works better than trying harder to focus.</p></section><h3>사진·영상·음원 크레디트</h3><p>양말 선반 · Fujiphilm · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/colorful-folded-socks-on-retail-shelves-1QFtbqeBP_8">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>소지품 · Ignat Kushnarev · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/everyday-carry-items-on-white-surface-_fNO3JwCW0s">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>수건 · Murat Ts. · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/a-stack-of-folded-towels-sitting-on-a-towel-rack-7GCHCT-y1HI">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>행거 · Or Hakim · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/a-white-shopping-cart-b10EcFcbpdw">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>지갑 · Nubelson Fernandes · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/a-black-wallet-sitting-on-top-of-a-white-table-lIbyDnJBi54">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>이발 도구 · Andrea Donato · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/silver-link-bracelet-round-analog-watch-beside-black-leather-pouch-and-silver-and-gold-link-bracelet-KTP6PvqCryg">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>세 번째, 네 번째 장은 수집자의 실제 화면입니다.</p></noscript></body></html>

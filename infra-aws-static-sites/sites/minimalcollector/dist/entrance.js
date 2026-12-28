@@ -29,7 +29,7 @@ for (const episode of episodes) {
   front.type = 'button';
   front.dataset.number = episode.number;
   front.setAttribute('aria-haspopup', 'dialog');
-  front.setAttribute('aria-label', episode.number + '편 ' + episode.subject + ' 영상과 설명 보기');
+  front.setAttribute('aria-label', episode.number + '편 ' + episode.subject + (episode.cards ? ' 카드와 설명 보기' : ' 영상과 설명 보기'));
   const notch = element('span', 'drawer-notch');
   notch.setAttribute('aria-hidden', 'true');
   front.append(notch, element('span', 'drawer-index', String(episode.number).padStart(2, '0')),
@@ -103,13 +103,79 @@ function visitScene(path, replace = false) {
 
 let reelLang = 'ko';
 
+// A card episode: an optional moving cover followed by still cards, swiped sideways.
+function cardStrip(view, en) {
+  const strip = element('div', 'cards');
+  strip.tabIndex = 0;
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', view.subject + (en ? ' cards' : ' 카드'));
+  const total = view.cards.length + (view.video ? 1 : 0);
+  const label = number => view.subject + ' ' + number + ' / ' + total;
+  let cover;
+  if (view.video) {
+    cover = document.createElement('video');
+    cover.muted = cover.loop = cover.playsInline = true;
+    cover.controls = reduceMotion.matches;
+    cover.poster = 'reels/' + view.poster;
+    cover.src = 'reels/' + view.video;
+    cover.setAttribute('aria-label', label(1));
+  }
+  const images = view.cards.map((name, index) => {
+    const image = document.createElement('img');
+    image.loading = index < 2 ? 'eager' : 'lazy';
+    image.src = 'reels/' + name;
+    image.alt = label(index + 1 + (cover ? 1 : 0));
+    image.draggable = false;
+    return image;
+  });
+  for (const item of cover ? [cover, ...images] : images) {
+    const cell = element('div', 'card-cell');
+    cell.append(item);
+    strip.append(cell);
+  }
+  const back = element('button', 'card-back', '‹');
+  const forward = element('button', 'card-forward', '›');
+  const count = element('p', 'card-count');
+  back.type = forward.type = 'button';
+  back.setAttribute('aria-label', en ? 'Previous card' : '이전 카드');
+  forward.setAttribute('aria-label', en ? 'Next card' : '다음 카드');
+  const current = () => Math.round(strip.scrollLeft / strip.clientWidth) || 0;
+  const step = direction => strip.scrollTo({left: (current() + direction) * strip.clientWidth,
+    behavior: reduceMotion.matches ? 'instant' : 'smooth'});
+  back.onclick = () => step(-1);
+  forward.onclick = () => step(1);
+  strip.onkeydown = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    step(event.key === 'ArrowLeft' ? -1 : 1);
+  };
+  let shown;
+  function update() {
+    const index = current();
+    if (index === shown) return;
+    shown = index;
+    count.textContent = (index + 1) + ' / ' + total;
+    back.disabled = index === 0;
+    forward.disabled = index === total - 1;
+    if (!cover || reduceMotion.matches) return;
+    if (index === 0) cover.play().catch(() => { cover.controls = true; });
+    else cover.pause();
+  }
+  strip.addEventListener('scroll', update, {passive: true});
+  return {nodes: [strip, back, forward, count], update};
+}
+
 function renderReel(episode) {
   const en = reelLang === 'en' && episode.en;
-  const view = en ? {...episode, ...episode.en} : episode;
+  const view = en ? {...episode, video: undefined, cards: undefined, ...episode.en} : episode;
   const screen = reelView.querySelector('.screen');
   screen.querySelector('video')?.pause();
   screen.replaceChildren();
-  if (view.video) {
+  if (view.cards) {
+    const strip = cardStrip(view, en);
+    screen.append(...strip.nodes);
+    strip.update();
+  } else if (view.video) {
     const video = document.createElement('video');
     video.controls = video.playsInline = true;
     video.preload = 'none';
@@ -237,7 +303,7 @@ function renderScene() {
 function dismissOnBackdrop(dialog, dismiss, extraBackground = []) {
   let press;
   function isBackground(target, x, y) {
-    if (extraBackground.includes(target)) return true;
+    if (extraBackground.includes(target) || target?.classList.contains('card-cell')) return true;
     if (target !== dialog) return false;
     const box = dialog.getBoundingClientRect();
     return x < box.left || x >= box.right || y < box.top || y >= box.bottom;

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><base href="/">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#403b32">
+<meta name="description" content="돌계단을 지나 오후 빛이 드는 작업실로 들어오세요. 물건과 공간, 사람과 기록을 담아 둔 개인 서랍입니다.">
+<title>집을 통째로 비운다면 뭘 남기실 건가요? · Minimal Collector</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="reels.css">
+<script src="collection.js" defer></script><script src="studio.js" defer></script><script src="entrance.js" defer></script><script src="consent.js" defer></script>
+</head><body class="studio">
+<aside id="analytics-choice" class="analytics-choice" aria-label="화면 이용 기록 선택" hidden>
+  <p>어디서 길을 잃는지 살펴 작업실을 다듬고 싶어요. 동의하면 Microsoft Clarity로 화면 이동·클릭·스크롤을 기록합니다. 동의하지 않아도 그대로 둘러볼 수 있어요. <a href="privacy.html">자세히 보기</a></p>
+  <div><button type="button" data-analytics="no">기록 없이 둘러보기</button><button type="button" data-analytics="yes">화면 이용 기록에 동의</button></div>
+</aside>
+<button type="button" id="analytics-settings" class="analytics-settings">분석 설정</button>
+<main class="foyer" hidden>
+<div class="scenery" aria-hidden="true">
+  <div class="portal"><i class="leaf left"></i><i class="leaf right"></i></div>
+</div>
+<div class="shade"></div>
+<a class="threshold" href="workroom.html" aria-label="목문을 열고 작업실로 들어가기"></a>
+<div class="credit">사진 <a href="https://commons.wikimedia.org/wiki/File:Biblioteca_medicea_laurenziana,_vestibolo_e_scala_di_michelangelo,_03.jpg" rel="external">Francesco Bini</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a> · 목문 합성</div>
+<footer class="entry-caption">
+<div><p class="location" lang="it">Biblioteca Medicea Laurenziana <span> / </span> Firenze</p>
+<h1 lang="en">Minimal Collector</h1></div>
+<a class="enter" href="workroom.html">문 열기 <span aria-hidden="true">⟶</span></a>
+</footer>
+</main>
+<div class="room" data-view="reels" >
+<div class="workroom-stage">
+  <div class="workroom-camera"><div class="workroom-frame">
+    <nav class="furniture" inert aria-label="작업실 가구">
+      <a class="wood-front" href="studio.html" aria-label="서랍 열기"><span>서랍</span></a>
+      <a class="rail-front" href="reels.html" aria-label="미니멀 모으기 열기"><span>미니멀 모으기</span></a>
+      <div class="wall-sheets">
+        <a href="guides/brand.html" aria-label="브랜드 아이덴티티 보기"><img src="guides/brand-wall.png" alt="" width="1280" height="2720"></a>
+        <a href="guides/design.html" aria-label="디자인 시스템 보기"><img src="guides/design-wall.png" alt="" width="1440" height="2140"></a>
+      </div>
+    </nav>
+  </div></div>
+</div>
+<header class="room-header">
+  <a class="room-back" href="workroom.html" aria-label="작업실로 돌아가기"><span aria-hidden="true">←</span> <b>작업실</b></a>
+  <nav class="studio-menu"  aria-label="스튜디오 메뉴"><a href="studio.html">서랍</a><a href="reels.html">미니멀 모으기</a></nav>
+</header>
+<main class="room-overview" hidden><h1>작업실</h1></main>
+<main class="cabinet" hidden aria-label="주제별 서랍"></main>
+<main class="collection-wall"  aria-labelledby="collection-title">
+<div class="collection-heading"><h1 id="collection-title" tabindex="-1">미니멀 모으기</h1><p class="collection-count"></p></div>
+<div class="wall-tools" hidden>
+<form class="episode-jump"><label for="episode-number">회차 번호</label>
+<input id="episode-number" type="text" inputmode="numeric" pattern="[0-9]+" required size="3" autocomplete="off">
+<button type="submit">이동</button></form>
+<nav aria-label="수납장 이동"><button type="button" class="bay-prev" aria-label="이전 모듈">←</button><button type="button" class="bay-next" aria-label="다음 모듈">→</button></nav>
+</div>
+<div class="track-wall"><div id="reel-drawer"></div></div>
+</main>
+<dialog class="viewing" aria-labelledby="piece-title">
+  <div class="viewer-backdrop" aria-hidden="true"></div>
+  <figure><div class="mount"><img alt=""></div>
+    <figcaption><p class="category"></p><h2 id="piece-title"></h2><p class="description"></p>
+    <p class="position"></p></figcaption>
+  </figure>
+  <nav class="viewer-controls" aria-label="전시물 조작">
+    <button type="button" class="previous" aria-label="이전 전시물">←</button>
+    <button type="button" class="close-view" aria-label="전시물 닫기" autofocus>×</button>
+    <button type="button" class="next" aria-label="다음 전시물">→</button>
+  </nav>
+</dialog>
+
+<dialog class="reel-view" aria-labelledby="reel-title">
+<div class="viewer-backdrop" aria-hidden="true"></div>
+<div class="reel-spread"><div class="screen"></div><article class="reel-copy">
+<div class="reel-lang" role="tablist" aria-label="언어 · Language" hidden><button type="button" role="tab" data-lang="ko" aria-selected="true">한국어</button><button type="button" role="tab" data-lang="en" aria-selected="false" lang="en">English</button></div>
+<p class="reel-meta"></p><h2 id="reel-title"></h2><h3></h3><div class="reel-text"></div><footer></footer>
+</article></div>
+<nav class="viewer-controls" aria-label="릴스 조작">
+  <button type="button" class="reel-prev" aria-label="이전 릴스">←</button>
+  <button type="button" class="reel-close" aria-label="릴스 닫기" autofocus>×</button>
+  <button type="button" class="reel-next" aria-label="다음 릴스">→</button>
+</nav></dialog></div>
+<noscript><h2>집을 통째로 비운다면 뭘 남기실 건가요?</h2><video controls preload="none" src="reels/08-kept-things.mp4"></video><img loading="lazy" width="270" src="reels/08-kept-things-02.webp" alt="올해 내 손에 남긴 물건들 2"><img loading="lazy" width="270" src="reels/08-kept-things-03.webp" alt="올해 내 손에 남긴 물건들 3"><img loading="lazy" width="270" src="reels/08-kept-things-04.webp" alt="올해 내 손에 남긴 물건들 4"><img loading="lazy" width="270" src="reels/08-kept-things-05.webp" alt="올해 내 손에 남긴 물건들 5"><img loading="lazy" width="270" src="reels/08-kept-things-06.webp" alt="올해 내 손에 남긴 물건들 6"><img loading="lazy" width="270" src="reels/08-kept-things-07.webp" alt="올해 내 손에 남긴 물건들 7"><img loading="lazy" width="270" src="reels/08-kept-things-08.webp" alt="올해 내 손에 남긴 물건들 8"><img loading="lazy" width="270" src="reels/08-kept-things-09.webp" alt="올해 내 손에 남긴 물건들 9"><img loading="lazy" width="270" src="reels/08-kept-things-10.webp" alt="올해 내 손에 남긴 물건들 10"><img loading="lazy" width="270" src="reels/08-kept-things-11.webp" alt="올해 내 손에 남긴 물건들 11"><p>120일 여행을 준비하면서 이사까지 했습니다. 가구는 전부 당근했고, 이불, 향수, 주방도구도 비웠습니다. 그 난리에 살아남은 물건들을 모았습니다.</p><p>1. 캐리어. 들키면 당근행이었습니다.</p><p>2. 배낭. 평소에도 계속 멜 수 있는 걸로 샀습니다.</p><p>3. 신발. 뉴발란스 990v6랑 호카 호파라 1.</p><p>4. 매일 쓰는 기기. 아이패드랑 애플워치, 충전기.</p><p>5. 책과 편지. 편지는 다시 살 수가 없으니까요.</p><p>6. 여행 자석. 이집트에서 사 온 스카프도요.</p><p>반팔티, 팬티, 양말, 수건은 못 남겼습니다. 다녀오면 전부 다시 사야 합니다.</p><p>저는 뭘 버렸는지보다 뭘 남겼는지가 더 중요합니다.</p><h3>사진·영상·음원 크레디트</h3><p>선물 · Jornada Produtora · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/daInAb9XYr8">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>편지 · Siora Photography · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/AURzUUZQnWA">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>애플워치 · Daniel Korpai · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/hbTKIbuMmBI">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>아이패드(표지) · Alvan Nee · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/DD3v7ie7seg">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>상자 속 고양이 · Oli Zubenko · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/kobBSNm3ecM">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>책과 편지 · Olga Shashkina · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/jjwL6YjIo94">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>자석 · Cong Wang · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/RqEEq4uF6jo">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>놀란 고양이 · hang niu · Unsplash. 화면에 맞게 편집. · <a href="https://unsplash.com/photos/Tn8DLxwuDMA">원본 자료</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><p>이모지 · Twemoji 15.1.0 · <a href="https://github.com/jdecked/twemoji">원본 자료</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p><p>표지의 두 사람과 배낭, 세 번째부터 여섯 번째, 열 번째 장은 수집자의 실제 사진입니다.</p></noscript></body></html>

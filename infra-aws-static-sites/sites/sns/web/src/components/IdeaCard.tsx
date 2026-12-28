@@ -20,8 +20,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmbedStage } from "@/components/EmbedStage";
+import { UsageToggle } from "@/components/UsageToggle";
 import { cn } from "@/lib/utils";
-import { USE_TAGS, type SnsItem, type TriageStatus, type UseTag } from "@/types";
+import { USE_TAGS, type SnsItem, type TriageStatus, type UsageState, type UseTag } from "@/types";
 
 interface IdeaCardProps {
   item: SnsItem;
@@ -34,6 +35,7 @@ interface IdeaCardProps {
   isSeen?: boolean;
   onTriage: (item: SnsItem, status: TriageStatus) => void;
   onUseTag: (item: SnsItem, useTag: UseTag) => void;
+  onUsage: (item: SnsItem, state: UsageState) => void;
   onSaveMemo: (item: SnsItem, memo: string) => void;
   onRunClef: (item: SnsItem) => void;
   onInspect: (item: SnsItem) => void;
@@ -60,6 +62,7 @@ export const IdeaCard = React.memo(function IdeaCard({
   isSeen = false,
   onTriage,
   onUseTag,
+  onUsage,
   onSaveMemo,
   onRunClef,
   onInspect,
@@ -557,6 +560,8 @@ export const IdeaCard = React.memo(function IdeaCard({
               );
             })}
           </div>
+
+          <UsageToggle item={item} disabled={isBusy} onChange={onUsage} className="w-full md:w-auto" />
 
           <div className="flex items-center gap-1">
             <Button

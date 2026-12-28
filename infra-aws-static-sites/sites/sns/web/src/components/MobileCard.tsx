@@ -100,6 +100,9 @@ function Source({ item, isSeen, position }: { item: SnsItem; isSeen: boolean; po
       <span className="shrink-0 font-semibold text-zinc-900">{platformName(item)}</span>
       <span className="min-w-0 truncate">{itemTexts(item).author}</span>
       {isSeen && <Check aria-label="확인함" className="h-3 w-3 shrink-0" />}
+      {item.triage_status === "채택" && item.use_state === "사용함" && (
+        <span className="shrink-0 font-semibold text-zinc-900">사용함</span>
+      )}
       {position && <span className="ml-auto shrink-0 pl-1 tabular-nums">{position}</span>}
     </span>
   );

@@ -34,7 +34,7 @@ import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "
 import { hasCredential, ownerFetch, savePin, signOut, supabase } from "@/lib/auth";
 import { platformName } from "@/lib/itemView";
 import { cn } from "@/lib/utils";
-import type { ItemsPayload, SnsItem, TriageStatus, UseTag } from "@/types";
+import type { ItemsPayload, SnsItem, TriageStatus, UsageState, UseTag } from "@/types";
 
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
@@ -77,7 +77,7 @@ function loadSeen(): Record<string, string> {
   }
 }
 
-type LocalOverride = { triage_status?: TriageStatus; memo?: string; use_tag?: UseTag; use_synced?: boolean };
+type LocalOverride = { triage_status?: TriageStatus; memo?: string; use_tag?: UseTag; use_synced?: boolean; use_state?: UsageState; use_state_synced?: boolean };
 
 type QueueTab = "미판별" | "채택" | "보류" | "패스" | "제외" | "전체";
 const QUEUE_TABS: { id: QueueTab; label: string; dot?: string }[] = [
@@ -139,6 +139,9 @@ export function App() {
   const [quickOnly, setQuickOnly] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<"newest" | "clef" | "affinity" | "oldest">("newest");
   const [useTag, setUseTag] = React.useState("소재");
+  const [usagePick, setUsagePick] = React.useState("all");
+  // 사용 여부는 채택 탭에서만 거른다
+  const usageFilter = queueTab === "채택" ? usagePick : "all";
   const [unseenOnly, setUnseenOnly] = React.useState(false);
   const [seen, setSeen] = React.useState<Record<string, string>>(loadSeen);
   const markSeen = React.useCallback((id: string) => {
@@ -189,7 +192,7 @@ export function App() {
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [mobileLimit, setMobileLimit] = React.useState(MOBILE_PAGE_SIZE);
-  React.useEffect(() => setMobileLimit(MOBILE_PAGE_SIZE), [queueTab, sortBy, query, useTag]);
+  React.useEffect(() => setMobileLimit(MOBILE_PAGE_SIZE), [queueTab, sortBy, query, useTag, usageFilter]);
   // 목록에서 소재를 눌러 연 한 장씩 보기. 목록은 그 아래에 그대로 두어 위치와 불러온 임베드를 지킨다.
   const [openedFromList, setOpenedFromList] = React.useState(false);
   React.useEffect(() => {
@@ -262,6 +265,7 @@ export function App() {
           // Notion에 저장된 값은 서버가 용도를 내려주면 서버를 따르고,
           // 동기화가 용도를 빠뜨렸거나 아직 저장 전(로그인 안 함)이면 브라우저 값을 쓴다
           use_tag: (ov?.use_tag && (!ov.use_synced || !it.use_tag) ? ov.use_tag : it.use_tag) || "소재",
+          use_state: (ov?.use_state && (!ov.use_state_synced || !it.use_state) ? ov.use_state : it.use_state) || "사용 전",
         };
       });
       setItems(merged);
@@ -376,6 +380,13 @@ export function App() {
     }
     return c;
   }, [items, useTag]);
+  const usageCounts = React.useMemo(() => {
+    const adopted = items.filter(
+      (it) => it.triage_status === "채택" && (useTag === "all" || (it.use_tag || "소재") === useTag)
+    );
+    const used = adopted.filter((it) => it.use_state === "사용함").length;
+    return { all: adopted.length, "사용 전": adopted.length - used, 사용함: used };
+  }, [items, useTag]);
 
   // Filtered + sorted visible list
   const visibleItems = React.useMemo(() => {
@@ -383,6 +394,7 @@ export function App() {
     const list = items.filter((it) => {
       if (queueTab !== "전체" && it.triage_status !== queueTab) return false;
       if (useTag !== "all" && (it.use_tag || "소재") !== useTag) return false;
+      if (usageFilter !== "all" && (it.use_state || "사용 전") !== usageFilter) return false;
       if (unseenOnly && seen[it.id]) return false;
       if (topic !== "all" && (it.clef?.topic || "기타") !== topic) return false;
       if (clefFit !== "all" && it.clef?.fit !== clefFit) return false;
@@ -444,7 +456,7 @@ export function App() {
       sorted.sort((a, b) => b.saved_date.localeCompare(a.saved_date));
     }
     return sorted;
-  }, [items, affinityMap, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy, useTag, unseenOnly, seen]);
+  }, [items, affinityMap, queueTab, query, topic, clefFit, sourceOrigin, platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly, sortBy, useTag, usageFilter, unseenOnly, seen]);
 
   const resetFilters = React.useCallback(() => {
     setQuery("");
@@ -459,6 +471,7 @@ export function App() {
     setHideBait(false);
     setQuickOnly(false);
     setUseTag("소재");
+    setUsagePick("all");
     setUnseenOnly(false);
   }, []);
 
@@ -514,23 +527,25 @@ export function App() {
   const mutateTriage = React.useCallback(
     async (
       item: SnsItem,
-      patch: { status?: TriageStatus; memo?: string; use_tag?: UseTag },
+      patch: { status?: TriageStatus; memo?: string; use_tag?: UseTag; use_state?: UsageState },
       quiet = false
     ) => {
       const nextStatus = patch.status ?? item.triage_status;
       const nextMemo = patch.memo ?? item.memo;
       const nextUse = patch.use_tag ?? item.use_tag ?? "소재";
+      const nextState = patch.use_state ?? item.use_state ?? "사용 전";
+      const changed = patch.status || patch.use_tag || patch.use_state;
       markSeen(item.id);
 
       // Optimistic update
       setItems((prev) =>
         prev.map((x) =>
-          x.id === item.id ? { ...x, triage_status: nextStatus, memo: nextMemo, use_tag: nextUse } : x
+          x.id === item.id ? { ...x, triage_status: nextStatus, memo: nextMemo, use_tag: nextUse, use_state: nextState } : x
         )
       );
       if (inspectItem?.id === item.id) {
         setInspectItem((prev) =>
-          prev ? { ...prev, triage_status: nextStatus, memo: nextMemo, use_tag: nextUse } : null
+          prev ? { ...prev, triage_status: nextStatus, memo: nextMemo, use_tag: nextUse, use_state: nextState } : null
         );
       }
 
@@ -542,12 +557,13 @@ export function App() {
           triage_status: nextStatus,
           memo: nextMemo,
           ...(patch.use_tag ? { use_tag: patch.use_tag, use_synced: false } : {}),
+          ...(patch.use_state ? { use_state: patch.use_state, use_state_synced: false } : {}),
         };
         saveLocalOverrides(ov);
         if (quiet) return;
         showToast(
-          patch.status || patch.use_tag
-            ? `브라우저에 '${patch.status || patch.use_tag}' 저장 (Notion 반영은 로그인 필요)`
+          changed
+            ? `브라우저에 '${changed}' 저장 (Notion 반영은 로그인 필요)`
             : "브라우저에 메모 저장됨"
         );
         return;
@@ -573,6 +589,7 @@ export function App() {
             status: patch.status,
             memo: patch.memo,
             use_tag: patch.use_tag,
+            use_state: patch.use_state,
           }),
         });
         if (!res.ok) {
@@ -584,15 +601,21 @@ export function App() {
           triage_status: patch.status ?? entry.confirmed.triage_status,
           memo: patch.memo ?? entry.confirmed.memo,
           use_tag: patch.use_tag ?? entry.confirmed.use_tag,
+          use_state: patch.use_state ?? entry.confirmed.use_state,
         };
         if (patch.use_tag) {
           const ov = loadLocalOverrides();
           ov[item.id] = { ...ov[item.id], use_tag: patch.use_tag, use_synced: true };
           saveLocalOverrides(ov);
         }
+        if (patch.use_state) {
+          const ov = loadLocalOverrides();
+          ov[item.id] = { ...ov[item.id], use_state: patch.use_state, use_state_synced: true };
+          saveLocalOverrides(ov);
+        }
         if (!quiet) showToast(
-          patch.status || patch.use_tag
-            ? `Notion에 '${patch.status || patch.use_tag}' 반영 완료`
+          changed
+            ? `Notion에 '${changed}' 반영 완료`
             : "Notion에 메모 저장 완료"
         );
       } catch (err) {
@@ -602,6 +625,7 @@ export function App() {
             triage_status: entry.confirmed.triage_status,
             memo: entry.confirmed.memo,
             use_tag: entry.confirmed.use_tag,
+            use_state: entry.confirmed.use_state,
           };
           setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, ...back } : x)));
           setInspectItem((prev) => (prev?.id === item.id ? { ...prev, ...back } : prev));
@@ -752,6 +776,7 @@ export function App() {
           `- 주제/카테고리: ${it.clef?.topic || it.category} (${it.format})`,
           `- 요약: ${it.summary}`,
           `- 특징: ${it.traits}`,
+          `- 사용 여부: ${it.use_state || "사용 전"}`,
           `- 링크: ${it.canonical_url}`,
           it.memo ? `- 내 메모: ${it.memo}` : "",
         ]
@@ -766,6 +791,8 @@ export function App() {
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (useTag !== "소재")
     activeChips.push({ key: "useTag", label: `용도: ${useTag === "all" ? "전체" : useTag}`, clear: () => setUseTag("소재") });
+  if (usageFilter !== "all")
+    activeChips.push({ key: "usage", label: `사용 여부: ${usageFilter}`, clear: () => setUsagePick("all") });
   if (unseenOnly)
     activeChips.push({ key: "unseen", label: "안 본 것만", clear: () => setUnseenOnly(false) });
   if (topic !== "all") activeChips.push({ key: "topic", label: `주제: ${topic}`, clear: () => setTopic("all") });
@@ -804,7 +831,7 @@ export function App() {
 
   const deckMode = !isDesktop && (mobileView === "deck" || openedFromList);
   const deckKey = JSON.stringify([
-    queueTab, sortBy, query, useTag, unseenOnly, topic, clefFit, sourceOrigin,
+    queueTab, sortBy, query, useTag, usageFilter, unseenOnly, topic, clefFit, sourceOrigin,
     platform, category, format, embedOnly, clefAdoptOnly, hideBait, quickOnly,
   ]);
   // 탐색 탭이나 목록에 다녀와도 보던 소재에서 이어 본다. ids는 보던 소재부터 뒤쪽 순서.
@@ -926,6 +953,16 @@ export function App() {
     }
     mutateTriage(item, { use_tag: tag });
   };
+  /** 사용 여부로 걸러 보는 중이면 바꾼 소재가 빠지므로 용도와 같은 방식으로 다룬다 */
+  const changeUsage = (item: SnsItem, state: UsageState) => {
+    if (Date.now() - lastJudgeRef.current < TAP_GUARD_MS) return;
+    lastJudgeRef.current = Date.now();
+    if (!showDeck && mobileView === "one" && usageFilter !== "all") {
+      const following = visibleItems[visibleItems.findIndex((it) => it.id === item.id) + 1];
+      if (following) setAnchor({ id: following.id });
+    }
+    mutateTriage(item, { use_state: state });
+  };
   const renderDetails = (item: SnsItem) => (
     <ItemDetails
       item={item}
@@ -936,6 +973,7 @@ export function App() {
       sourceOrigin={sourceOrigin}
       onRunClef={(it) => runClefForIds([it.id])}
       onUseTag={changeUseTag}
+      onUsage={changeUsage}
       onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
       onCopy={handleCopyItem}
       onFilterTopic={(it, v) => filterFrom(it, () => setTopic((cur) => (cur === v ? "all" : v)))}
@@ -944,6 +982,9 @@ export function App() {
     />
   );
 
+  // 채택 탭에서 사용 여부만 골랐는데 비었을 때의 안내
+  const emptyUsage =
+    activeChips.length === 1 && usageFilter !== "all" && usageCounts.all > 0 ? usageFilter : "";
   const activeTab = QUEUE_TABS.find((t) => t.id === queueTab);
   const sortLabel = SORT_OPTIONS.find((o) => o.value === sortBy)?.label;
   const positionText = loading
@@ -1202,6 +1243,7 @@ export function App() {
               initialIds={visibleItems.map((it) => it.id)}
               startId={["*", deckKey].includes(deckPositionRef.current.key) ? deckPositionRef.current.ids[0] : undefined}
               useTag={useTag}
+              usageFilter={usageFilter}
               items={items}
               synced={canSave}
               onPosition={handleDeckPosition}
@@ -1271,6 +1313,33 @@ export function App() {
                 <Button variant="outline" size="sm" className="mt-4" onClick={fetchItems}>
                   다시 시도
                 </Button>
+              </div>
+            ) : visibleItems.length === 0 && emptyUsage ? (
+              <div className="rounded-2xl border border-dashed border-zinc-300/80 bg-white/80 px-6 py-20 text-center">
+                <p className="text-base font-semibold text-zinc-900">
+                  {emptyUsage === "사용 전" ? "채택한 소재를 모두 사용했습니다." : "아직 사용한 소재가 없습니다."}
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-500">
+                  {emptyUsage === "사용 전"
+                    ? "미판별에서 새 소재를 채택하거나, 사용한 소재를 다시 볼 수 있습니다."
+                    : "콘텐츠에 쓴 소재에서 '사용함'을 선택하면 여기에 모입니다."}
+                </p>
+                <div className="mt-5 flex justify-center gap-2">
+                  {emptyUsage === "사용 전" ? (
+                    <>
+                      <Button variant="outline" size="sm" onClick={() => setUsagePick("사용함")}>
+                        사용한 소재 보기
+                      </Button>
+                      <Button size="sm" onClick={() => setQueueTab("미판별")}>
+                        미판별 소재 보기
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="sm" onClick={() => setUsagePick("all")}>
+                      채택한 소재 모두 보기
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : visibleItems.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-zinc-300/80 bg-white/80 px-6 py-20 text-center">
@@ -1348,6 +1417,7 @@ export function App() {
                     isSeen={!!seen[item.id]}
                     onTriage={(it, status) => mutateTriage(it, { status })}
                     onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
+                    onUsage={(it, state) => mutateTriage(it, { use_state: state })}
                     onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
                     onRunClef={(it) => runClefForIds([it.id])}
                     onInspect={handleInspect}
@@ -1405,6 +1475,9 @@ export function App() {
           onQuickOnlyChange={setQuickOnly}
           useTag={useTag}
           onUseTagChange={setUseTag}
+          usageFilter={usageFilter}
+          onUsageFilterChange={setUsagePick}
+          usageCounts={queueTab === "채택" ? usageCounts : undefined}
           unseenOnly={unseenOnly}
           onUnseenOnlyChange={setUnseenOnly}
           onReset={resetFilters}

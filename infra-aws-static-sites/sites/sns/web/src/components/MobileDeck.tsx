@@ -13,6 +13,8 @@ interface MobileDeckProps {
   startId?: string;
   /** 보고 있는 용도. 다른 용도로 바꾼 소재는 바로 빠지고 다음 소재가 나온다. */
   useTag: string;
+  /** 적용 중인 사용 여부 필터. 채택 탭 밖에서는 "all" */
+  usageFilter: string;
   items: SnsItem[];
   synced: boolean;
   isSeen: (id: string) => boolean;
@@ -30,6 +32,7 @@ export function MobileDeck({
   initialIds,
   startId,
   useTag,
+  usageFilter,
   items,
   synced,
   isSeen,
@@ -50,9 +53,13 @@ export function MobileDeck({
     () =>
       order.filter((id) => {
         const item = byId.get(id);
-        return item && (useTag === "all" || (item.use_tag || "소재") === useTag);
+        return (
+          item &&
+          (useTag === "all" || (item.use_tag || "소재") === useTag) &&
+          (usageFilter === "all" || (item.use_state || "사용 전") === usageFilter)
+        );
       }),
-    [order, byId, useTag]
+    [order, byId, useTag, usageFilter]
   );
   const current = byId.get(ids[index]);
 

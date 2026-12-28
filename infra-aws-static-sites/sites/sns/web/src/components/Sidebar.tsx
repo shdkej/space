@@ -13,11 +13,15 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { USE_TAGS, type SnsItem } from "@/types";
+import { USAGE_STATES, USE_TAGS, type SnsItem } from "@/types";
 
 interface SidebarProps {
   useTag: string;
   onUseTagChange: (v: string) => void;
+  usageFilter: string;
+  onUsageFilterChange: (v: string) => void;
+  /** 채택 탭에서만 넘긴다. 없으면 사용 여부 필터를 숨긴다. */
+  usageCounts?: Record<string, number>;
   unseenOnly: boolean;
   onUnseenOnlyChange: (v: boolean) => void;
   visibleCount: number;
@@ -71,6 +75,9 @@ const FIT_OPTIONS = [
 export function Sidebar({
   useTag,
   onUseTagChange,
+  usageFilter,
+  onUsageFilterChange,
+  usageCounts,
   unseenOnly,
   onUnseenOnlyChange,
   visibleCount,
@@ -273,6 +280,28 @@ export function Sidebar({
                 );
               })}
             </div>
+            {usageCounts && (
+              <div className="space-y-2 pt-1">
+                <span className="text-[11px] font-semibold text-zinc-400">사용 여부</span>
+                <div role="group" aria-label="사용 여부로 거르기" className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100/80 p-1">
+                  {["all", ...USAGE_STATES].map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={usageFilter === id}
+                      onClick={() => onUsageFilterChange(id)}
+                      className={cn(
+                        "flex flex-col items-center rounded-md py-1.5 text-[11px] font-medium transition",
+                        usageFilter === id ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-900"
+                      )}
+                    >
+                      <span>{id === "all" ? "전체" : id}</span>
+                      <span className="text-[10px] text-zinc-400 tabular-nums">{usageCounts[id]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50">
               <span>안 본 것만</span>
               <input

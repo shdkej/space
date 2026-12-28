@@ -34,8 +34,13 @@ export interface ClefVerdict {
 export type UseTag = "소재" | "레퍼런스" | "나중에";
 export const USE_TAGS: UseTag[] = ["소재", "레퍼런스", "나중에"];
 
+/** 채택한 소재로 콘텐츠를 이미 만들었는지. 판별 상태·용도와 별개이며 채택일 때만 화면에 보인다. */
+export type UsageState = "사용 전" | "사용함";
+export const USAGE_STATES: UsageState[] = ["사용 전", "사용함"];
+
 export interface SnsItem {
   use_tag?: UseTag;
+  use_state?: UsageState;
   id: string;
   platform: Platform;
   canonical_url: string;

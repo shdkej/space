@@ -14,8 +14,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { REEL_ROOM_URL, fitText, formatCount, itemTexts, platformName, ratioText } from "@/lib/itemView";
+import { UsageToggle } from "@/components/UsageToggle";
 import { cn } from "@/lib/utils";
-import { USE_TAGS, type SnsItem, type UseTag } from "@/types";
+import { USE_TAGS, type SnsItem, type UsageState, type UseTag } from "@/types";
 
 export const FIT_DOT: Record<string, string> = {
   high: "bg-emerald-500",
@@ -144,6 +145,7 @@ export interface ItemDetailsProps {
   sourceOrigin: string;
   onRunClef: (item: SnsItem) => void;
   onUseTag: (item: SnsItem, useTag: UseTag) => void;
+  onUsage: (item: SnsItem, state: UsageState) => void;
   onSaveMemo: (item: SnsItem, memo: string) => void;
   onCopy: (item: SnsItem) => void;
   onFilterTopic: (item: SnsItem, topic: string) => void;
@@ -161,6 +163,7 @@ export function ItemDetails({
   sourceOrigin,
   onRunClef,
   onUseTag,
+  onUsage,
   onSaveMemo,
   onCopy,
   onFilterTopic,
@@ -347,6 +350,8 @@ export function ItemDetails({
           {item.notion_url && <Tool icon={NotebookText} label="Notion" href={item.notion_url} />}
         </div>
       </div>
+
+      <UsageToggle item={item} onChange={onUsage} className="mt-2" />
 
       {memoOpen && (
         <div className="mt-2 space-y-2">

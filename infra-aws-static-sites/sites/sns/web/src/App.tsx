@@ -34,7 +34,7 @@ import { DESKTOP_QUERY, MOBILE_PAGE_SIZE, useBackToClose, useMediaQuery } from "
 import { hasCredential, ownerFetch, savePin, signOut, supabase } from "@/lib/auth";
 import { platformName } from "@/lib/itemView";
 import { cn } from "@/lib/utils";
-import type { ItemsPayload, SnsItem, TriageStatus, UsageState, UseTag } from "@/types";
+import type { ItemsPayload, ReferencePayload, SnsItem, TriageStatus, UsageState, UseTag } from "@/types";
 
 const LOCAL_OVERRIDES_KEY = "sns-local-triage-v1";
 const LAYOUT_STORAGE_KEY = "sns-layout-v2";
@@ -121,8 +121,27 @@ export function App() {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
 
-  // Workspace mode: 소재함 (Notion) | YouTube 100 탐색 (S3) | 레퍼런스 (SNS + 올린 사진)
-  const [workspaceMode, setWorkspaceMode] = React.useState<"inbox" | "youtube" | "reference">("inbox");
+  // Workspace mode: 소재함 (Notion) | 소재 탐색 (YouTube/IG) | 레퍼런스 | 나중에
+  const [workspaceMode, setWorkspaceMode] = React.useState<"inbox" | "explore" | "references" | "later">("inbox");
+  const [refData, setRefData] = React.useState<ReferencePayload | null>(null);
+  const [refError, setRefError] = React.useState(false);
+
+  const loadReferences = React.useCallback(async () => {
+    setRefError(false);
+    try {
+      const res = await fetch("/api/references", { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      setRefData(await res.json());
+    } catch {
+      setRefError(true);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if ((workspaceMode === "references" || workspaceMode === "later") && !refData && !refError) {
+      loadReferences();
+    }
+  }, [workspaceMode, refData, refError, loadReferences]);
 
   // Filters & view state
   const [queueTab, setQueueTab] = React.useState<QueueTab>("미판별");
@@ -301,7 +320,7 @@ export function App() {
     setPinVerified(true);
     setPinModalOpen(false);
     setPinInput("");
-    showToast("로그인했습니다. 이제 Notion에 바로 저장됩니다.");
+    showToast("로그인했어요. 이제 Notion에 바로 저장돼요.");
   };
 
   const handleGoogleSignedIn = async () => {
@@ -332,7 +351,7 @@ export function App() {
     setPinVerified(false);
     setAccountEmail("");
     setPinModalOpen(false);
-    showToast("로그아웃했습니다.");
+    showToast("로그아웃했어요.");
   };
 
   // Persist layout choice
@@ -529,7 +548,7 @@ export function App() {
       item: SnsItem,
       patch: { status?: TriageStatus; memo?: string; use_tag?: UseTag; use_state?: UsageState },
       quiet = false
-    ) => {
+    ): Promise<boolean> => {
       const nextStatus = patch.status ?? item.triage_status;
       const nextMemo = patch.memo ?? item.memo;
       const nextUse = patch.use_tag ?? item.use_tag ?? "소재";
@@ -560,13 +579,16 @@ export function App() {
           ...(patch.use_state ? { use_state: patch.use_state, use_state_synced: false } : {}),
         };
         saveLocalOverrides(ov);
-        if (quiet) return;
-        showToast(
-          changed
-            ? `브라우저에 '${changed}' 저장 (Notion 반영은 로그인 필요)`
-            : "브라우저에 메모 저장됨"
-        );
-        return;
+        if (!quiet) {
+          showToast(
+            patch.use_tag
+              ? `'${patch.use_tag}'로 옮겼어요. (Notion 반영은 로그인 필요)`
+              : changed
+              ? `브라우저에 '${changed}'로 저장했어요. (Notion 반영은 로그인 필요)`
+              : "브라우저에 메모를 저장했어요."
+          );
+        }
+        return true;
       }
 
       setBusyIds((s) => new Set(s).add(item.id));
@@ -614,10 +636,13 @@ export function App() {
           saveLocalOverrides(ov);
         }
         if (!quiet) showToast(
-          changed
-            ? `Notion에 '${changed}' 반영 완료`
-            : "Notion에 메모 저장 완료"
+          patch.use_tag
+            ? `'${patch.use_tag}'로 옮겼어요.`
+            : changed
+            ? `Notion에 '${changed}'로 반영했어요.`
+            : "Notion에 메모를 저장했어요."
         );
+        return true;
       } catch (err) {
         // Rollback on failure (같은 소재의 다음 저장이 남아 있으면 그 결과를 따른다)
         if (entry.count === 1) {
@@ -630,7 +655,8 @@ export function App() {
           setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, ...back } : x)));
           setInspectItem((prev) => (prev?.id === item.id ? { ...prev, ...back } : prev));
         }
-        showToast(`저장 실패 (${item.title.slice(0, 18)}): ${err instanceof Error ? err.message : "오류"}`);
+        showToast(`저장하지 못했어요 (${item.title.slice(0, 18)}): ${err instanceof Error ? err.message : "오류"}`);
+        return false;
       } finally {
         release();
         entry.count -= 1;
@@ -910,8 +936,8 @@ export function App() {
     }
   };
 
-  // 목록·1열·2열에서 바로 판별. 카드가 사라지면 다음 카드가 손가락 밑으로 온다.
-  const [listUndo, setListUndo] = React.useState<UndoEntry | null>(null);
+  // 목록·1열·2열에서 바로 판별 및 용도 변경 되돌리기. 카드가 사라지면 다음 카드가 손가락 밑으로 온다.
+  const [listUndo, setListUndo] = React.useState<UndoEntry<TriageStatus | UseTag> | null>(null);
   const lastJudgeRef = React.useRef(0);
   React.useEffect(() => {
     if (!listUndo) return;
@@ -926,14 +952,19 @@ export function App() {
       const following = visibleItems[visibleItems.findIndex((it) => it.id === item.id) + 1];
       if (following) setAnchor({ id: following.id });
     }
-    setListUndo({ id: item.id, from: item.triage_status, to: next });
+    setListUndo({ id: item.id, kind: "status", from: item.triage_status, to: next });
     mutateTriage(item, { status: next }, true);
   };
   const undoInList = () => {
     const target = listUndo && items.find((it) => it.id === listUndo.id);
     if (!listUndo || !target) return;
-    mutateTriage(target, { status: listUndo.from }, true);
-    if (mobileView === "one") setAnchor({ id: target.id });
+    if (listUndo.kind === "use_tag") {
+      mutateTriage(target, { use_tag: listUndo.from as UseTag }, true);
+      showToast(`'${listUndo.from}'로 되돌렸어요.`);
+    } else {
+      mutateTriage(target, { status: listUndo.from as TriageStatus }, true);
+    }
+    if (!isDesktop && mobileView === "one") setAnchor({ id: target.id });
     setListUndo(null);
   };
 
@@ -943,15 +974,26 @@ export function App() {
     else setAnchor({ id: item.id });
     apply();
   };
-  /** 모바일에서 용도를 바꾸면 소재가 목록에서 빠지므로, 이어 누른 손가락이 다음 소재를 바꾸지 않게 한다 */
+  /** 소재함에서 용도를 바꾸면 목록에서 빠지므로 UndoBar로 1클릭 되돌리기를 제공한다 */
   const changeUseTag = (item: SnsItem, tag: UseTag) => {
-    if (Date.now() - lastJudgeRef.current < TAP_GUARD_MS) return;
-    lastJudgeRef.current = Date.now();
-    if (!showDeck && mobileView === "one" && useTag !== "all") {
-      const following = visibleItems[visibleItems.findIndex((it) => it.id === item.id) + 1];
-      if (following) setAnchor({ id: following.id });
+    const prevTag: UseTag = item.use_tag || "소재";
+    if (prevTag === tag) return;
+    if (!isDesktop) {
+      if (Date.now() - lastJudgeRef.current < TAP_GUARD_MS) return;
+      lastJudgeRef.current = Date.now();
+      if (!showDeck && mobileView === "one" && useTag !== "all") {
+        const following = visibleItems[visibleItems.findIndex((it) => it.id === item.id) + 1];
+        if (following) setAnchor({ id: following.id });
+      }
     }
-    mutateTriage(item, { use_tag: tag });
+    setListUndo({
+      id: item.id,
+      kind: "use_tag",
+      from: prevTag,
+      to: tag,
+      label: `'${tag}'로 옮겼어요.`,
+    });
+    mutateTriage(item, { use_tag: tag }, true);
   };
   /** 사용 여부로 걸러 보는 중이면 바꾼 소재가 빠지므로 용도와 같은 방식으로 다룬다 */
   const changeUsage = (item: SnsItem, state: UsageState) => {
@@ -1039,8 +1081,8 @@ export function App() {
         )}
       >
       <div className="float-panel pointer-events-auto relative rounded-2xl">
-      <div className="flex h-12 items-center justify-between gap-2 pl-2.5 pr-1 sm:gap-3 lg:pl-3 lg:pr-2">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+      <div className="flex h-12 items-center justify-between gap-1 pl-2 pr-1 min-[375px]:gap-2 min-[375px]:pl-2.5 sm:gap-3 lg:pl-3 lg:pr-2">
+        <div className="flex min-w-0 items-center gap-1.5 min-[375px]:gap-2 sm:gap-4">
           <div className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-950/[0.05]">
               <svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -1051,7 +1093,7 @@ export function App() {
             <h1 className="sr-only text-[15px] sm:not-sr-only font-semibold tracking-tight text-zinc-950">소재 서랍</h1>
           </div>
 
-          {/* Workspace Switcher: 소재함 vs YouTube 100 탐색 */}
+          {/* Workspace Switcher: 소재함 | 소재 탐색 | 레퍼런스 | 나중에 */}
           <div
             role="tablist"
             aria-label="작업 공간"
@@ -1063,7 +1105,7 @@ export function App() {
               aria-selected={workspaceMode === "inbox"}
               onClick={() => setWorkspaceMode("inbox")}
               className={cn(
-                "h-9 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
+                "h-9 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-semibold transition min-[375px]:px-2 min-[375px]:text-xs sm:px-3 lg:h-auto lg:px-2.5 lg:py-1",
                 workspaceMode === "inbox"
                   ? "bg-zinc-950/[0.07] text-zinc-950"
                   : "text-zinc-600 hover:text-zinc-950"
@@ -1074,31 +1116,45 @@ export function App() {
             <button
               type="button"
               role="tab"
-              aria-selected={workspaceMode === "youtube"}
-              onClick={() => setWorkspaceMode("youtube")}
+              aria-selected={workspaceMode === "explore"}
+              onClick={() => setWorkspaceMode("explore")}
               className={cn(
-                "inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs sm:px-3 font-semibold transition lg:h-auto lg:px-2.5 lg:py-1",
-                workspaceMode === "youtube"
+                "inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-semibold transition min-[375px]:px-2 min-[375px]:text-xs sm:px-3 lg:h-auto lg:px-2.5 lg:py-1",
+                workspaceMode === "explore"
                   ? "bg-zinc-950/[0.07] text-zinc-950"
                   : "text-zinc-600 hover:text-zinc-950"
               )}
             >
               <Sparkles className="hidden h-3 w-3 text-rose-600 sm:block" />
-              소재 탐색
+              <span className="hidden sm:inline">소재 </span>탐색
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={workspaceMode === "reference"}
-              onClick={() => setWorkspaceMode("reference")}
+              aria-selected={workspaceMode === "references"}
+              onClick={() => setWorkspaceMode("references")}
               className={cn(
-                "h-9 whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition sm:px-3 lg:h-auto lg:px-2.5 lg:py-1",
-                workspaceMode === "reference"
+                "h-9 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-semibold transition min-[375px]:px-2 min-[375px]:text-xs sm:px-3 lg:h-auto lg:px-2.5 lg:py-1",
+                workspaceMode === "references"
                   ? "bg-zinc-950/[0.07] text-zinc-950"
                   : "text-zinc-600 hover:text-zinc-950"
               )}
             >
               레퍼런스
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === "later"}
+              onClick={() => setWorkspaceMode("later")}
+              className={cn(
+                "h-9 whitespace-nowrap rounded-lg px-1.5 text-[11px] font-semibold transition min-[375px]:px-2 min-[375px]:text-xs sm:px-3 lg:h-auto lg:px-2.5 lg:py-1",
+                workspaceMode === "later"
+                  ? "bg-zinc-950/[0.07] text-zinc-950"
+                  : "text-zinc-600 hover:text-zinc-950"
+              )}
+            >
+              나중에
             </button>
           </div>
 
@@ -1173,11 +1229,11 @@ export function App() {
                   }
                 }}
                 aria-label="검색 · 필터 사이드바"
-                className="relative h-10 border-transparent bg-transparent text-zinc-700 hover:border-transparent hover:bg-zinc-950/[0.05] lg:h-8"
+                className="relative h-10 border-transparent bg-transparent px-2 text-zinc-700 hover:border-transparent hover:bg-zinc-950/[0.05] min-[360px]:px-2.5 lg:h-8"
               >
                 <SlidersHorizontal className="h-4 w-4 lg:hidden" />
-                <span className="lg:hidden">
-                  <span className="hidden min-[375px]:inline">검색 · </span>필터
+                <span className="hidden min-[360px]:inline lg:hidden">
+                  <span className="hidden min-[480px]:inline">검색 · </span>필터
                 </span>
                 {activeChips.length > 0 && (
                   <span className="absolute right-0 top-0 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-900 px-1 text-[10px] font-semibold tabular-nums text-white lg:hidden">
@@ -1208,8 +1264,8 @@ export function App() {
       </div>
       </header>
 
-      {/* Main Content: YouTube 100 Explore OR Notion Inbox */}
-      {workspaceMode === "youtube" ? (
+      {/* Main Content: 소재 탐색 | 레퍼런스 | 나중에 | 소재함 */}
+      {workspaceMode === "explore" ? (
         <YouTubeExplore
           canSave={canSave}
           pinVerified={pinVerified}
@@ -1223,16 +1279,23 @@ export function App() {
           showToast={showToast}
           criteriaPageUrl={criteriaPageUrl}
         />
-      ) : workspaceMode === "reference" ? (
+      ) : workspaceMode === "references" || workspaceMode === "later" ? (
         <ReferenceBoard
+          key={workspaceMode}
+          mode={workspaceMode === "later" ? "later" : "reference"}
           items={items}
           itemsLoading={loading}
+          data={refData}
+          error={refError}
+          onReload={loadReferences}
+          onDataChange={setRefData}
           canSave={canSave}
           onRequirePin={() => {
             setPinError("");
             setPinModalOpen(true);
           }}
           onDeleteItem={deleteItem}
+          onChangeUseTag={(item, nextUseTag) => mutateTriage(item, { use_tag: nextUseTag }, true)}
           showToast={showToast}
         />
       ) : (
@@ -1416,7 +1479,7 @@ export function App() {
                     affinityBonus={affinityMap.get(item.id) || 0}
                     isSeen={!!seen[item.id]}
                     onTriage={(it, status) => mutateTriage(it, { status })}
-                    onUseTag={(it, tag) => mutateTriage(it, { use_tag: tag })}
+                    onUseTag={changeUseTag}
                     onUsage={(it, state) => mutateTriage(it, { use_state: state })}
                     onSaveMemo={(it, memo) => mutateTriage(it, { memo })}
                     onRunClef={(it) => runClefForIds([it.id])}
@@ -1668,15 +1731,23 @@ export function App() {
         </DialogContent>
       </Dialog>
 
-      {/* 다음 소재의 판별 버튼을 덮지 않도록 맨 위 줄 자리에 띄운다. */}
-      {listUndo && !isDesktop && workspaceMode === "inbox" && !showDeck && (
-        <UndoBar
-          entry={listUndo}
-          synced={canSave}
-          onUndo={undoInList}
-          className="fixed inset-x-3 top-1.5 z-40"
-        />
-      )}
+      {/* 다음 소재의 판별 버튼을 덮지 않도록 맨 위 줄 자리(데스크톱·1건 보기는 하단)에 띄운다. */}
+      {listUndo &&
+        workspaceMode === "inbox" &&
+        (listUndo.kind === "use_tag" || (!isDesktop && !showDeck)) && (
+          <UndoBar
+            entry={listUndo}
+            synced={canSave}
+            onUndo={undoInList}
+            className={
+              isDesktop
+                ? "fixed bottom-6 left-1/2 z-[65] w-[min(360px,calc(100vw-1.5rem))] -translate-x-1/2"
+                : showDeck
+                ? "fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40"
+                : "fixed inset-x-3 top-1.5 z-40"
+            }
+          />
+        )}
 
       {/* Floating Toast */}
       {toast && (

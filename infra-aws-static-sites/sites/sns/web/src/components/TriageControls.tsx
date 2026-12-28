@@ -13,10 +13,12 @@ export const TRIAGE_ACTIONS = [
 /** 카드가 바뀐 직후의 두 번째 탭이 다음 소재까지 판별하지 않게 막는 시간 */
 export const TAP_GUARD_MS = 250;
 
-export interface UndoEntry {
+export interface UndoEntry<T extends string = TriageStatus> {
   id: string;
-  from: TriageStatus;
-  to: TriageStatus;
+  kind?: "status" | "use_tag";
+  from: T;
+  to: T;
+  label?: string;
 }
 
 interface TriageButtonsProps {
@@ -58,13 +60,13 @@ export function TriageButtons({ item, narrow = false, className, onTriage }: Tri
   );
 }
 
-export function UndoBar({
+export function UndoBar<T extends string = TriageStatus>({
   entry,
   synced,
   className,
   onUndo,
 }: {
-  entry: UndoEntry;
+  entry: UndoEntry<T>;
   synced: boolean;
   className?: string;
   onUndo: () => void;
@@ -78,7 +80,7 @@ export function UndoBar({
       )}
     >
       <span className="min-w-0 truncate">
-        {entry.to}
+        {entry.label || entry.to}
         {!synced && <span className="text-zinc-300"> · Notion 미저장 (로그인 필요)</span>}
       </span>
       <button type="button" onClick={onUndo} className="inline-flex h-11 shrink-0 items-center gap-1 px-3 font-semibold">

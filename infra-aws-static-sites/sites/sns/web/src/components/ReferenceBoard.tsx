@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ArrowUpRight, ChevronLeft, ChevronRight, ImagePlus, Search } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, ImagePlus, Search, X } from "lucide-react";
 import { PhotoTools } from "@/components/PhotoTools";
 import { ViewMenu } from "@/components/ViewMenu";
 import { platformName, youTubeId } from "@/lib/itemView";
@@ -8,36 +8,31 @@ import { useBackToClose, useMediaQuery } from "@/lib/mobile";
 import { shrinkPhoto } from "@/lib/photo";
 import { ownerFetch } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import type { SnsItem } from "@/types";
+import {
+  LATER_KINDS,
+  type ClassificationEntry,
+  type LaterKind,
+  type ReferencePayload,
+  type ReferencePolarity,
+  type SnsItem,
+  type UseTag,
+} from "@/types";
 
 const IMAGE_ORIGIN = "https://img.shdkej.com/";
 const PAGE_SIZE = 60;
 const ALL = "전체";
 const UNSORTED = "미분류";
 const SUGGEST_BATCH = 20;
+const DEFAULT_CATEGORIES = ["웹·앱", "카드뉴스·영상", "공간", "제품·굿즈", "그래픽·브랜드"];
 
 type Source = "all" | "sns" | "image";
+type PolarityFilter = "all" | ReferencePolarity;
+
 const SOURCES: { value: Source; label: string }[] = [
   { value: "all", label: "모두" },
   { value: "sns", label: "SNS" },
-  { value: "image", label: "이미지" },
+  { value: "image", label: "사진" },
 ];
-
-interface Photo {
-  note?: string;
-  // 이미지 아카이브에서 옮겨 온 옛 주제와 태그. 검색에만 쓴다.
-  topic?: string;
-  tags?: string[];
-}
-
-interface ReferencePayload {
-  categories: string[];
-  record_category?: string;
-  photos?: Record<string, Photo>;
-  items: Record<string, string>;
-  images: { key: string; uploaded: string }[];
-  archive_ok: boolean;
-}
 
 /** SNS 글과 올린 사진을 같은 모양으로 다룬다. */
 interface Reference {
@@ -63,46 +58,170 @@ function fromItem(item: SnsItem): Reference {
   };
 }
 
-function Picture({ reference, large }: { reference: Reference; large?: boolean }) {
+function resolveEntries(data: ReferencePayload | null): Record<string, ClassificationEntry> {
+  if (!data) return {};
+  if (data.entries) return data.entries;
+  const out: Record<string, ClassificationEntry> = {};
+  for (const [id, value] of Object.entries(data.items || {})) {
+    if (!value) continue;
+    if (value === "기록" || value === "아카이브") {
+      out[id] = { use: "나중에", later_kind: "아카이브" };
+    } else if ((LATER_KINDS as string[]).includes(value)) {
+      out[id] = { use: "나중에", later_kind: value as LaterKind };
+    } else {
+      out[id] = { use: "레퍼런스", category: value, polarity: "참고 사례" };
+    }
+  }
+  return out;
+}
+
+function memoPlaceholderFor(entry: ClassificationEntry | undefined): string {
+  if (!entry) return "기억해 둘 내용을 적어 두세요.";
+  if (entry.use === "레퍼런스") {
+    return entry.polarity === "반례" ? "무엇이 아쉬웠는지 적어 두세요." : "어떤 점을 참고할지 적어 두세요.";
+  }
+  if (entry.later_kind === "보류 정보") return "언제 다시 찾아볼지 적어 두세요.";
+  if (entry.later_kind === "영감") return "어떤 생각이 떠올랐는지 적어 두세요.";
+  if (entry.later_kind === "아카이브") return "날짜나 한 줄 맥락을 적어 두세요.";
+  return "기억해 둘 내용을 적어 두세요.";
+}
+
+function Picture({
+  reference,
+  large,
+  hasTopBadge,
+}: {
+  reference: Reference;
+  large?: boolean;
+  hasTopBadge?: boolean;
+}) {
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => setFailed(false), [reference.image]);
+
   if (failed) {
+    if (reference.item) {
+      const item = reference.item;
+      if (large) {
+        return (
+          <div className="flex max-h-full w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-xl border border-zinc-200/80 bg-white p-6 text-left shadow-sm">
+            <div className="flex items-center gap-2 text-xs text-zinc-500">
+              <span className="rounded-md bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold text-white">
+                {platformName(item)}
+              </span>
+              <span className="truncate font-medium text-zinc-700">{item.author}</span>
+              {reference.date && <span className="ml-auto shrink-0 tabular-nums">{reference.date}</span>}
+            </div>
+            <p className="break-keep text-base font-semibold leading-snug text-zinc-950">{item.title}</p>
+            {item.summary && item.summary !== item.title && (
+              <p className="break-keep text-sm leading-relaxed text-zinc-600">{item.summary}</p>
+            )}
+            {item.content && item.content !== item.summary && (
+              <p className="line-clamp-6 whitespace-pre-line break-keep text-xs leading-relaxed text-zinc-500">
+                {item.content}
+              </p>
+            )}
+          </div>
+        );
+      }
+      return (
+        <span
+          className={cn(
+            "flex min-h-32 w-full flex-col gap-1.5 bg-white p-3.5 text-left",
+            hasTopBadge && "pt-8"
+          )}
+        >
+          <span className="inline-flex w-fit items-center rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700">
+            {platformName(item)}
+          </span>
+          <span className="line-clamp-3 break-keep text-[13px] font-medium leading-snug text-zinc-950">
+            {item.title}
+          </span>
+          {item.summary && item.summary !== item.title && (
+            <span className="line-clamp-2 break-keep text-xs leading-relaxed text-zinc-500">{item.summary}</span>
+          )}
+        </span>
+      );
+    }
     return (
-      <span className={cn("flex items-center bg-zinc-100 p-4 text-left text-sm font-medium leading-relaxed text-zinc-900", large ? "min-h-48 w-full justify-center" : "min-h-32")}>
-        {reference.item ? reference.title : "사진을 불러오지 못했어요."}
+      <span
+        className={cn(
+          "flex items-center bg-zinc-100 p-4 text-left text-sm font-medium leading-relaxed text-zinc-900",
+          large ? "min-h-48 w-full justify-center rounded-xl" : "min-h-32"
+        )}
+      >
+        사진을 불러오지 못했어요.
       </span>
     );
   }
+
   return (
-    <img
-      src={reference.image}
-      alt={reference.title}
-      loading={large ? "eager" : "lazy"}
-      decoding="async"
-      onError={() => setFailed(true)}
-      onLoad={(e) => {
-        // 유튜브는 없는 영상에 120px 폭의 회색 그림을 준다
-        if (reference.item?.platform === "youtube" && e.currentTarget.naturalWidth <= 120) setFailed(true);
-      }}
-      className={large ? "max-h-full max-w-full rounded-lg object-contain shadow-[0_16px_40px_-16px_rgb(24_24_27/0.5)]" : "block min-h-16 w-full"}
-    />
+    <>
+      <img
+        src={reference.image}
+        alt={reference.title}
+        loading={large ? "eager" : "lazy"}
+        decoding="async"
+        onError={() => setFailed(true)}
+        onLoad={(e) => {
+          // 유튜브는 없는 영상에 120px 폭의 회색 그림을 준다
+          if (reference.item?.platform === "youtube" && e.currentTarget.naturalWidth <= 120) setFailed(true);
+        }}
+        className={
+          large
+            ? "max-h-full max-w-full rounded-lg object-contain shadow-[0_16px_40px_-16px_rgb(24_24_27/0.5)]"
+            : "block min-h-16 w-full"
+        }
+      />
+      {!large && reference.item && (
+        // Threads 그림에는 이미 로고가 있어 글을 가리지 않게 이름을 숨긴다
+        <span
+          className={
+            reference.item.platform === "threads"
+              ? "sr-only"
+              : "absolute bottom-1.5 left-1.5 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-900"
+          }
+        >
+          {platformName(reference.item)}
+        </span>
+      )}
+    </>
   );
 }
 
-interface ReferenceBoardProps {
+export interface ReferenceBoardProps {
+  mode: "reference" | "later";
   items: SnsItem[];
   itemsLoading: boolean;
+  data: ReferencePayload | null;
+  error: boolean;
+  onReload: () => void;
+  onDataChange: React.Dispatch<React.SetStateAction<ReferencePayload | null>>;
   canSave: boolean;
   onRequirePin: () => void;
   /** 글을 소재함과 Notion 원본에서 지운다. 실패하면 안내 문구를 담아 던진다. */
   onDeleteItem: (item: SnsItem) => Promise<void>;
+  /** SNS 글의 용도(use_tag)를 변경해 Notion + items.json에 동기화한다. */
+  onChangeUseTag: (item: SnsItem, nextUseTag: UseTag) => Promise<boolean>;
   showToast: (msg: string) => void;
 }
 
-export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onDeleteItem, showToast }: ReferenceBoardProps) {
-  const [data, setData] = React.useState<ReferencePayload | null>(null);
-  const [error, setError] = React.useState(false);
+export function ReferenceBoard({
+  mode,
+  items,
+  itemsLoading,
+  data,
+  error,
+  onReload,
+  onDataChange,
+  canSave,
+  onRequirePin,
+  onDeleteItem,
+  onChangeUseTag,
+  showToast,
+}: ReferenceBoardProps) {
+  const isLater = mode === "later";
   const [category, setCategory] = React.useState(ALL);
+  const [polarity, setPolarity] = React.useState<PolarityFilter>("all");
   const [source, setSource] = React.useState<Source>("all");
   const [limit, setLimit] = React.useState(PAGE_SIZE);
   const [query, setQuery] = React.useState("");
@@ -114,6 +233,8 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
   // 열어 둔 동안에는 분류를 바꿔도 이전·다음 순서가 바뀌지 않게 목록을 고정한다
   const [open, setOpen] = React.useState<{ ids: string[]; index: number } | null>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
+  // 모달 1차 용도 선택(제자리 전환용)
+  const [modalUse, setModalUse] = React.useState<UseTag>(isLater ? "나중에" : "레퍼런스");
   // 원본까지 지울지 묻고 있는 글
   const [confirmId, setConfirmId] = React.useState("");
   const [deleting, setDeleting] = React.useState(false);
@@ -123,19 +244,9 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
   const isTablet = useMediaQuery("(min-width: 640px)");
   const columnCount = isWide ? 6 : isDesktop ? 5 : isTablet ? 3 : 2;
 
-  const load = React.useCallback(async () => {
-    setError(false);
-    try {
-      const res = await fetch("/api/references", { cache: "no-store" });
-      if (!res.ok) throw new Error();
-      setData(await res.json());
-    } catch {
-      setError(true);
-    }
-  }, []);
-  React.useEffect(() => {
-    load();
-  }, [load]);
+  const entries = React.useMemo(() => resolveEntries(data), [data]);
+  const categories = data?.categories?.length ? data.categories : DEFAULT_CATEGORIES;
+  const laterKinds = data?.later_kinds?.length ? data.later_kinds : LATER_KINDS;
 
   const references = React.useMemo(() => {
     const images: Reference[] = (data?.images || []).map((row) => {
@@ -153,40 +264,97 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
   const byId = React.useMemo(() => new Map(references.map((r) => [r.id, r])), [references]);
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const saved = data?.items || {};
-  // 소재함에서 용도를 '레퍼런스'로 정한 글은 분류 전이라도 전체에 나온다
-  const marked = (r: Reference) => r.item?.use_tag === "레퍼런스";
-  // SNS 글은 용도가 '레퍼런스'이거나 분류한 것만 레퍼런스다. 둘 다 없애면 이 화면에서 빠진다
-  const isReference = (r: Reference) => !r.item || marked(r) || !!saved[r.id];
+
+  // 라이브 S3 제약 반영:
+  // - 레퍼런스 탭: img:*는 entry.use === "레퍼런스" (또는 미분류), sns:*는 entry.use === "레퍼런스" OR item.use_tag === "레퍼런스"
+  // - 나중에 탭: img:*는 entry.use === "나중에" (또는 미분류), sns:*는 entry.use === "나중에" OR item.use_tag === "나중에"
+  const inBoard = (r: Reference) => {
+    const entry = entries[r.id];
+    if (isLater) {
+      return r.item ? entry?.use === "나중에" || r.item.use_tag === "나중에" : !entry || entry.use === "나중에";
+    }
+    return r.item ? entry?.use === "레퍼런스" || r.item.use_tag === "레퍼런스" : !entry || entry.use === "레퍼런스";
+  };
+
+  const marked = (r: Reference) => (isLater ? r.item?.use_tag === "나중에" : r.item?.use_tag === "레퍼런스");
+
   const inSource = references.filter(
     (r) =>
-      isReference(r) &&
+      inBoard(r) &&
       (source === "all" || (source === "sns") === !!r.item) &&
       words.every((w) => r.search.includes(w))
   );
-  // 기록은 디자인 레퍼런스가 아니므로 전체에 섞지 않는다
-  const record = data?.record_category;
-  const groups: Record<string, Reference[]> = {
-    [ALL]: inSource.filter((r) => (saved[r.id] ? saved[r.id] !== record : marked(r))),
-    [UNSORTED]: inSource.filter((r) => !saved[r.id]).sort((a, b) => Number(marked(b)) - Number(marked(a))),
+
+  const matchesPolarity = (r: Reference, pol: PolarityFilter) => {
+    if (pol === "all") return true;
+    const entry = entries[r.id];
+    if (entry?.use !== "레퍼런스") return false;
+    return (entry.polarity || "참고 사례") === pol;
   };
-  for (const name of data?.categories || []) groups[name] = inSource.filter((r) => saved[r.id] === name);
-  const tabs = [ALL, ...(data?.categories || []), UNSORTED];
+
+  const subTabs = isLater ? laterKinds : categories;
+  const tabs = [ALL, ...subTabs, UNSORTED];
+
+  // 극성 필터 전 그룹 (극성 ViewMenu 건수 계산용)
+  const baseGroups: Record<string, Reference[]> = {};
+  if (isLater) {
+    baseGroups[ALL] = inSource.filter((r) => entries[r.id]?.use === "나중에" || marked(r));
+    baseGroups[UNSORTED] = inSource
+      .filter((r) => entries[r.id]?.use !== "나중에")
+      .sort((a, b) => Number(marked(b)) - Number(marked(a)));
+    for (const kind of laterKinds) {
+      baseGroups[kind] = inSource.filter((r) => entries[r.id]?.use === "나중에" && entries[r.id]?.later_kind === kind);
+    }
+  } else {
+    baseGroups[ALL] = inSource.filter((r) => entries[r.id]?.use === "레퍼런스" || marked(r));
+    baseGroups[UNSORTED] = inSource
+      .filter((r) => !(entries[r.id]?.use === "레퍼런스" && entries[r.id]?.category))
+      .sort((a, b) => Number(marked(b)) - Number(marked(a)));
+    for (const name of categories) {
+      baseGroups[name] = inSource.filter((r) => entries[r.id]?.use === "레퍼런스" && entries[r.id]?.category === name);
+    }
+  }
+
+  const groups: Record<string, Reference[]> = {};
+  for (const name of tabs) {
+    groups[name] = isLater ? baseGroups[name] : baseGroups[name].filter((r) => matchesPolarity(r, polarity));
+  }
+
+  const polarityBase = baseGroups[category] || [];
+  const polarityCounts = {
+    all: polarityBase.length,
+    "참고 사례": polarityBase.filter((r) => matchesPolarity(r, "참고 사례")).length,
+    반례: polarityBase.filter((r) => matchesPolarity(r, "반례")).length,
+  };
+
   const visible = groups[category] || [];
   const shown = visible.slice(0, limit);
   const columns = Array.from({ length: columnCount }, (_, c) => shown.filter((_, i) => i % columnCount === c));
 
-  const select = (next: { category?: string; source?: Source }) => {
+  const select = (next: { category?: string; source?: Source; polarity?: PolarityFilter }) => {
     if (next.category) setCategory(next.category);
     if (next.source) setSource(next.source);
+    if (next.polarity) setPolarity(next.polarity);
     setLimit(PAGE_SIZE);
     window.scrollTo({ top: 0 });
   };
 
   const current = open ? byId.get(open.ids[open.index]) : undefined;
+  const currentEntry = current ? entries[current.id] : undefined;
+
   const move = (step: number) =>
     setOpen((o) => (o && o.ids[o.index + step] ? { ...o, index: o.index + step } : o));
-  React.useEffect(() => setConfirmId(""), [current?.id]);
+
+  React.useEffect(() => {
+    setConfirmId("");
+    if (!current) return;
+    const entry = entries[current.id];
+    if (entry?.use) setModalUse(entry.use);
+    else if (current.item?.use_tag) setModalUse(current.item.use_tag);
+    else setModalUse(isLater ? "나중에" : "레퍼런스");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id]);
+
   useBackToClose(!isDesktop && !!current, () => setOpen(null));
 
   const requirePin = () => {
@@ -210,26 +378,131 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
   };
   const reason = (err: unknown) => (err instanceof Error && !(err instanceof TypeError) ? err.message : "");
 
-  const applyCategory = (id: string, value: string) =>
-    setData((d) => {
+  const applyEntry = (id: string, next: ClassificationEntry | undefined) =>
+    onDataChange((d) => {
       if (!d) return d;
-      const rest = { ...d.items };
-      if (value) rest[id] = value;
-      else delete rest[id];
-      return { ...d, items: rest };
+      const nextEntries = { ...resolveEntries(d) };
+      const nextItems = { ...d.items };
+      if (next) {
+        nextEntries[id] = next;
+        if (next.use === "레퍼런스") {
+          if (next.category) nextItems[id] = next.category;
+          else delete nextItems[id];
+        } else if (next.later_kind) {
+          nextItems[id] = next.later_kind;
+        }
+      } else {
+        delete nextEntries[id];
+        delete nextItems[id];
+      }
+      return { ...d, entries: nextEntries, items: nextItems };
     });
 
-  const classify = async (reference: Reference, next: string) => {
-    if (requirePin()) return;
-    const before = saved[reference.id] || "";
-    applyCategory(reference.id, next);
-    try {
-      await post("", { id: reference.id, category: next });
-      showToast(next ? `'${next}'에 넣었어요.` : "분류에서 뺐어요.");
-    } catch (err) {
-      applyCategory(reference.id, before);
-      showToast(`저장하지 못했어요. ${reason(err)}`.trim());
+  const entryFromResponse = (row: {
+    use?: string;
+    category?: string;
+    polarity?: string;
+    later_kind?: string;
+  }): ClassificationEntry | undefined => {
+    if (row.use === "레퍼런스") {
+      return {
+        use: "레퍼런스",
+        category: row.category || "",
+        polarity: (row.polarity === "반례" ? "반례" : "참고 사례") as ReferencePolarity,
+      };
     }
+    if (row.use === "나중에" && row.later_kind) {
+      return {
+        use: "나중에",
+        later_kind: row.later_kind as LaterKind,
+      };
+    }
+    return undefined;
+  };
+
+  const saveClassification = async (
+    reference: Reference,
+    payload: Record<string, string>,
+    optimistic: ClassificationEntry | undefined,
+    successMsg: string
+  ) => {
+    if (requirePin()) return false;
+    const before = entries[reference.id];
+    applyEntry(reference.id, optimistic);
+    try {
+      const row = await post("", { id: reference.id, ...payload });
+      applyEntry(reference.id, entryFromResponse(row));
+      if (successMsg) showToast(successMsg);
+      return true;
+    } catch (err) {
+      applyEntry(reference.id, before);
+      showToast(`저장하지 못했어요. ${reason(err)}`.trim());
+      return false;
+    }
+  };
+
+  const classifyReferenceCategory = async (reference: Reference, nextCat: string) => {
+    const before = entries[reference.id];
+    const keepPol: ReferencePolarity =
+      before?.use === "레퍼런스" ? before.polarity || "참고 사례" : "참고 사례";
+    const optimistic: ClassificationEntry | undefined =
+      nextCat || keepPol === "반례" ? { use: "레퍼런스", category: nextCat, polarity: keepPol } : undefined;
+    await saveClassification(
+      reference,
+      { use: "레퍼런스", category: nextCat },
+      optimistic,
+      nextCat ? `'${nextCat}'에 넣었어요.` : "대상 분류를 뺐어요."
+    );
+  };
+
+  const togglePolarity = async (reference: Reference, nextPol: ReferencePolarity) => {
+    const before = entries[reference.id];
+    const keepCat = before?.use === "레퍼런스" ? before.category || "" : "";
+    const optimistic: ClassificationEntry | undefined =
+      keepCat || nextPol === "반례" ? { use: "레퍼런스", category: keepCat, polarity: nextPol } : undefined;
+    // category 키를 생략해 서버가 기존 대상을 유지하게 한다
+    await saveClassification(
+      reference,
+      { use: "레퍼런스", polarity: nextPol },
+      optimistic,
+      nextPol === "반례" ? "반례로 표시했어요." : "참고 사례로 바꿨어요."
+    );
+  };
+
+  const classifyLaterKind = async (reference: Reference, nextKind: LaterKind | "") => {
+    const optimistic: ClassificationEntry | undefined = nextKind
+      ? { use: "나중에", later_kind: nextKind }
+      : undefined;
+    await saveClassification(
+      reference,
+      { use: "나중에", later_kind: nextKind },
+      optimistic,
+      nextKind ? `'${nextKind}'에 담았어요.` : "분류에서 뺐어요."
+    );
+  };
+
+  const clearClassification = async (reference: Reference) => {
+    await saveClassification(reference, { use: "", category: "" }, undefined, "분류에서 뺐어요.");
+  };
+
+  const switchModalUse = async (reference: Reference, nextUse: UseTag) => {
+    if (nextUse === modalUse) return;
+    if (reference.item) {
+      if (requirePin()) return;
+      setModalUse(nextUse);
+      const ok = await onChangeUseTag(reference.item, nextUse);
+      if (!ok) return;
+      if (nextUse === "소재") {
+        if (entries[reference.id]) {
+          await saveClassification(reference, { use: "", category: "" }, undefined, "");
+        }
+        showToast("소재함으로 옮겼어요.");
+      } else {
+        showToast(`'${nextUse}'로 옮겼어요.`);
+      }
+      return;
+    }
+    setModalUse(nextUse);
   };
 
   /** 이전·다음 목록에서 빼고, 남은 것이 없으면 상세 창을 닫는다. */
@@ -239,29 +512,13 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
       return o && ids.length ? { ids, index: Math.min(o.index, ids.length - 1) } : null;
     });
 
-  /** 소재로 쓰는 글은 분류만 지운다. 글은 소재함에 그대로 남는다. */
-  const removeItem = async (reference: Reference) => {
-    if (requirePin()) return;
-    const before = saved[reference.id];
-    applyCategory(reference.id, "");
-    try {
-      await post("", { id: reference.id, category: "" });
-    } catch (err) {
-      applyCategory(reference.id, before);
-      showToast(`빼지 못했어요. ${reason(err)}`.trim());
-      return;
-    }
-    dropFromOpen(reference.id);
-    showToast("레퍼런스에서 뺐어요. 글은 소재함에 남아 있어요.");
-  };
-
   /** 용도가 '레퍼런스'인 글은 소재함과 Notion 원본에서도 지운다. */
   const deleteItem = async (reference: Reference) => {
     if (!reference.item || requirePin()) return;
     setDeleting(true);
     try {
       await onDeleteItem(reference.item);
-      applyCategory(reference.id, "");
+      applyEntry(reference.id, undefined);
       dropFromOpen(reference.id);
       showToast("글을 지웠어요. Notion 휴지통에서 되살릴 수 있어요.");
     } catch (err) {
@@ -273,7 +530,15 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
 
   const upload = async (files: File[]) => {
     if (!files.length || requirePin()) return;
-    const target = data?.categories.includes(category) ? category : "";
+    const isSpecificRef = !isLater && categories.includes(category);
+    const isSpecificLater = isLater && laterKinds.includes(category as LaterKind);
+    const targetLabel = isSpecificRef || isSpecificLater ? category : "";
+    const uploadFields: Record<string, string> = isSpecificRef
+      ? { use: "레퍼런스", category, polarity: polarity === "반례" ? "반례" : "참고 사례" }
+      : isSpecificLater
+      ? { use: "나중에", later_kind: category }
+      : {};
+
     let done = 0;
     let failure = "";
     for (const [i, file] of files.entries()) {
@@ -286,14 +551,25 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
         continue;
       }
       try {
-        const row = await post("/photo", { image, category: target });
-        setData((d) =>
-          d && {
+        const row = await post("/photo", { image, ...uploadFields });
+        const addedEntry = entryFromResponse(row);
+        onDataChange((d) => {
+          if (!d) return d;
+          const nextEntries = { ...resolveEntries(d) };
+          const nextItems = { ...d.items };
+          const refId = `img:${row.key}`;
+          if (addedEntry) {
+            nextEntries[refId] = addedEntry;
+            if (addedEntry.use === "레퍼런스" && addedEntry.category) nextItems[refId] = addedEntry.category;
+            else if (addedEntry.use === "나중에" && addedEntry.later_kind) nextItems[refId] = addedEntry.later_kind;
+          }
+          return {
             ...d,
             images: [{ key: row.key, uploaded: row.uploaded }, ...d.images],
-            items: row.category ? { ...d.items, [`img:${row.key}`]: row.category } : d.items,
-          }
-        );
+            entries: nextEntries,
+            items: nextItems,
+          };
+        });
         done += 1;
       } catch (err) {
         failure = reason(err) || "연결을 확인해 주세요.";
@@ -304,13 +580,13 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
     if (done) {
       setQuery("");
       if (source === "sns") setSource("all");
-      if (!target) setCategory(UNSORTED);
+      if (!targetLabel) setCategory(UNSORTED);
     }
-    const result = done ? `${done}장을 '${target || UNSORTED}'에 올렸어요.` : "";
+    const result = done ? `${done}장을 '${targetLabel || UNSORTED}'에 올렸어요.` : "";
     showToast([result, failure && `${files.length - done}장은 올리지 못했어요. ${failure}`].filter(Boolean).join(" "));
   };
 
-  const candidates = groups[UNSORTED].filter((r) => !unsure.has(r.id));
+  const candidates = (baseGroups[UNSORTED] || []).filter((r) => !unsure.has(r.id));
   const suggest = async () => {
     if (requirePin()) return;
     const queue = candidates.slice(0, SUGGEST_BATCH);
@@ -325,9 +601,11 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
         try {
           const row = await post("/suggest", { id: next.id });
           if (row.sure) {
-            applyCategory(next.id, row.category);
+            applyEntry(next.id, entryFromResponse(row));
             sorted += 1;
-          } else setUnsure((set) => new Set(set).add(next.id));
+          } else {
+            setUnsure((set) => new Set(set).add(next.id));
+          }
         } catch (err) {
           const status = (err as { status?: number }).status;
           // 그림이 없거나 읽을 수 없는 것은 그 하나만 건너뛴다
@@ -351,7 +629,7 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
     if (requirePin()) return false;
     try {
       await post("/note", { id: `img:${key}`, note });
-      setData((d) => d && { ...d, photos: { ...d.photos, [key]: { ...d.photos?.[key], note } } });
+      onDataChange((d) => d && { ...d, photos: { ...d.photos, [key]: { ...d.photos?.[key], note } } });
       showToast(note ? "메모를 저장했어요." : "메모를 지웠어요.");
       return true;
     } catch (err) {
@@ -371,7 +649,19 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
       return "error" as const;
     }
     dropFromOpen(id);
-    setData((d) => d && { ...d, images: d.images.filter((row) => row.key !== key) });
+    onDataChange((d) => {
+      if (!d) return d;
+      const nextEntries = { ...resolveEntries(d) };
+      const nextItems = { ...d.items };
+      delete nextEntries[id];
+      delete nextItems[id];
+      return {
+        ...d,
+        entries: nextEntries,
+        items: nextItems,
+        images: d.images.filter((row) => row.key !== key),
+      };
+    });
     showToast("사진을 지웠어요.");
     return "ok" as const;
   };
@@ -379,8 +669,8 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
   if (error) {
     return (
       <div className="flex flex-col items-center gap-3 px-4 py-24 text-center text-sm text-zinc-800">
-        <p>레퍼런스를 불러오지 못했어요.</p>
-        <button type="button" onClick={load} className="h-11 rounded-lg bg-zinc-900 px-4 font-semibold text-white">
+        <p>{isLater ? "나중에 볼 항목을 불러오지 못했어요." : "레퍼런스를 불러오지 못했어요."}</p>
+        <button type="button" onClick={onReload} className="h-11 rounded-lg bg-zinc-900 px-4 font-semibold text-white">
           다시 불러오기
         </button>
       </div>
@@ -390,10 +680,29 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
   const footerButton =
     "inline-flex h-11 items-center justify-center gap-1 rounded-lg text-sm font-semibold text-zinc-950 transition hover:bg-zinc-950/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30";
 
+  const emptyMessage = words.length
+    ? "검색 결과가 없어요."
+    : category === UNSORTED
+    ? "미분류 항목을 모두 정리했어요."
+    : isLater
+    ? category === ALL
+      ? "나중에 볼 항목이 아직 없어요."
+      : `'${category}'에 담아 둔 항목이 아직 없어요.`
+    : polarity === "반례"
+    ? "아직 모아 둔 반례가 없어요."
+    : category === ALL
+    ? "여기에는 아직 레퍼런스가 없어요."
+    : `'${category}'에 모아 둔 레퍼런스가 아직 없어요.`;
+
+  const activePolarity: ReferencePolarity =
+    currentEntry?.use === "레퍼런스" ? currentEntry.polarity || "참고 사례" : "참고 사례";
+
+  const useSegments: UseTag[] = current?.item ? ["소재", "레퍼런스", "나중에"] : ["레퍼런스", "나중에"];
+
   return (
     <main className="px-2 pb-16 pt-2 lg:px-4">
       <div className="mb-3 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-        <div role="group" aria-label="분류" className="no-scrollbar -mx-2 flex gap-1 overflow-x-auto px-2 lg:mx-0 lg:px-0">
+        <div role="group" aria-label={isLater ? "나중에 구분" : "레퍼런스 대상"} className="no-scrollbar -mx-2 flex gap-1 overflow-x-auto px-2 lg:mx-0 lg:px-0">
           {tabs.map((name) => (
             <button
               key={name}
@@ -410,55 +719,117 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap">
+          {!isLater && (
+            <ViewMenu
+              ariaLabel="극성 필터"
+              value={polarity}
+              onChange={(v) => select({ polarity: v })}
+              className="w-full shrink-0 sm:w-[236px]"
+              options={[
+                {
+                  value: "all",
+                  label: (
+                    <>
+                      <span>모두</span>
+                      {data && !itemsLoading && <span className="text-[11px] text-zinc-500 tabular-nums">{polarityCounts.all}</span>}
+                    </>
+                  ),
+                },
+                {
+                  value: "참고 사례",
+                  label: (
+                    <>
+                      <span>참고 사례</span>
+                      {data && !itemsLoading && (
+                        <span className="text-[11px] text-zinc-500 tabular-nums">{polarityCounts["참고 사례"]}</span>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  value: "반례",
+                  label: (
+                    <>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ECDBA6] ring-1 ring-black/25" aria-hidden="true" />
+                      <span>반례</span>
+                      {data && !itemsLoading && <span className="text-[11px] text-zinc-500 tabular-nums">{polarityCounts["반례"]}</span>}
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
+          {/* 데스크톱/태블릿 출처 ViewMenu */}
           <ViewMenu
+            ariaLabel="출처 필터"
             value={source}
             options={SOURCES}
             onChange={(v) => select({ source: v })}
-            className="w-full shrink-0 sm:w-48"
+            className="hidden w-40 shrink-0 sm:grid"
           />
-          <label className="relative min-w-0 flex-1 lg:w-44 lg:flex-none">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" aria-hidden="true" />
+
+          <div className="flex items-center gap-1.5 sm:flex-1 lg:flex-none">
+            {/* 모바일(<640px)에서는 컴팩트 select로 상단 높이 유지 */}
+            <select
+              aria-label="출처"
+              value={source}
+              onChange={(e) => select({ source: e.target.value as Source })}
+              className="h-11 shrink-0 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-sm font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none sm:hidden"
+            >
+              {SOURCES.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <label className="relative min-w-0 flex-1 lg:w-44 lg:flex-none">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={isLater ? "나중에 항목 검색" : "레퍼런스 검색"}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setLimit(PAGE_SIZE);
+                }}
+                placeholder="제목·메모 검색"
+                className="h-11 w-full rounded-lg border border-zinc-950/10 bg-white pl-9 pr-2 text-base text-zinc-950 placeholder:text-zinc-600 focus:border-zinc-900 focus:outline-none lg:h-8 lg:text-[13px]"
+              />
+            </label>
+
             <input
-              type="search"
-              aria-label="레퍼런스 검색"
-              value={query}
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
               onChange={(e) => {
-                setQuery(e.target.value);
-                setLimit(PAGE_SIZE);
+                const files = Array.from(e.target.files || []);
+                e.target.value = "";
+                upload(files);
               }}
-              placeholder="제목·메모 검색"
-              className="h-11 w-full rounded-lg border border-zinc-950/10 bg-white pl-9 pr-2 text-base text-zinc-950 placeholder:text-zinc-600 focus:border-zinc-900 focus:outline-none lg:h-8 lg:text-[13px]"
             />
-          </label>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              const files = Array.from(e.target.files || []);
-              e.target.value = "";
-              upload(files);
-            }}
-          />
-          <button
-            type="button"
-            disabled={!data || !!uploading}
-            onClick={() => !requirePin() && fileRef.current?.click()}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 lg:h-8"
-          >
-            <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            <span role="status">{uploading || "사진 올리기"}</span>
-          </button>
+            <button
+              type="button"
+              disabled={!data || !!uploading}
+              onClick={() => !requirePin() && fileRef.current?.click()}
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 sm:px-3.5 lg:h-8"
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden="true" />
+              <span role="status">{uploading || "사진 올리기"}</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {category === UNSORTED && data && !itemsLoading && (candidates.length > 0 || suggesting) && (
         <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-950/[0.04] py-1.5 pl-3.5 pr-1.5">
           <p className="text-[13px] leading-5 text-zinc-800">
-            사진과 레퍼런스로 표시한 글 {candidates.length}개를 Clef가 분류할 수 있어요.
+            미분류 항목 {candidates.length}개를 Clef로 먼저 나눠 볼 수 있어요.
           </p>
           <button
             type="button"
@@ -479,15 +850,15 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
 
       {!data || itemsLoading ? (
         <p role="status" className="py-24 text-center text-sm text-zinc-700">
-          레퍼런스를 불러오는 중이에요.
+          {isLater ? "나중에 볼 항목을 불러오는 중이에요." : "레퍼런스를 불러오는 중이에요."}
         </p>
       ) : visible.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-24 text-center text-sm text-zinc-800">
-          <p>{words.length ? "검색 결과가 없어요." : "여기에는 아직 레퍼런스가 없어요."}</p>
+          <p>{emptyMessage}</p>
           {category !== UNSORTED && !words.length && (
             <button
               type="button"
-              onClick={() => select({ category: UNSORTED })}
+              onClick={() => select({ category: UNSORTED, polarity: "all" })}
               className="h-11 rounded-lg bg-zinc-900 px-4 font-semibold text-white"
             >
               미분류에서 고르기
@@ -499,31 +870,35 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
           <div className="flex items-start gap-2 lg:gap-3">
             {columns.map((column, c) => (
               <div key={c} className="flex min-w-0 flex-1 flex-col gap-2 lg:gap-3">
-                {column.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={(e) => {
-                      openerRef.current = e.currentTarget;
-                      setOpen({ ids: visible.map((v) => v.id), index: visible.indexOf(r) });
-                    }}
-                    className="relative block w-full overflow-hidden rounded-xl border border-zinc-950/[0.08] bg-zinc-100 text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  >
-                    <Picture reference={r} />
-                    {r.item && (
-                      // Threads 그림에는 이미 로고가 있어 글을 가리지 않게 이름을 숨긴다
-                      <span
-                        className={
-                          r.item.platform === "threads"
-                            ? "sr-only"
-                            : "absolute bottom-1.5 left-1.5 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-900"
-                        }
-                      >
-                        {platformName(r.item)}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                {column.map((r) => {
+                  const entry = entries[r.id];
+                  const showCounterBadge = !isLater && entry?.use === "레퍼런스" && entry.polarity === "반례";
+                  const showLaterChip = isLater && category === ALL && entry?.use === "나중에" && !!entry.later_kind;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={(e) => {
+                        openerRef.current = e.currentTarget;
+                        setOpen({ ids: visible.map((v) => v.id), index: visible.indexOf(r) });
+                      }}
+                      className="relative block w-full overflow-hidden rounded-xl border border-zinc-950/[0.08] bg-zinc-100 text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    >
+                      <Picture reference={r} hasTopBadge={showCounterBadge || showLaterChip} />
+                      {showCounterBadge && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md border border-black/15 bg-[#ECDBA6]/95 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-zinc-950 backdrop-blur-sm">
+                          <X className="h-3 w-3" aria-hidden="true" />
+                          반례
+                        </span>
+                      )}
+                      {showLaterChip && (
+                        <span className="absolute left-1.5 top-1.5 inline-flex items-center rounded-md border border-black/10 bg-white/90 px-1.5 py-0.5 text-[11px] font-medium leading-none text-zinc-900 backdrop-blur-sm">
+                          {entry.later_kind}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -562,20 +937,38 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
               <div className="flex min-h-0 flex-1 items-center justify-center bg-zinc-950/[0.08] p-4 lg:p-6">
                 <Picture reference={current} large />
               </div>
+
               <div className="relative shrink-0 rounded-t-2xl bg-white pt-1 shadow-[0_-1px_0_rgb(24_24_27/0.05),0_-12px_32px_-12px_rgb(24_24_27/0.25)]">
-                <div className="space-y-2 px-3 pb-2 lg:px-5">
+                <div className="max-h-[55dvh] space-y-2.5 overflow-y-auto px-3 pb-2.5 lg:px-5">
                   <div className="flex min-h-11 flex-wrap items-center justify-end gap-x-3">
-                    <DialogPrimitive.Title className="line-clamp-2 min-w-0 flex-1 basis-40 text-sm font-semibold text-zinc-950">
-                      {current.title}
-                    </DialogPrimitive.Title>
+                    <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+                      <DialogPrimitive.Title className="line-clamp-2 min-w-0 text-sm font-semibold text-zinc-950">
+                        {current.title}
+                      </DialogPrimitive.Title>
+                      {currentEntry?.use === "레퍼런스" && currentEntry.polarity === "반례" && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-black/15 bg-[#ECDBA6] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-zinc-950">
+                          <X className="h-3 w-3" aria-hidden="true" />
+                          반례
+                        </span>
+                      )}
+                    </div>
                     <div className="flex shrink-0 items-center">
-                      {current.item && isReference(current) && (
+                      {currentEntry && (
                         <button
                           type="button"
-                          onClick={() => (marked(current) ? !requirePin() && setConfirmId(current.id) : removeItem(current))}
+                          onClick={() => clearClassification(current)}
+                          className="inline-flex h-11 items-center rounded-lg px-2 text-[13px] font-semibold text-zinc-700 hover:bg-zinc-950/[0.07] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          분류에서 빼기
+                        </button>
+                      )}
+                      {current.item && current.item.use_tag === "레퍼런스" && (
+                        <button
+                          type="button"
+                          onClick={() => !requirePin() && setConfirmId(current.id)}
                           className="inline-flex h-11 items-center rounded-lg px-2 text-[13px] font-semibold text-red-700 hover:bg-zinc-950/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {marked(current) ? "삭제" : "레퍼런스에서 빼기"}
+                          삭제
                         </button>
                       )}
                       <a
@@ -589,6 +982,7 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
                       </a>
                     </div>
                   </div>
+
                   {confirmId === current.id && (
                     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-xl bg-zinc-950/[0.04] py-1.5 pl-3.5 pr-1.5">
                       <p role="alert" className="min-w-0 flex-1 basis-56 py-1 text-sm text-zinc-950">
@@ -614,36 +1008,135 @@ export function ReferenceBoard({ items, itemsLoading, canSave, onRequirePin, onD
                       </div>
                     </div>
                   )}
+
                   {!current.item && (
                     <PhotoTools
                       key={current.id}
                       note={data?.photos?.[current.id.slice(4)]?.note || ""}
+                      placeholder={memoPlaceholderFor(currentEntry)}
                       onSaveNote={(note) => saveNote(current.id.slice(4), note)}
                       onDelete={(code) => removePhoto(current.id.slice(4), code)}
                     />
                   )}
-                  {/* 고른 분류를 다시 누르면 빠진다 */}
-                  <div role="group" aria-label="분류 바꾸기" className="grid grid-cols-3 gap-1.5 lg:grid-cols-6">
-                    {data?.categories.map((name) => {
-                      const on = saved[current.id] === name;
-                      return (
+
+                  {/* 컨트롤 1행: 1차 용도 세그먼트 + (레퍼런스일 때) 극성 토글 */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div
+                      role="group"
+                      aria-label="용도 바꾸기"
+                      style={{ gridTemplateColumns: `repeat(${useSegments.length}, minmax(0, 1fr))` }}
+                      className="grid h-11 min-w-[168px] flex-1 rounded-lg bg-zinc-950/[0.06] p-0.5 sm:max-w-[240px] lg:h-9"
+                    >
+                      {useSegments.map((u) => {
+                        const on = modalUse === u;
+                        return (
+                          <button
+                            key={u}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => switchModalUse(current, u)}
+                            className={cn(
+                              "h-10 rounded-md px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-8 lg:text-xs",
+                              on ? "bg-white font-semibold text-zinc-950 shadow-sm" : "font-medium text-zinc-700 hover:text-zinc-950"
+                            )}
+                          >
+                            {u}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {modalUse === "레퍼런스" && (
+                      <div
+                        role="group"
+                        aria-label="참고 사례 또는 반례"
+                        className="grid h-11 grid-cols-2 rounded-lg bg-zinc-950/[0.06] p-0.5 sm:w-[196px] lg:h-9"
+                      >
                         <button
-                          key={name}
                           type="button"
-                          aria-pressed={on}
-                          title={on ? "다시 누르면 빼요" : undefined}
-                          onClick={() => classify(current, on ? "" : name)}
+                          aria-pressed={activePolarity === "참고 사례"}
+                          onClick={() => activePolarity !== "참고 사례" && togglePolarity(current, "참고 사례")}
                           className={cn(
-                            "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            on ? "bg-zinc-900 font-semibold text-white" : "bg-zinc-950/[0.05] font-medium text-zinc-800 hover:bg-zinc-950/[0.1]"
+                            "inline-flex h-10 items-center justify-center rounded-md px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-8 lg:text-xs",
+                            activePolarity === "참고 사례"
+                              ? "bg-zinc-900 font-semibold text-white"
+                              : "font-medium text-zinc-700 hover:text-zinc-950"
                           )}
                         >
-                          {name}
+                          참고 사례
                         </button>
-                      );
-                    })}
+                        <button
+                          type="button"
+                          aria-pressed={activePolarity === "반례"}
+                          onClick={() => activePolarity !== "반례" && togglePolarity(current, "반례")}
+                          className={cn(
+                            "inline-flex h-10 items-center justify-center gap-1 rounded-md px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-8 lg:text-xs",
+                            activePolarity === "반례"
+                              ? "bg-[#ECDBA6] font-semibold text-zinc-950 ring-1 ring-inset ring-black/20"
+                              : "font-medium text-zinc-700 hover:text-zinc-950"
+                          )}
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          반례
+                        </button>
+                      </div>
+                    )}
                   </div>
+
+                  {/* 컨트롤 2행: 용도별 하위 분류 */}
+                  {modalUse === "레퍼런스" ? (
+                    <div role="group" aria-label="레퍼런스 대상 바꾸기" className="grid grid-cols-3 gap-1.5 lg:grid-cols-5">
+                      {categories.map((name) => {
+                        const on = currentEntry?.use === "레퍼런스" && currentEntry.category === name;
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            aria-pressed={on}
+                            title={on ? "다시 누르면 빼요" : undefined}
+                            onClick={() => classifyReferenceCategory(current, on ? "" : name)}
+                            className={cn(
+                              "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-9",
+                              on
+                                ? "bg-zinc-900 font-semibold text-white"
+                                : "bg-zinc-950/[0.05] font-medium text-zinc-800 hover:bg-zinc-950/[0.1]"
+                            )}
+                          >
+                            {name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : modalUse === "나중에" ? (
+                    <div role="group" aria-label="나중에 구분 바꾸기" className="grid grid-cols-3 gap-1.5">
+                      {laterKinds.map((kind) => {
+                        const on = currentEntry?.use === "나중에" && currentEntry.later_kind === kind;
+                        return (
+                          <button
+                            key={kind}
+                            type="button"
+                            aria-pressed={on}
+                            title={on ? "다시 누르면 빼요" : undefined}
+                            onClick={() => classifyLaterKind(current, on ? "" : kind)}
+                            className={cn(
+                              "h-11 whitespace-nowrap rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-9",
+                              on
+                                ? "bg-zinc-900 font-semibold text-white"
+                                : "bg-zinc-950/[0.05] font-medium text-zinc-800 hover:bg-zinc-950/[0.1]"
+                            )}
+                          >
+                            {kind}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="rounded-lg bg-zinc-950/[0.04] px-3 py-2.5 text-xs text-zinc-700">
+                      소재함으로 옮겼어요. 닫으면 목록에서 빠져요.
+                    </p>
+                  )}
                 </div>
+
                 <div className="mx-auto grid w-full max-w-sm shrink-0 grid-cols-3 gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   <button type="button" className={footerButton} disabled={open.index === 0} onClick={() => move(-1)}>
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />

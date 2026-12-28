@@ -119,11 +119,16 @@ export function Sidebar({
   onOpenPinModal,
   syncedAt,
 }: SidebarProps) {
+  const scopedItems = React.useMemo(
+    () => (useTag === "all" ? items : items.filter((x) => (x.use_tag || "소재") === useTag)),
+    [items, useTag]
+  );
   const total = items.length;
-  const judged = items.filter((x) => x.triage_status !== "미판별").length;
-  const adoptedCount = items.filter((x) => x.triage_status === "채택").length;
-  const unscoredCount = items.filter((x) => !x.clef).length;
-  const progressPct = total > 0 ? Math.round((judged / total) * 100) : 0;
+  const scopedTotal = scopedItems.length;
+  const judged = scopedItems.filter((x) => x.triage_status !== "미판별").length;
+  const adoptedCount = scopedItems.filter((x) => x.triage_status === "채택").length;
+  const unscoredCount = scopedItems.filter((x) => !x.clef).length;
+  const progressPct = scopedTotal > 0 ? Math.round((judged / scopedTotal) * 100) : 0;
 
   const categories = React.useMemo(() => {
     const map = new Map<string, number>();
@@ -193,7 +198,7 @@ export function Sidebar({
             <div className="mb-2 flex items-baseline justify-between">
               <span className="text-xs font-semibold text-zinc-700">판별 진행률</span>
               <span className="text-xs font-semibold text-zinc-900 tabular-nums">
-                {judged} / {total}
+                {judged} / {scopedTotal}
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">

@@ -13,13 +13,14 @@ const field =
 
 interface PhotoToolsProps {
   note: string;
+  placeholder?: string;
   onSaveNote: (note: string) => Promise<boolean>;
   /** 삭제 코드가 틀렸으면 "code"를 돌려준다. */
   onDelete: (code: string) => Promise<"ok" | "code" | "error">;
 }
 
 /** 사진 한 장의 메모와 삭제. 사진이 바뀌면 key로 새로 만들어 입력 중이던 값이 넘어가지 않게 한다. */
-export function PhotoTools({ note, onSaveNote, onDelete }: PhotoToolsProps) {
+export function PhotoTools({ note, placeholder = "기억해 둘 내용을 적어 두세요.", onSaveNote, onDelete }: PhotoToolsProps) {
   const [mode, setMode] = React.useState<"view" | "note" | "delete">("view");
   const [draft, setDraft] = React.useState(note);
   const [code, setCode] = React.useState(() => localStorage.getItem(CODE_KEY) || "");
@@ -46,7 +47,7 @@ export function PhotoTools({ note, onSaveNote, onDelete }: PhotoToolsProps) {
           maxLength={2000}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="어떤 점을 참고할지 적어 두세요."
+          placeholder={placeholder}
           className={cn(field, "resize-none py-2")}
         />
         <div className="flex justify-end gap-1">

@@ -34,6 +34,38 @@ export interface ClefVerdict {
 export type UseTag = "소재" | "레퍼런스" | "나중에";
 export const USE_TAGS: UseTag[] = ["소재", "레퍼런스", "나중에"];
 
+export type ReferencePolarity = "참고 사례" | "반례";
+export const REFERENCE_POLARITIES: ReferencePolarity[] = ["참고 사례", "반례"];
+
+export type LaterKind = "보류 정보" | "영감" | "아카이브";
+export const LATER_KINDS: LaterKind[] = ["보류 정보", "영감", "아카이브"];
+
+export interface ClassificationEntry {
+  use: "레퍼런스" | "나중에";
+  category?: string;
+  polarity?: ReferencePolarity;
+  later_kind?: LaterKind;
+}
+
+export interface ReferencePhotoMeta {
+  note?: string;
+  // 이미지 아카이브에서 옮겨 온 옛 주제와 태그. 검색에만 쓴다.
+  topic?: string;
+  tags?: string[];
+}
+
+export interface ReferencePayload {
+  categories: string[];
+  polarities?: ReferencePolarity[];
+  later_kinds?: LaterKind[];
+  record_category?: string;
+  entries?: Record<string, ClassificationEntry>;
+  photos?: Record<string, ReferencePhotoMeta>;
+  items: Record<string, string>;
+  images: { key: string; uploaded: string }[];
+  archive_ok: boolean;
+}
+
 /** 채택한 소재로 콘텐츠를 이미 만들었는지. 판별 상태·용도와 별개이며 채택일 때만 화면에 보인다. */
 export type UsageState = "사용 전" | "사용함";
 export const USAGE_STATES: UsageState[] = ["사용 전", "사용함"];

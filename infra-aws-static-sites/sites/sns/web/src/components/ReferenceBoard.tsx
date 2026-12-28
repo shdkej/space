@@ -701,7 +701,7 @@ export function ReferenceBoard({
 
   return (
     <main className="px-2 pb-16 pt-2 lg:px-4">
-      <div className="mb-3 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+      <div className={cn("mb-3 flex flex-col gap-2", isLater && "xl:flex-row xl:items-center xl:justify-between")}>
         <div role="group" aria-label={isLater ? "나중에 구분" : "레퍼런스 대상"} className="no-scrollbar -mx-2 flex gap-1 overflow-x-auto px-2 lg:mx-0 lg:px-0">
           {tabs.map((name) => (
             <button
@@ -720,7 +720,7 @@ export function ReferenceBoard({
           ))}
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap">
+        <div className={cn("flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0 lg:flex-nowrap", !isLater && "lg:justify-between")}>
           {!isLater && (
             <ViewMenu
               ariaLabel="극성 필터"
@@ -762,66 +762,68 @@ export function ReferenceBoard({
             />
           )}
 
-          {/* 데스크톱/태블릿 출처 ViewMenu */}
-          <ViewMenu
-            ariaLabel="출처 필터"
-            value={source}
-            options={SOURCES}
-            onChange={(v) => select({ source: v })}
-            className="hidden w-40 shrink-0 sm:grid"
-          />
-
-          <div className="flex items-center gap-1.5 sm:flex-1 lg:flex-none">
-            {/* 모바일(<640px)에서는 컴팩트 select로 상단 높이 유지 */}
-            <select
-              aria-label="출처"
+          <div className="flex flex-col gap-2 sm:flex-1 sm:flex-row sm:items-center sm:justify-end lg:flex-none">
+            {/* 데스크톱/태블릿 출처 ViewMenu */}
+            <ViewMenu
+              ariaLabel="출처 필터"
               value={source}
-              onChange={(e) => select({ source: e.target.value as Source })}
-              className="h-11 shrink-0 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-sm font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none sm:hidden"
-            >
-              {SOURCES.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
-            <label className="relative min-w-0 flex-1 lg:w-44 lg:flex-none">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label={isLater ? "나중에 항목 검색" : "레퍼런스 검색"}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setLimit(PAGE_SIZE);
-                }}
-                placeholder="제목·메모 검색"
-                className="h-11 w-full rounded-lg border border-zinc-950/10 bg-white pl-9 pr-2 text-base text-zinc-950 placeholder:text-zinc-600 focus:border-zinc-900 focus:outline-none lg:h-8 lg:text-[13px]"
-              />
-            </label>
-
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                e.target.value = "";
-                upload(files);
-              }}
+              options={SOURCES}
+              onChange={(v) => select({ source: v })}
+              className="hidden w-40 shrink-0 sm:grid"
             />
-            <button
-              type="button"
-              disabled={!data || !!uploading}
-              onClick={() => !requirePin() && fileRef.current?.click()}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 sm:px-3.5 lg:h-8"
-            >
-              <ImagePlus className="h-4 w-4" aria-hidden="true" />
-              <span role="status">{uploading || "사진 올리기"}</span>
-            </button>
+
+            <div className="flex items-center gap-1.5 sm:flex-1 lg:flex-none">
+              {/* 모바일(<640px)에서는 컴팩트 select로 상단 높이 유지 */}
+              <select
+                aria-label="출처"
+                value={source}
+                onChange={(e) => select({ source: e.target.value as Source })}
+                className="h-11 shrink-0 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-sm font-medium text-zinc-900 focus:border-zinc-900 focus:outline-none sm:hidden"
+              >
+                {SOURCES.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <label className="relative min-w-0 flex-1 lg:w-44 lg:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label={isLater ? "나중에 항목 검색" : "레퍼런스 검색"}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  placeholder="제목·메모 검색"
+                  className="h-11 w-full rounded-lg border border-zinc-950/10 bg-white pl-9 pr-2 text-base text-zinc-950 placeholder:text-zinc-600 focus:border-zinc-900 focus:outline-none lg:h-8 lg:text-[13px]"
+                />
+              </label>
+
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  upload(files);
+                }}
+              />
+              <button
+                type="button"
+                disabled={!data || !!uploading}
+                onClick={() => !requirePin() && fileRef.current?.click()}
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 sm:px-3.5 lg:h-8"
+              >
+                <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                <span role="status">{uploading || "사진 올리기"}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

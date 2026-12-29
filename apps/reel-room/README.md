@@ -126,3 +126,5 @@ source `02cf36a27d590b5a47b732f757604efd84397d9e`는 4번 소재 선택에서 �
 소스 `eae85a677f55edb3cf1d9bacc53cd4d6e90e8614`(이미지 빌드 https://github.com/shdkej/video-automation/actions/runs/52411989943)는 최종 글꼴 세팅에 없는 HS봄바람체와 태나다체를 파일·선택 버튼·분위기(`breezy`, `sturdy`)에서 뺍니다. 배포 전 studio 볼륨에 이 글꼴이나 분위기를 쓴 프로젝트는 없었습니다. 영구 studio 볼륨과 인증 설정은 그대로 유지합니다.
 
 배포 직전 복구 기준은 소스 `baf4cac35e374586471983f26f0439149eb933d4`, revision **99**, digest `sha256:3e6c643b92e5bee6874fa9e7f3a1d77525075b27a576d5d0c3a01735d1686c4f`입니다. 되돌릴 때는 `deployment.yaml`의 이미지 태그를 이전 SHA로 복원해 커밋·동기화합니다.
+
+라이브 확인: revision **100**, digest `sha256:76ff4593fbbd1577bba7d5844c21166287060d57018e85d2ceb97710c360f1ee`, 재시작 0회, Argo CD Synced·Healthy입니다. 뺀 글꼴 두 파일은 404, 감다살체·우아한세리프는 200이고 화면 번들에도 두 이름이 없습니다. studio 볼륨 43개 파일 중 `local-jobs.sqlite3`만 배포 전과 다르고, 외부 주소는 인증 요구(401)로 응답합니다.

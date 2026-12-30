@@ -54,18 +54,22 @@ Tripclip은 테일넷 전용 정적 웹앱이다. 정본과 배포 스크립트�
 | 폴더 | 원본 | 비고 |
 | --- | --- | --- |
 | `infra-aws-static-sites` | AWS SSM `/space/infra-aws-static-sites/tfvars` | |
-| `infra-cloudflare-images` | AWS SSM `/space/infra-cloudflare-images/tfvars` | `terraform init`에는 `backend.hcl`도 필요합니다. SSM에는 아직 없으므로 기존 배포 서버에서 가져옵니다. |
+| `infra-cloudflare-images` | AWS SSM `/space/infra-cloudflare-images/tfvars` | `terraform init`에 필요한 `backend.hcl`의 원본은 `/space/infra-cloudflare-images/backend`입니다. |
 | `infra-oracle` | GitHub Actions 비밀값 `TERRAFORM_TFVARS` | 워크플로가 실행할 때 파일을 만듭니다. 저장한 값은 GitHub에서 다시 읽을 수 없습니다. |
 
-SSM 항목은 서울 리전(`ap-northeast-2`)의 `SecureString`입니다. Terraform을 직접 실행할 PC에서만 내려받습니다. AWS에 로그인한 뒤 저장소 루트에서 실행하며, 기존 `terraform.tfvars`는 덮어씁니다.
+SSM 항목은 서울 리전(`ap-northeast-2`)의 `SecureString`입니다. Terraform을 직접 실행할 PC에서만 내려받습니다. AWS에 로그인한 뒤 저장소 루트에서 실행하며, 기존 `terraform.tfvars`와 `backend.hcl`은 덮어씁니다.
 
 ```bash
-for d in infra-aws-static-sites infra-cloudflare-images; do
+while read -r name file; do
   t=$(mktemp) && aws ssm get-parameter --region ap-northeast-2 \
-    --name "/space/$d/tfvars" --with-decryption \
-    --query Parameter.Value --output text > "$t" \
-    && mv "$t" "$d/terraform.tfvars" || rm -f "$t"
-done
+    --name "/space/$name" --with-decryption \
+    --query Parameter.Value --output text < /dev/null > "$t" \
+    && mv "$t" "$file" || rm -f "$t"
+done <<'EOF'
+infra-aws-static-sites/tfvars infra-aws-static-sites/terraform.tfvars
+infra-cloudflare-images/tfvars infra-cloudflare-images/terraform.tfvars
+infra-cloudflare-images/backend infra-cloudflare-images/backend.hcl
+EOF
 ```
 
 값을 바꿀 때는 먼저 최신 원본을 내려받아 고치고, SSM에 다시 올린 다음 `terraform plan`과 승인된 `terraform apply`로 적용합니다. 자동으로 맞춰지지 않으므로 올리지 않으면 다른 PC가 옛 값을 받습니다.

@@ -244,7 +244,17 @@ export function ReferenceBoard({
   const isTablet = useMediaQuery("(min-width: 640px)");
   const columnCount = isWide ? 6 : isDesktop ? 5 : isTablet ? 3 : 2;
 
-  const entries = React.useMemo(() => resolveEntries(data), [data]);
+  const stored = React.useMemo(() => resolveEntries(data), [data]);
+  // SNS 글은 용도(use_tag)가 '레퍼런스'·'나중에'면 그 값이 우선이다. 어긋난 옛 분류는 지우지 않고 가린다.
+  const entries = React.useMemo(() => {
+    const next = { ...stored };
+    for (const item of items) {
+      const tag = item.use_tag;
+      const id = `sns:${item.id}`;
+      if ((tag === "레퍼런스" || tag === "나중에") && next[id]?.use !== tag) next[id] = { use: tag };
+    }
+    return next;
+  }, [stored, items]);
   const categories = data?.categories?.length ? data.categories : DEFAULT_CATEGORIES;
   const laterKinds = data?.later_kinds?.length ? data.later_kinds : LATER_KINDS;
 
@@ -265,15 +275,11 @@ export function ReferenceBoard({
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 
-  // 라이브 S3 제약 반영:
-  // - 레퍼런스 탭: img:*는 entry.use === "레퍼런스" (또는 미분류), sns:*는 entry.use === "레퍼런스" OR item.use_tag === "레퍼런스"
-  // - 나중에 탭: img:*는 entry.use === "나중에" (또는 미분류), sns:*는 entry.use === "나중에" OR item.use_tag === "나중에"
+  // 사진은 분류가 없으면 두 탭의 미분류에 모두 보인다. SNS 글은 분류나 용도가 있어야 보인다.
   const inBoard = (r: Reference) => {
-    const entry = entries[r.id];
-    if (isLater) {
-      return r.item ? entry?.use === "나중에" || r.item.use_tag === "나중에" : !entry || entry.use === "나중에";
-    }
-    return r.item ? entry?.use === "레퍼런스" || r.item.use_tag === "레퍼런스" : !entry || entry.use === "레퍼런스";
+    const use = entries[r.id]?.use;
+    const boardUse = isLater ? "나중에" : "레퍼런스";
+    return r.item ? use === boardUse : !use || use === boardUse;
   };
 
   const marked = (r: Reference) => (isLater ? r.item?.use_tag === "나중에" : r.item?.use_tag === "레퍼런스");
@@ -300,7 +306,7 @@ export function ReferenceBoard({
   if (isLater) {
     baseGroups[ALL] = inSource.filter((r) => entries[r.id]?.use === "나중에" || marked(r));
     baseGroups[UNSORTED] = inSource
-      .filter((r) => entries[r.id]?.use !== "나중에")
+      .filter((r) => !(entries[r.id]?.use === "나중에" && entries[r.id]?.later_kind))
       .sort((a, b) => Number(marked(b)) - Number(marked(a)));
     for (const kind of laterKinds) {
       baseGroups[kind] = inSource.filter((r) => entries[r.id]?.use === "나중에" && entries[r.id]?.later_kind === kind);
@@ -390,6 +396,8 @@ export function ReferenceBoard({
           else delete nextItems[id];
         } else if (next.later_kind) {
           nextItems[id] = next.later_kind;
+        } else {
+          delete nextItems[id];
         }
       } else {
         delete nextEntries[id];
@@ -411,10 +419,10 @@ export function ReferenceBoard({
         polarity: (row.polarity === "반례" ? "반례" : "참고 사례") as ReferencePolarity,
       };
     }
-    if (row.use === "나중에" && row.later_kind) {
+    if (row.use === "나중에") {
       return {
         use: "나중에",
-        later_kind: row.later_kind as LaterKind,
+        later_kind: (row.later_kind || undefined) as LaterKind | undefined,
       };
     }
     return undefined;
@@ -427,7 +435,7 @@ export function ReferenceBoard({
     successMsg: string
   ) => {
     if (requirePin()) return false;
-    const before = entries[reference.id];
+    const before = stored[reference.id];
     applyEntry(reference.id, optimistic);
     try {
       const row = await post("", { id: reference.id, ...payload });
@@ -445,8 +453,7 @@ export function ReferenceBoard({
     const before = entries[reference.id];
     const keepPol: ReferencePolarity =
       before?.use === "레퍼런스" ? before.polarity || "참고 사례" : "참고 사례";
-    const optimistic: ClassificationEntry | undefined =
-      nextCat || keepPol === "반례" ? { use: "레퍼런스", category: nextCat, polarity: keepPol } : undefined;
+    const optimistic: ClassificationEntry = { use: "레퍼런스", category: nextCat, polarity: keepPol };
     await saveClassification(
       reference,
       { use: "레퍼런스", category: nextCat },
@@ -458,8 +465,7 @@ export function ReferenceBoard({
   const togglePolarity = async (reference: Reference, nextPol: ReferencePolarity) => {
     const before = entries[reference.id];
     const keepCat = before?.use === "레퍼런스" ? before.category || "" : "";
-    const optimistic: ClassificationEntry | undefined =
-      keepCat || nextPol === "반례" ? { use: "레퍼런스", category: keepCat, polarity: nextPol } : undefined;
+    const optimistic: ClassificationEntry = { use: "레퍼런스", category: keepCat, polarity: nextPol };
     // category 키를 생략해 서버가 기존 대상을 유지하게 한다
     await saveClassification(
       reference,
@@ -470,14 +476,12 @@ export function ReferenceBoard({
   };
 
   const classifyLaterKind = async (reference: Reference, nextKind: LaterKind | "") => {
-    const optimistic: ClassificationEntry | undefined = nextKind
-      ? { use: "나중에", later_kind: nextKind }
-      : undefined;
+    const optimistic: ClassificationEntry = { use: "나중에", later_kind: nextKind || undefined };
     await saveClassification(
       reference,
       { use: "나중에", later_kind: nextKind },
       optimistic,
-      nextKind ? `'${nextKind}'에 담았어요.` : "분류에서 뺐어요."
+      nextKind ? `'${nextKind}'에 담았어요.` : "구분을 뺐어요."
     );
   };
 
@@ -489,11 +493,15 @@ export function ReferenceBoard({
     if (nextUse === modalUse) return;
     if (reference.item) {
       if (requirePin()) return;
+      const previous = modalUse;
       setModalUse(nextUse);
       const ok = await onChangeUseTag(reference.item, nextUse);
-      if (!ok) return;
+      if (!ok) {
+        setModalUse(previous);
+        return;
+      }
       if (nextUse === "소재") {
-        if (entries[reference.id]) {
+        if (stored[reference.id]) {
           await saveClassification(reference, { use: "", category: "" }, undefined, "");
         }
         showToast("소재함으로 옮겼어요.");
@@ -502,7 +510,17 @@ export function ReferenceBoard({
       }
       return;
     }
+    // 사진은 용도를 누르는 즉시 저장한다. 하위 구분은 나중에 골라도 된다.
+    if (nextUse === "소재" || requirePin()) return;
+    const previous = modalUse;
     setModalUse(nextUse);
+    const ok = await saveClassification(
+      reference,
+      { use: nextUse },
+      nextUse === "레퍼런스" ? { use: nextUse, category: "", polarity: "참고 사례" } : { use: nextUse },
+      `'${nextUse}'로 옮겼어요.`
+    );
+    if (!ok) setModalUse(previous);
   };
 
   /** 이전·다음 목록에서 빼고, 남은 것이 없으면 상세 창을 닫는다. */
@@ -955,7 +973,7 @@ export function ReferenceBoard({
                       )}
                     </div>
                     <div className="flex shrink-0 items-center">
-                      {currentEntry && (
+                      {stored[current.id] && (
                         <button
                           type="button"
                           onClick={() => clearClassification(current)}

@@ -149,6 +149,21 @@ nodeSelector:
 - 기본 워크로드 노드 (별도 taint 없음)
 - oracle-arm-2: control-plane
 
+### K3s 토큰 교체
+
+마지막 교체: 2026-12-30. 서버와 노드가 같은 토큰을 쓰며, 자동 배포는 이미 실행 중인 노드의 토큰을 갱신하지 않는다.
+토큰 값은 명령 인자·화면·로그·커밋에 남기지 않는다.
+
+1. 서버의 `/var/lib/rancher/k3s/server`에서 DB(`sqlite3 .backup`)·`token`·`cred`·`tls`를 root 전용 폴더에 백업한다.
+2. 서버에서 기존 토큰을 `K3S_TOKEN` 환경변수로 주고 `k3s token rotate`를 실행한다.
+3. 각 노드의 `/etc/systemd/system/k3s-agent.service.env`에 있는 `K3S_TOKEN`을 새 값으로 바꾼다.
+4. 서버의 `k3s`를 재시작한다. 노드용 인증에는 이때 새 토큰이 반영된다.
+5. 노드에서 새 토큰으로 `/v1-k3s/config` 응답이 200인지 확인한 뒤 `k3s-agent`를 한 대씩 재시작한다.
+6. 노드 Ready, Pod와 Argo CD 상태, 옛 토큰의 401 거부를 확인한다.
+
+SSH가 안 되는 노드는 연결이 살아 있는 동안 `hostPID`·privileged 임시 Pod와 `nsenter`로 작업하고, 끝나면 Pod를 지운다.
+교체 전에 만든 DB 백업을 복원하려면 그 시점의 토큰이 필요하다.
+
 ## TODO
 - [ ] apply terraform when *.tf file change
 - [ ] sync kubernetes configuration when *.yml file change

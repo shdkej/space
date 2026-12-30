@@ -25,6 +25,8 @@ Default targets:
 
 ## Usage
 
+For the live setup, [download the existing `terraform.tfvars` from AWS SSM](../README.md#terraform-입력값terraformtfvars-관리) instead of copying the example.
+
 ```bash
 cd infra-aws-static-sites
 cp terraform.tfvars.example terraform.tfvars

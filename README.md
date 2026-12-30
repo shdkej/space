@@ -47,6 +47,36 @@ Tripclip은 테일넷 전용 정적 웹앱이다. 정본과 배포 스크립트�
 - 비밀값은 코드·Terraform·문서에 넣지 않고 대상 플랫폼의 secret store를 통해 주입합니다.
 - 배포 전 plan/build/test, 배포 후 health/URL 검증, 실패 시 직전 artifact/image 태그로의 롤백 경로를 남깁니다.
 
+## Terraform 입력값(`terraform.tfvars`) 관리
+
+원격 백엔드는 state만 보관하고 `terraform.tfvars`는 옮겨 주지 않습니다. 이 파일은 커밋하지 않고, 아래 위치의 값을 원본으로 씁니다.
+
+| 폴더 | 원본 | 비고 |
+| --- | --- | --- |
+| `infra-aws-static-sites` | AWS SSM `/space/infra-aws-static-sites/tfvars` | |
+| `infra-cloudflare-images` | AWS SSM `/space/infra-cloudflare-images/tfvars` | `terraform init`에는 `backend.hcl`도 필요합니다. SSM에는 아직 없으므로 기존 배포 서버에서 가져옵니다. |
+| `infra-oracle` | GitHub Actions 비밀값 `TERRAFORM_TFVARS` | 워크플로가 실행할 때 파일을 만듭니다. 저장한 값은 GitHub에서 다시 읽을 수 없습니다. |
+
+SSM 항목은 서울 리전(`ap-northeast-2`)의 `SecureString`입니다. Terraform을 직접 실행할 PC에서만 내려받습니다. AWS에 로그인한 뒤 저장소 루트에서 실행하며, 기존 `terraform.tfvars`는 덮어씁니다.
+
+```bash
+for d in infra-aws-static-sites infra-cloudflare-images; do
+  t=$(mktemp) && aws ssm get-parameter --region ap-northeast-2 \
+    --name "/space/$d/tfvars" --with-decryption \
+    --query Parameter.Value --output text > "$t" \
+    && mv "$t" "$d/terraform.tfvars" || rm -f "$t"
+done
+```
+
+값을 바꿀 때는 먼저 최신 원본을 내려받아 고치고, SSM에 다시 올린 다음 `terraform plan`과 승인된 `terraform apply`로 적용합니다. 자동으로 맞춰지지 않으므로 올리지 않으면 다른 PC가 옛 값을 받습니다.
+
+```bash
+d=infra-cloudflare-images   # 바꾼 폴더
+aws ssm put-parameter --region ap-northeast-2 \
+  --name "/space/$d/tfvars" --type SecureString --overwrite \
+  --value "file://$d/terraform.tfvars"
+```
+
 ## Monitoring — Space는 기반과 GitOps 연결, Monitoring 저장소는 설정 정본
 
 `modules/k3s-apps/monitoring.tf`는 `kube-prometheus-stack` 기반의 Prometheus, Grafana,

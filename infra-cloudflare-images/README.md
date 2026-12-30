@@ -24,6 +24,8 @@ OpenClaw가 사진이나 짧은 mp4 영상을 보내면 Cloudflare Worker가 R2�
 
 ## 사용법
 
+이미 운영 중인 값은 새로 만들지 않고 [SSM에서 내려받는다](../README.md#terraform-입력값terraformtfvars-관리). 아래 `cp`는 처음 구축할 때만 쓴다.
+
 ```bash
 cd infra-cloudflare-images
 
@@ -141,4 +143,4 @@ mp4는 짧은 여행 기록 클립 보존용이다. Worker는 `MAX_VIDEO_BYTES`�
 
 - `IMAGES` 바인딩의 `transform`/`output` API는 Cloudflare Images 활성화가 전제다. 만약 Images를 켜고 싶지 않으면 `worker/index.js`의 `resizeImage`를 wasm(`@cf/photon`)으로 교체할 수 있으나, 큰 이미지에서 Worker CPU 제한 이슈가 있을 수 있다(현재 구조가 이를 회피).
 - `cloudflare_workers_route` 는 DNS 레코드를 만들지 않는다. 업로드 호스트네임(`upload.*`)이 **proxied DNS 레코드**로 zone에 존재해야 Worker가 트래픽을 받는다(`main.tf` 의 `cloudflare_dns_record.upload` 더미 A 레코드). `img.*` 조회 도메인은 R2 custom domain 이 DNS 를 자동 생성한다.
-- 상태(state)는 기본 로컬 저장이며 `terraform.tfvars`/`*.tfstate`는 repo `.gitignore`로 무시된다. 팀 공유가 필요하면 `versions.tf`의 backend 블록을 활성화한다.
+- 상태(state)는 Oracle Object Storage에 원격 저장한다. `terraform.tfvars`와 `backend.hcl`은 `.gitignore`로 제외되며, `terraform.tfvars`의 원본은 AWS SSM에 있다.
